@@ -288,6 +288,9 @@ export class WordPopover {
         color: #b2b6bf;
         margin-top: 3px;
       }
+      .subjap-popover__reading:empty {
+        display: none;
+      }
       .subjap-popover__pos {
         font-size: 11px;
         color: #b2b6bf;
@@ -438,7 +441,9 @@ export class WordPopover {
 
     const readingEl = this.el.querySelector(".subjap-popover__reading")!;
     const baseReading = dictionaryReadingForToken(token, entry);
-    readingEl.textContent = baseReading ? toHiragana(baseReading) : "";
+    const reading = baseReading ? toHiragana(baseReading) : "";
+    // A kana-only word: the reading would repeat the headword.
+    readingEl.textContent = reading === toHiragana(dictionaryForm) ? "" : reading;
 
     // Part of speech
     const posEl = this.el.querySelector(".subjap-popover__pos")!;
