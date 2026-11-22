@@ -41,10 +41,7 @@ export class ExplanationPanel {
     this.el.innerHTML = `
       <button type="button" class="subjap-explanation__close" data-action="close" aria-label="Fermer l’explication" title="Fermer (T ou Échap)">×</button>
       <div class="subjap-explanation__body" aria-live="polite"></div>
-      <div class="subjap-explanation__foot">
-        <span>Explication par l’IA, à vérifier en cas de doute</span>
-        <span><kbd>T</kbd> Fermer</span>
-      </div>`;
+      <div class="subjap-explanation__foot"><span><kbd>T</kbd> Fermer</span></div>`;
     this.body = this.el.querySelector(".subjap-explanation__body")!;
     this.el.addEventListener("click", (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
@@ -264,8 +261,7 @@ export class ExplanationPanel {
       #${PANEL_ID} .subjap-explanation__foot {
         flex: none;
         display: flex;
-        justify-content: space-between;
-        gap: 12px;
+        justify-content: flex-end;
         padding: 6px 16px 9px;
         font-size: 11px;
         line-height: 1.35;

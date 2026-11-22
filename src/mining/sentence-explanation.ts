@@ -53,9 +53,9 @@ const RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     translation: { type: "string", maxLength: 300 },
-    remark: { type: "string", maxLength: 200 },
+    continuation: { type: "string", enum: ["none", "previous", "next", "both"] },
   },
-  required: ["chunks", "translation", "remark"],
+  required: ["chunks", "translation", "continuation"],
   additionalProperties: false,
 };
 
@@ -84,6 +84,16 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
   );
 }
 
+/**
+ * Only a cut sentence deserves a remark. The model answers with a fixed value
+ * and SubJap words it: free text came back as « totally independent » filler.
+ */
+const CONTINUATION_REMARKS: Record<string, string> = {
+  previous: "La phrase commence au sous-titre précédent.",
+  next: "La phrase continue au sous-titre suivant.",
+  both: "La phrase commence au sous-titre précédent et continue au suivant.",
+};
+
 /** Keep the blocks that really come from the subtitle; reject an answer without any. */
 export function parseSentenceExplanation(
   value: string,
@@ -107,7 +117,8 @@ export function parseSentenceExplanation(
   if (chunks.length === 0 && !translation) {
     throw new Error("L’IA n’a pas pu découper cette phrase. Réessaie.");
   }
-  return { sentence, chunks, translation, remark: singleLine(record.remark, 200) };
+  const continuation = typeof record.continuation === "string" ? record.continuation : "";
+  return { sentence, chunks, translation, remark: CONTINUATION_REMARKS[continuation] ?? "" };
 }
 
 /** Ask the Worker, unless this subtitle was already explained with the same instructions. */
