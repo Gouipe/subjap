@@ -15,6 +15,8 @@ const SUBTITLE_SELECTOR =
 export interface ExplanationPanelCallbacks {
   onClose: () => void;
   onRetry: () => void;
+  /** Reopen the word card the panel was opened from. */
+  onBack: () => void;
 }
 
 function escapeHtml(value: string): string {
@@ -41,18 +43,27 @@ export class ExplanationPanel {
     this.el.innerHTML = `
       <button type="button" class="subjap-explanation__close" data-action="close" aria-label="Fermer l’explication" title="Fermer (T ou Échap)">×</button>
       <div class="subjap-explanation__body" aria-live="polite"></div>
-      <div class="subjap-explanation__foot"><span><kbd>T</kbd> Fermer</span></div>`;
+      <div class="subjap-explanation__foot">
+        <button type="button" class="subjap-explanation__back" data-action="back" hidden>← Retour au mot</button>
+        <span class="subjap-explanation__hint"><kbd>T</kbd> Fermer</span>
+      </div>`;
     this.body = this.el.querySelector(".subjap-explanation__body")!;
     this.el.addEventListener("click", (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
       if (action === "close") this.callbacks.onClose();
       else if (action === "retry") this.callbacks.onRetry();
+      else if (action === "back") this.callbacks.onBack();
     });
     mountVideoSurface(this.el);
   }
 
   isVisible(): boolean {
     return this.visible;
+  }
+
+  /** « ← Retour au mot » only makes sense when a word card opened the panel. */
+  setBackVisible(visible: boolean): void {
+    this.el.querySelector<HTMLButtonElement>(".subjap-explanation__back")!.hidden = !visible;
   }
 
   showLoading(): void {
@@ -261,12 +272,29 @@ export class ExplanationPanel {
       #${PANEL_ID} .subjap-explanation__foot {
         flex: none;
         display: flex;
-        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
         padding: 6px 16px 9px;
         font-size: 11px;
         line-height: 1.35;
         color: #b2b6bf;
       }
+      #${PANEL_ID} .subjap-explanation__hint { margin-left: auto; }
+      #${PANEL_ID} .subjap-explanation__back {
+        margin: -4px 0 -4px -8px;
+        padding: 4px 8px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: #b2b6bf;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.35;
+        cursor: pointer;
+      }
+      #${PANEL_ID} .subjap-explanation__back:hover { background: #1b1e24; color: #f4f1ea; }
+      #${PANEL_ID} .subjap-explanation__back[hidden] { display: none; }
       #${PANEL_ID} kbd {
         display: inline-block;
         min-width: 1.4em;

@@ -2058,6 +2058,8 @@ function unsetWordState(lemma: string, status: WordStatus, token: Token): void {
 let explanationPanel: ExplanationPanel | null = null;
 /** Subtitle the open panel explains; null once it is closed. */
 let explainedInput: SentenceExplanationInput | null = null;
+/** Word whose card opened the panel, for « ← Retour au mot »; null when opened with T. */
+let explanationOrigin: Token | null = null;
 /** Invalidates an answer arriving after the panel was closed or reopened. */
 let explanationRequest = 0;
 /** Video SubJap paused for the explanation: closing the panel resumes it. */
@@ -2120,7 +2122,23 @@ async function runSentenceExplanation(input: SentenceExplanationInput, force = f
   }
 }
 
-function openSentenceExplanation(): void {
+/** Close the panel and reopen, pinned, the word card it was opened from. */
+function returnToExplainedWord(): void {
+  const token = explanationOrigin;
+  closeSentenceExplanation(false);
+  if (!token) return;
+  const index = [...spanRegistry].find(([, entry]) => entry.token === token)?.[0];
+  const span =
+    index === undefined
+      ? null
+      : document.querySelector<HTMLElement>(`#subjap-overlay-container .subjap-token[data-index="${index}"]`);
+  if (!span) return;
+  popoverPinned = true;
+  hoveredToken = null;
+  void showPopoverForToken(span, token);
+}
+
+function openSentenceExplanation(origin: Token | null = null): void {
   if (!AI_CONFIGURED) return;
   const input = sentenceExplanationInput();
   if (!input) return;
@@ -2131,8 +2149,11 @@ function openSentenceExplanation(): void {
     onRetry: () => {
       if (explainedInput) void runSentenceExplanation(explainedInput, true);
     },
+    onBack: returnToExplainedWord,
   });
   explainedInput = input;
+  explanationOrigin = origin;
+  explanationPanel.setBackVisible(origin !== null);
 
   const video = adapter.getVideoElement();
   if (video && !video.paused) {
@@ -2150,6 +2171,7 @@ function openSentenceExplanation(): void {
 function closeSentenceExplanation(resume: boolean): void {
   if (!explainedInput) return;
   explainedInput = null;
+  explanationOrigin = null;
   explanationRequest++;
   explanationPanel?.hide();
   explanationWatchedVideo?.removeEventListener("play", onExplanationVideoPlay);
@@ -2719,7 +2741,7 @@ function enable(): void {
     onMineLater: (token, entry) => {
       void mineLater(token, entry);
     },
-    onExplainSentence: () => openSentenceExplanation(),
+    onExplainSentence: (token) => openSentenceExplanation(token),
   });
   void isMiningCaptureActive();
   removeShortcuts = installShortcuts();
