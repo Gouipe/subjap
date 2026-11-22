@@ -6,9 +6,10 @@
 const MODELS = {
   // Kanji, synonyms and association: tightly framed, the cheap model suffices.
   "gemini-3.5-flash-lite": { maxOutputTokens: 900, temperature: 0.2 },
-  // « Expliquer la phrase » needs to understand the line. Its thinking counts
+  // « Expliquer la phrase / le mot » need to understand the line: at "low" the
+  // split skipped words (ままで) and cut words (偉 | そうな). Its thinking counts
   // in maxOutputTokens; it ignores temperature, which Google says to drop.
-  "gemini-4-hydrogen": { maxOutputTokens: 8192, thinkingLevel: "low" },
+  "gemini-4-hydrogen": { maxOutputTokens: 16384, thinkingLevel: "medium" },
 } satisfies Record<string, { maxOutputTokens: number; temperature?: number; thinkingLevel?: string }>;
 type GeminiModel = keyof typeof MODELS;
 const DEFAULT_MODEL: GeminiModel = "gemini-3.5-flash-lite";
