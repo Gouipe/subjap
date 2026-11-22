@@ -15,6 +15,8 @@ export interface SentenceExplanationInput {
   /** Neighbouring subtitles, context only ("" when there is none). */
   previous: string;
   next: string;
+  /** Readings SubJap shows for the subtitle's kanji words, e.g. « 中（なか） »; "" if unknown. */
+  readings: string;
 }
 
 export interface SentenceChunk {
@@ -78,8 +80,14 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
     sentence: input.sentence,
     previous: input.previous || "aucun",
     next: input.next || "aucun",
+    readings: input.readings || "inconnues",
   };
-  return template.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
+  // Instructions saved before readings existed still get them: the card's reading must win.
+  const withReadings =
+    input.readings && !template.includes("{{readings}}")
+      ? `${template}\n\nLectures des mots en kanji dans ce contexte, à reprendre telles quelles en hiragana : {{readings}}`
+      : template;
+  return withReadings.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
     values[key] ?? placeholder,
   );
 }

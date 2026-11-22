@@ -39,6 +39,7 @@ export const DEFAULT_SENTENCE_PROMPT = `Explique la structure d'une réplique de
 Réplique à expliquer : {{sentence}}
 Sous-titre précédent (contexte seulement) : {{previous}}
 Sous-titre suivant (contexte seulement) : {{next}}
+Lectures des mots en kanji dans ce contexte : {{readings}}
 
 Règles impératives :
 - Découpe la réplique en blocs logiques, dans l'ordre. Un bloc part d'un 文節 (un mot plein avec ses particules et auxiliaires) ; réunis plusieurs 文節 quand ils forment une seule unité de sens : proposition qui qualifie un nom, verbe composé, expression figée. Entre 1 et 8 blocs.
@@ -47,6 +48,7 @@ Règles impératives :
 - Pour chaque bloc, donne son rôle en une phrase courte seulement s'il aide à comprendre : à quel bloc il se rattache, forme non évidente (conjugaison, contraction familière, particule de fin de phrase), expression figée. Sinon une chaîne vide. Ne commente pas l'évidence.
 - Donne une traduction française naturelle de la réplique ; sers-toi du contexte pour retrouver le sujet sous-entendu.
 - Dans continuation, indique si la phrase de la réplique commence au sous-titre précédent (previous), continue au suivant (next), les deux (both), ou ni l'un ni l'autre (none).
+- Quand tu cites la lecture d'un mot, écris-la en hiragana et reprends celle des lectures fournies, jamais une autre lecture du kanji. N'écris jamais de rōmaji.
 - N'explique pas les sous-titres de contexte.
 - N'ajoute aucun texte hors du JSON.`;
 

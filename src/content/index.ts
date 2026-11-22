@@ -40,6 +40,7 @@ import { PlaybackClock } from "@/mining/playback-clock";
 import { OverlayRenderer, getPopover, showPopover, hidePopover, setPopoverMiningUnready } from "@/overlay";
 import { ExplanationPanel } from "@/overlay/explanation-panel";
 import { AI_CONFIGURED } from "@/core/ai-settings";
+import { toHiragana } from "@/core/kana";
 import { explainSentence, type SentenceExplanationInput } from "@/mining/sentence-explanation";
 import {
   markParentheticalTokens,
@@ -2089,10 +2090,16 @@ function sentenceExplanationInput(): SentenceExplanationInput | null {
     if (cue.start < firstStart && (!previous || cue.start > previous.start)) previous = cue;
     if (cue.start > lastStart && (!next || cue.start < next.start)) next = cue;
   }
+  // The word card's readings: the AI must not pick another reading of the same kanji.
+  const readings = lastRenderedCues
+    .flatMap((entry) => entry.spans)
+    .filter(({ token }) => /\p{Script=Han}/u.test(token.surface) && token.reading)
+    .map(({ token }) => `${token.surface}（${toHiragana(token.reading)}）`);
   return {
     sentence,
     previous: previous ? subtitleTextForClipboard([previous]) : "",
     next: next ? subtitleTextForClipboard([next]) : "",
+    readings: [...new Set(readings)].join(" "),
   };
 }
 

@@ -2003,7 +2003,8 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 <p style={s.mutedSmall}>
                   Variables : <code style={s.code}>{"{{sentence}}"}</code>{" "}
                   <code style={s.code}>{"{{previous}}"}</code>{" "}
-                  <code style={s.code}>{"{{next}}"}</code>
+                  <code style={s.code}>{"{{next}}"}</code>{" "}
+                  <code style={s.code}>{"{{readings}}"}</code>
                 </p>
                 <div style={s.btnRow}>
                   <Btn onClick={() => void saveAiPrompts()} disabled={savingAiPrompt}>
