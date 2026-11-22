@@ -1131,22 +1131,33 @@ ruby rt {
   display: none;
 }
 
-/* A clause of several 文節: clicking it unfolds them, set in under it. */
-.explanation-clause > .explanation-ja {
+/* A clause of several 文節: the row or its « Détailler » button unfolds them, set in under it. */
+.explanation-clause > * {
   cursor: pointer;
 }
 
-.explanation-clause > .explanation-ja::after {
-  content: "▸";
-  display: inline-block;
-  margin-left: 6px;
-  color: var(--muted);
+.explanation-expand {
+  align-self: flex-start;
+  margin-top: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
   font-size: 12px;
-  transition: transform 160ms ease;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
 }
 
-.explanation-clause > .explanation-ja[aria-expanded="true"]::after {
-  transform: rotate(90deg);
+.explanation-clause:hover .explanation-expand {
+  border-color: var(--accent);
+}
+
+.explanation-clause-open .explanation-expand {
+  background: transparent;
+  color: var(--muted);
 }
 
 .explanation-part > .explanation-ja {
@@ -1541,27 +1552,26 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
             const head = row(clause, clause.parts.length > 0 ? "explanation-clause" : "");
             list.appendChild(head);
             if (clause.parts.length === 0) return;
-            // The clause first; its 文節 unfold when it is clicked.
+            // The clause first; its 文節 unfold from the row or its « Détailler » button.
             const parts = clause.parts.map((part) => {
               const entry = row(part, "explanation-part");
               entry.hidden = true;
               list.appendChild(entry);
               return entry;
             });
-            const toggle = head.querySelector(".explanation-ja");
-            toggle.setAttribute("role", "button");
-            toggle.setAttribute("tabindex", "0");
+            const label = (expanded) =>
+              expanded ? "▾ Masquer le détail" : "▸ Détailler · " + parts.length + " blocs";
+            const toggle = element("button", "explanation-expand", label(false));
+            toggle.type = "button";
             toggle.setAttribute("aria-expanded", "false");
-            const flip = () => {
+            head.querySelector(".explanation-gloss").appendChild(toggle);
+            head.addEventListener("click", (event) => {
+              if (event.target !== toggle && String(window.getSelection() || "") !== "") return;
               const expanded = toggle.getAttribute("aria-expanded") !== "true";
               toggle.setAttribute("aria-expanded", String(expanded));
+              toggle.textContent = label(expanded);
+              head.classList.toggle("explanation-clause-open", expanded);
               parts.forEach((entry) => (entry.hidden = !expanded));
-            };
-            toggle.addEventListener("click", flip);
-            toggle.addEventListener("keydown", (event) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
-              event.preventDefault();
-              flip();
             });
           });
           content.appendChild(list);

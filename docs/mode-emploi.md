@@ -75,7 +75,7 @@ Quand une réplique résiste, appuyer sur `T` (ou **Expliquer la phrase** dans l
 popover d’un mot) : la vidéo se met en pause et un panneau s’ouvre au-dessus du
 sous-titre. L’IA y découpe la réplique sur deux niveaux : d’abord ses
 propositions (principale, subordonnée, proposition qui qualifie un nom), avec
-leur sens et leur rôle ; un clic sur une proposition déplie ses 文節 (un mot
+leur sens et leur rôle ; **Détailler** (ou un clic sur la ligne) déplie ses 文節 (un mot
 avec ses particules et auxiliaires), chacun avec son sens et sa forme quand
 elle n’est pas évidente. Une traduction suit. Voir la structure avant le
 détail laisse le temps de deviner le rôle d’un bloc avant de le vérifier. Les sous-titres

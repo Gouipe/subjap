@@ -33,11 +33,16 @@ function rowGroups(row: HTMLElement): number[] {
   return (row.dataset.groups ?? "").split(" ").filter(Boolean).map(Number);
 }
 
-function glossHtml(chunk: SentenceChunk): string {
+function glossHtml(chunk: SentenceChunk, extra = ""): string {
   return `<span class="subjap-explanation__gloss">
             <span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>
             ${chunk.role ? `<span class="subjap-explanation__role">${escapeHtml(chunk.role)}</span>` : ""}
+            ${extra}
           </span>`;
+}
+
+function expandLabel(expanded: boolean, count: number): string {
+  return expanded ? "▾ Masquer le détail" : `▸ Détailler · ${count} blocs`;
 }
 
 function chunkRow(chunk: SentenceChunk, groups: number[], className: string, attributes = ""): string {
@@ -126,9 +131,11 @@ export class ExplanationPanel {
           return chunkRow(clause, [group++], "subjap-explanation__chunk");
         }
         const groups = clause.chunks.map(() => group++);
-        const head = `<li class="subjap-explanation__chunk subjap-explanation__clause" data-groups="${groups.join(" ")}">
-          <button type="button" class="subjap-explanation__ja subjap-explanation__toggle" data-action="toggle" data-clause="${index}" aria-expanded="false" lang="ja" title="Détailler la proposition">${escapeHtml(clause.text)}</button>
-          ${glossHtml(clause)}
+        // The whole row unfolds the 文節; the button says so.
+        const expand = `<button type="button" class="subjap-explanation__expand" aria-expanded="false">${expandLabel(false, groups.length)}</button>`;
+        const head = `<li class="subjap-explanation__chunk subjap-explanation__clause" data-action="toggle" data-clause="${index}" data-count="${groups.length}" data-groups="${groups.join(" ")}">
+          <span class="subjap-explanation__ja" lang="ja">${escapeHtml(clause.text)}</span>
+          ${glossHtml(clause, expand)}
         </li>`;
         const parts = clause.chunks
           .map((chunk, part) =>
@@ -145,13 +152,18 @@ export class ExplanationPanel {
   }
 
   private toggleClause(target: HTMLElement): void {
-    const button = target.closest<HTMLButtonElement>("[data-clause]");
-    if (!button) return;
+    // Selecting text in the row must not fold it.
+    if (!target.closest("button") && (window.getSelection()?.toString() ?? "") !== "") return;
+    const row = target.closest<HTMLElement>("[data-clause]");
+    const button = row?.querySelector<HTMLButtonElement>(".subjap-explanation__expand");
+    if (!row || !button) return;
     const expanded = button.getAttribute("aria-expanded") !== "true";
     button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expandLabel(expanded, Number(row.dataset.count));
+    row.classList.toggle("subjap-explanation__clause--open", expanded);
     this.body
-      .querySelectorAll<HTMLElement>(`[data-part-of="${button.dataset.clause}"]`)
-      .forEach((row) => (row.hidden = !expanded));
+      .querySelectorAll<HTMLElement>(`[data-part-of="${row.dataset.clause}"]`)
+      .forEach((part) => (part.hidden = !expanded));
   }
 
   hide(): void {
@@ -295,29 +307,32 @@ export class ExplanationPanel {
         color: #ffffff;
       }
       #${PANEL_ID} .subjap-explanation__chunk[hidden] { display: none; }
-      /* A clause of several 文節: the text itself unfolds them. */
-      #${PANEL_ID} .subjap-explanation__toggle {
-        display: block;
-        margin: 0;
-        border: 0;
-        border-top: 1px solid #343842;
-        border-radius: 0;
-        background: transparent;
+      /* A clause of several 文節: the whole row unfolds them, the button says so. */
+      #${PANEL_ID} .subjap-explanation__clause > * { cursor: pointer; }
+      #${PANEL_ID} .subjap-explanation__expand {
+        align-self: flex-start;
+        margin-top: 5px;
+        padding: 3px 10px;
+        border: 1px solid #4a4f5a;
+        border-radius: 6px;
+        background: #1b1e24;
+        color: #f4f1ea;
         font-family: inherit;
-        text-align: left;
-        cursor: pointer;
-      }
-      #${PANEL_ID} .subjap-explanation__chunk:first-child > .subjap-explanation__toggle { border-top: 0; }
-      #${PANEL_ID} .subjap-explanation__toggle::after {
-        content: "▸";
-        margin-left: 6px;
         font-size: 12px;
-        color: #b2b6bf;
-        display: inline-block;
-        transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+        font-weight: 600;
+        line-height: 1.35;
+        cursor: pointer;
+        transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      #${PANEL_ID} .subjap-explanation__toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
-      #${PANEL_ID} .subjap-explanation__toggle:hover::after { color: #f4f1ea; }
+      #${PANEL_ID} .subjap-explanation__clause:hover .subjap-explanation__expand {
+        border-color: #ff624d;
+        background: #252932;
+      }
+      #${PANEL_ID} .subjap-explanation__clause--open .subjap-explanation__expand {
+        border-color: #343842;
+        background: transparent;
+        color: #b2b6bf;
+      }
       /* Its 文節, set in under the clause. */
       #${PANEL_ID} .subjap-explanation__part > .subjap-explanation__ja {
         padding-left: 14px;
