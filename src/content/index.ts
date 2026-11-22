@@ -43,7 +43,6 @@ import {
   showPopover,
   hidePopover,
   setPopoverMiningUnready,
-  setPopoverWordExplanation,
   visiblePopoverToken,
   explainPopoverWord,
 } from "@/overlay";
@@ -57,7 +56,7 @@ import {
   type SentenceExplanation,
   type SentenceExplanationInput,
 } from "@/mining/sentence-explanation";
-import { cachedWordExplanation, explainWord, type WordExplanationInput } from "@/mining/word-explanation";
+import { explainWord, type WordExplanationInput } from "@/mining/word-explanation";
 import {
   markParentheticalTokens,
   normalizeCueText,
@@ -873,7 +872,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
     lastRenderedCues = rendered;
     overlayInstance.updateContent(rendered, translation, resolvedKnownWordCount);
     overlayInstance.show();
-    if (shownExplanation) markExplanationGroups();
+    if (shownExplanation || shownConstruction) markExplanationGroups();
   };
 
   // Final colours are painted directly whenever vocabulary metadata answers
@@ -1383,10 +1382,6 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
     ankiYoung: wordState?.young === true,
     minedLater: minedLaterByLemma.get(tokenCanonicalKey(token)) === true,
   });
-  // Coming back to a word already explained shows the answer again, without a request.
-  const explanationInput = AI_CONFIGURED ? wordExplanationInput(token) : null;
-  const explained = explanationInput ? cachedWordExplanation(explanationInput) : null;
-  if (explained) setPopoverWordExplanation(token, { status: "done", explanation: explained });
   // The capture may have stopped since: correct « Miner » while it shows.
   void isMiningCaptureActive();
 }
@@ -2097,6 +2092,10 @@ let explainedInput: SentenceExplanationInput | null = null;
 let shownExplanation: SentenceExplanation | null = null;
 /** Word whose card opened the panel, for « ← Retour au mot »; null when opened with T. */
 let explanationOrigin: Token | null = null;
+/** « Expliquer le mot » in the panel: the word asked about; null for the sentence. */
+let explainedWord: { input: WordExplanationInput; token: Token } | null = null;
+/** Characters of the subtitle the shown word explanation is about, underlined. */
+let shownConstruction: string | null = null;
 /** Invalidates an answer arriving after the panel was closed or reopened. */
 let explanationRequest = 0;
 /** Video SubJap paused for the explanation: closing the panel resumes it. */
@@ -2119,7 +2118,12 @@ function markExplanationGroups(): void {
     span.classList.remove(...GROUP_CLASSES);
     delete span.dataset.explanationGroup;
   }
-  if (!shownExplanation) return;
+  const blockTexts = shownExplanation
+    ? explanationBlocks(shownExplanation).map((chunk) => chunk.text)
+    : shownConstruction
+      ? [shownConstruction]
+      : null;
+  if (!blockTexts) return;
 
   // A word cut by a line break has several spans with one index: count it once.
   const words: Array<{ spans: HTMLElement[]; start: number; end: number }> = [];
@@ -2137,8 +2141,8 @@ function markExplanationGroups(): void {
 
   const blocks: Array<{ group: number; start: number; end: number }> = [];
   let cursor = 0;
-  explanationBlocks(shownExplanation).forEach((chunk, group) => {
-    const characters = comparableExplanationText(chunk.text);
+  blockTexts.forEach((blockText, group) => {
+    const characters = comparableExplanationText(blockText);
     const at = characters ? text.indexOf(characters, cursor) : -1;
     if (at < 0) return;
     blocks.push({ group, start: at, end: at + characters.length });
@@ -2163,6 +2167,8 @@ function markExplanationGroups(): void {
 
 /** Light blocks (a whole clause, or one 文節) in the subtitle and in the panel; null clears both. */
 function highlightExplanationGroups(groups: number[] | null): void {
+  // The word explained stays lit: it is what the panel talks about.
+  if (explainedWord && shownConstruction) groups = [0];
   const lit = new Set((groups ?? []).map(String));
   document
     .querySelectorAll<HTMLElement>("#subjap-overlay-container .subjap-token--grouped")
@@ -2259,33 +2265,47 @@ function returnToExplainedWord(): void {
   void showPopoverForToken(span, token);
 }
 
+function ensureExplanationPanel(): ExplanationPanel {
+  explanationPanel ??= new ExplanationPanel({
+    onClose: () => closeSentenceExplanation(true),
+    onRetry: () => {
+      if (explainedWord) void runWordExplanation(explainedWord.input, true);
+      else if (explainedInput) void runSentenceExplanation(explainedInput, true);
+    },
+    onBack: returnToExplainedWord,
+    onHoverGroups: highlightExplanationGroups,
+  });
+  return explanationPanel;
+}
+
+/** Keep the line on screen while the panel is read; closing it resumes the video. */
+function pauseForExplanation(): void {
+  const video = adapter.getVideoElement();
+  if (!video) return;
+  if (!video.paused) {
+    explanationPausedVideo = video;
+    video.pause();
+  }
+  if (explanationWatchedVideo === video) return;
+  explanationWatchedVideo?.removeEventListener("play", onExplanationVideoPlay);
+  explanationWatchedVideo = video;
+  video.addEventListener("play", onExplanationVideoPlay);
+}
+
 function openSentenceExplanation(origin: Token | null = null): void {
   if (!AI_CONFIGURED) return;
   const input = sentenceExplanationInput();
   if (!input) return;
   popoverPinned = false;
   hidePopover();
-  explanationPanel ??= new ExplanationPanel({
-    onClose: () => closeSentenceExplanation(true),
-    onRetry: () => {
-      if (explainedInput) void runSentenceExplanation(explainedInput, true);
-    },
-    onBack: returnToExplainedWord,
-    onHoverGroups: highlightExplanationGroups,
-  });
+  const panel = ensureExplanationPanel();
+  explainedWord = null;
+  shownConstruction = null;
   explainedInput = input;
   explanationOrigin = origin;
-  explanationPanel.setBackVisible(origin !== null);
-
-  const video = adapter.getVideoElement();
-  if (video && !video.paused) {
-    explanationPausedVideo = video;
-    video.pause();
-  }
-  if (video) {
-    explanationWatchedVideo = video;
-    video.addEventListener("play", onExplanationVideoPlay);
-  }
+  panel.setBackVisible(origin !== null);
+  panel.setHint("T", origin ? { key: "E", label: "Expliquer le mot" } : null);
+  pauseForExplanation();
   void runSentenceExplanation(input);
 }
 
@@ -2293,6 +2313,8 @@ function openSentenceExplanation(origin: Token | null = null): void {
 function closeSentenceExplanation(resume: boolean): void {
   if (!explainedInput) return;
   explainedInput = null;
+  explainedWord = null;
+  shownConstruction = null;
   explanationOrigin = null;
   shownExplanation = null;
   highlightExplanationGroups(null);
@@ -2306,17 +2328,16 @@ function closeSentenceExplanation(resume: boolean): void {
   if (resume && paused?.isConnected && paused.paused) void paused.play().catch(() => undefined);
 }
 
+/** T: the sentence explanation, opened or closed; from a word's explanation, the sentence's. */
 function toggleSentenceExplanation(): void {
-  if (explainedInput) closeSentenceExplanation(true);
+  if (explainedWord) openSentenceExplanation(explanationOrigin);
+  else if (explainedInput) closeSentenceExplanation(true);
   else openSentenceExplanation();
 }
 
 // ---------------------------------------------------------------------------
 // « Expliquer le mot »
 // ---------------------------------------------------------------------------
-
-/** Invalidates an answer arriving after another word was asked about. */
-let wordExplanationRequest = 0;
 
 /** The word in its displayed subtitle, with the same context as « Expliquer la phrase ». */
 function wordExplanationInput(token: Token): WordExplanationInput | null {
@@ -2334,33 +2355,52 @@ function wordExplanationInput(token: Token): WordExplanationInput | null {
   };
 }
 
-/**
- * Explain the card's word in place. The video pauses: the next subtitle
- * would close the card before the answer is read.
- */
-async function explainWordInPopover(token: Token, force: boolean): Promise<void> {
+/** The word's explanation in the panel above the subtitle, in place of its card. */
+function openWordExplanation(token: Token): void {
   if (!AI_CONFIGURED) return;
+  const context = sentenceExplanationInput();
   const input = wordExplanationInput(token);
-  if (!input) return;
-  popoverPinned = true;
-  clearHideTimer();
-  clearHoverTimer();
-  hoveredToken = null;
-  const video = adapter.getVideoElement();
-  if (video && !video.paused) video.pause();
+  if (!context || !input) return;
+  popoverPinned = false;
+  hidePopover();
+  const panel = ensureExplanationPanel();
+  shownExplanation = null;
+  shownConstruction = null;
+  markExplanationGroups();
+  explainedInput = context;
+  explainedWord = { input, token };
+  explanationOrigin = token;
+  panel.setBackVisible(true);
+  panel.setHint("E", { key: "T", label: "Expliquer la phrase" });
+  pauseForExplanation();
+  void runWordExplanation(input);
+}
 
-  const request = ++wordExplanationRequest;
-  setPopoverWordExplanation(token, { status: "loading" });
+async function runWordExplanation(input: WordExplanationInput, force = false): Promise<void> {
+  const panel = explanationPanel;
+  if (!panel) return;
+  const request = ++explanationRequest;
+  panel.showLoading();
   try {
     const explanation = await explainWord(input, { force });
-    if (request !== wordExplanationRequest) return;
-    setPopoverWordExplanation(token, { status: "done", explanation });
+    if (request !== explanationRequest) return;
+    panel.showWordExplanation(explanation);
+    shownConstruction = explanation.construction;
+    markExplanationGroups();
+    highlightExplanationGroups([0]);
   } catch (err) {
-    if (request !== wordExplanationRequest) return;
+    if (request !== explanationRequest) return;
     console.warn("[SubJap] Word explanation failed:", err);
     handleRuntimeError(err);
-    setPopoverWordExplanation(token, { status: "error", message: err instanceof Error ? err.message : String(err) });
+    panel.showError(err instanceof Error ? err.message : String(err));
   }
+}
+
+/** E: explain the word of the card on screen, or of the panel; again closes it. */
+function onWordExplanationKey(): void {
+  if (explainedWord) closeSentenceExplanation(true);
+  else if (explainedInput && explanationOrigin) openWordExplanation(explanationOrigin);
+  else explainPopoverWord();
 }
 
 // ---------------------------------------------------------------------------
@@ -2402,8 +2442,10 @@ function installShortcuts(): () => void {
   const removeWordExplanationShortcut = AI_CONFIGURED
     ? installWordExplanationShortcut(
         document,
-        explainPopoverWord,
-        () => visiblePopoverToken() !== null && !miningModal?.opened,
+        onWordExplanationKey,
+        () =>
+          !miningModal?.opened &&
+          (visiblePopoverToken() !== null || explainedWord !== null || (explainedInput !== null && explanationOrigin !== null)),
       )
     : () => undefined;
   const closeExplanationOnEscape = (event: KeyboardEvent): void => {
@@ -2927,7 +2969,7 @@ function enable(): void {
       void mineLater(token, entry);
     },
     onExplainSentence: (token) => openSentenceExplanation(token),
-    onExplainWord: (token, retry) => void explainWordInPopover(token, retry),
+    onExplainWord: (token) => openWordExplanation(token),
   });
   void isMiningCaptureActive();
   removeShortcuts = installShortcuts();

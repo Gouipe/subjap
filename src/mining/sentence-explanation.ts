@@ -225,11 +225,17 @@ export function parseSentenceExplanation(
       .slice(0, MAX_CLAUSE_CHUNKS)
       .map((item) => parseChunk(item, comparable(clause.text)))
       .filter((chunk): chunk is SentenceChunk => chunk !== null);
-    clauses.push({ ...clause, chunks });
+    const parts = chunks.length > 0
+      ? fillGaps(chunks, comparable(clause.text), (text) => ({ text, meaning: "", role: "" }))
+      : [];
+    clauses.push({ ...clause, chunks: parts });
   }
   const translation = singleLine(record.translation, 300);
   if (clauses.length === 0 && !translation) {
     throw new Error("L’IA n’a pas pu découper cette phrase. Réessaie.");
+  }
+  if (clauses.length > 0) {
+    clauses = fillGaps(clauses, source, (text) => ({ text, meaning: "", role: "", chunks: [] }));
   }
 
   clauses = attachGrammarOnlyChunks(clauses, tokens, 0, (previous, clause) => {
@@ -259,6 +265,27 @@ export function parseSentenceExplanation(
     clauses = only.chunks.map((chunk) => ({ ...chunk, chunks: [] }));
   }
   return { sentence, clauses, translation };
+}
+
+/**
+ * Blocks covering all of `whole` (comparable characters), in order: a part
+ * the AI left out (ままで forgotten among a clause's 文節) becomes a block of
+ * its own, without meaning, so the subtitle never loses words. A block out
+ * of order or overlapping the previous one is dropped.
+ */
+function fillGaps<T extends SentenceChunk>(items: T[], whole: string, make: (text: string) => T): T[] {
+  const result: T[] = [];
+  let cursor = 0;
+  for (const item of items) {
+    const characters = comparable(item.text);
+    const at = whole.indexOf(characters, cursor);
+    if (at < 0) continue;
+    if (at > cursor) result.push(make(whole.slice(cursor, at)));
+    result.push(item);
+    cursor = at + characters.length;
+  }
+  if (result.length > 0 && cursor < whole.length) result.push(make(whole.slice(cursor)));
+  return result;
 }
 
 /** A block whose characters come from `source`, or null. */
@@ -313,8 +340,9 @@ export function attachGrammarOnlyChunks<T extends SentenceChunk>(
     }
     const absorbed = absorb?.(previous, chunk) ?? false;
     previous.text += chunk.text;
-    if (absorbed) continue;
-    const note = `${chunk.text} : ${chunk.role || chunk.meaning}`;
+    const explanation = chunk.role || chunk.meaning;
+    if (absorbed || !explanation) continue;
+    const note = `${chunk.text} : ${explanation}`;
     previous.role = previous.role ? `${previous.role} ${note}` : note;
   }
   return result;

@@ -3,6 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import type { SentenceChunk, SentenceExplanation } from "@/mining/sentence-explanation";
+import type { WordExplanation } from "@/mining/word-explanation";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 const PANEL_ID = "subjap-explanation";
@@ -35,7 +36,11 @@ function rowGroups(row: HTMLElement): number[] {
 
 function glossHtml(chunk: SentenceChunk, extra = ""): string {
   return `<span class="subjap-explanation__gloss">
-            <span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>
+            ${
+              chunk.meaning
+                ? `<span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>`
+                : '<span class="subjap-explanation__role">Non expliqué par l’IA</span>'
+            }
             ${chunk.role ? `<span class="subjap-explanation__role">${escapeHtml(chunk.role)}</span>` : ""}
             ${extra}
           </span>`;
@@ -149,6 +154,38 @@ export class ExplanationPanel {
       ${rows ? `<ol class="subjap-explanation__chunks" aria-label="Propositions de la phrase">${rows}</ol>` : ""}
       ${explanation.translation ? `<p class="subjap-explanation__translation">« ${escapeHtml(explanation.translation)} »</p>` : ""}`;
     this.show();
+  }
+
+  /**
+   * « Expliquer le mot »: the unit explained (the word, or the construction it
+   * belongs to) and its meaning here, then its pieces in the same two columns
+   * as the sentence's blocks.
+   */
+  showWordExplanation(explanation: WordExplanation): void {
+    const rows = explanation.points
+      .map((point) =>
+        point.form
+          ? `<li class="subjap-explanation__chunk">
+          <span class="subjap-explanation__ja subjap-explanation__piece" lang="ja">${escapeHtml(point.form)}</span>
+          <span class="subjap-explanation__gloss"><span class="subjap-explanation__meaning">${escapeHtml(point.explanation)}</span></span>
+        </li>`
+          : `<li class="subjap-explanation__chunk subjap-explanation__usage"><span class="subjap-explanation__note">${escapeHtml(point.explanation)}</span></li>`,
+      )
+      .join("");
+    this.body.innerHTML = `
+      <div class="subjap-explanation__word">
+        <span class="subjap-explanation__word-ja" lang="ja">${escapeHtml(explanation.construction)}</span>
+        ${explanation.meaning ? `<span class="subjap-explanation__word-meaning">${escapeHtml(explanation.meaning)}</span>` : ""}
+      </div>
+      ${rows ? `<ol class="subjap-explanation__chunks subjap-explanation__pieces" aria-label="Décomposition">${rows}</ol>` : ""}`;
+    this.show();
+  }
+
+  /** Keys reminded in the footer: what closes the panel and what switches to the other explanation. */
+  setHint(closeKey: string, other: { key: string; label: string } | null): void {
+    const hint = this.el.querySelector<HTMLElement>(".subjap-explanation__hint")!;
+    hint.innerHTML = `${other ? `<kbd>${other.key}</kbd> ${escapeHtml(other.label)}<span class="subjap-explanation__hint-gap"></span>` : ""}<kbd>${closeKey}</kbd> Fermer`;
+    this.el.querySelector<HTMLButtonElement>(".subjap-explanation__close")!.title = `Fermer (${closeKey} ou Échap)`;
   }
 
   private toggleClause(target: HTMLElement): void {
@@ -307,6 +344,46 @@ export class ExplanationPanel {
         color: #ffffff;
       }
       #${PANEL_ID} .subjap-explanation__chunk[hidden] { display: none; }
+      /* « Expliquer le mot »: the unit and its meaning head the panel, its pieces follow. */
+      #${PANEL_ID} .subjap-explanation__word {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 16px;
+        padding-bottom: 10px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid #4a4f5a;
+      }
+      #${PANEL_ID} .subjap-explanation__word-ja {
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1.3;
+        color: #ffffff;
+      }
+      #${PANEL_ID} .subjap-explanation__word-meaning {
+        font-size: 15px;
+        color: #f4f1ea;
+      }
+      #${PANEL_ID} .subjap-explanation__pieces .subjap-explanation__chunk:first-child > * {
+        border-top: 0;
+        padding-top: 7px;
+      }
+      #${PANEL_ID} .subjap-explanation__piece {
+        font-size: 17px;
+      }
+      #${PANEL_ID} .subjap-explanation__usage {
+        display: block;
+        grid-column: 1 / -1;
+      }
+      #${PANEL_ID} .subjap-explanation__note {
+        display: block;
+        padding: 8px 0 2px;
+        border-top: 1px solid #343842;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #b2b6bf;
+      }
+      #${PANEL_ID} .subjap-explanation__hint-gap { display: inline-block; width: 12px; }
       /* A clause of several 文節: the whole row unfolds them, the button says so. */
       #${PANEL_ID} .subjap-explanation__clause > * { cursor: pointer; }
       #${PANEL_ID} .subjap-explanation__expand {

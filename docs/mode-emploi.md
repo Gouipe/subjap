@@ -100,11 +100,13 @@ instructions se modifient dans Options > Intelligence artificielle.
 Quand c’est un mot précis qui résiste (souvent une conjugaison ou une
 construction comme 〜きれない), appuyer sur `E` pendant que sa fiche est
 ouverte (ou **Expliquer le mot**). La vidéo se met en pause et l’explication
-s’affiche en tête de la fiche : l’unité expliquée (le mot, ou la construction
-entière dont il fait partie), son sens ici, puis sa décomposition morceau par
-morceau. L’IA reçoit le mot, sa réplique et les sous-titres voisins, et juge
-elle-même ce qui mérite d’être expliqué. Rouvrir la fiche du même mot réaffiche
-l’explication sans nouvel appel. En minant ce mot, **Ajouter l’explication du
+remplace la fiche, dans le même panneau que celle de la phrase : l’unité
+expliquée (le mot, ou la construction entière dont il fait partie, soulignée
+dans le sous-titre), son sens ici, puis sa décomposition morceau par morceau.
+L’IA reçoit le mot, sa réplique et les sous-titres voisins, et juge elle-même
+ce qui mérite d’être expliqué. `E` ou `Échap` ferment le panneau et relancent
+la vidéo, `T` passe à l’explication de la phrase, **← Retour au mot** rouvre la
+fiche. Redemander le même mot ne refait pas d’appel. En minant ce mot, **Ajouter l’explication du
 mot** est cochée d’office ; sur la carte, elle se déplie sous les définitions
 avec **Voir l’explication du mot**.
 

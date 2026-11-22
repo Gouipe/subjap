@@ -13,7 +13,6 @@ import {
 import { toHiragana } from "@/core/kana";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import { dictionaryReadingForToken } from "@/dictionary/match";
-import type { WordExplanation } from "@/mining/word-explanation";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -55,23 +54,10 @@ export interface PopoverCallbacks {
   onMineLater?: (token: Token, entry: DictionaryEntry | null) => void;
   /** Called when the user asks the AI to explain the whole subtitle. */
   onExplainSentence?: (token: Token) => void;
-  /** Called when the user asks the AI to explain this word in its subtitle; `retry` after an error. */
-  onExplainWord?: (token: Token, retry: boolean) => void;
+  /** Called when the user asks the AI to explain this word in its subtitle. */
+  onExplainWord?: (token: Token) => void;
 }
 
-/** « Expliquer le mot » as the card shows it. */
-export type WordExplanationState =
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "done"; explanation: WordExplanation };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/gu, "&amp;")
-    .replace(/</gu, "&lt;")
-    .replace(/>/gu, "&gt;")
-    .replace(/"/gu, "&quot;");
-}
 // ── Class ─────────────────────────────────────────────────────────────────
 
 export class WordPopover {
@@ -121,7 +107,6 @@ export class WordPopover {
     this.currentAnkiYoung = params.ankiYoung === true;
     this.currentMinedLater = params.minedLater === true;
 
-    if (token !== this.currentToken) this.resetWordExplanation();
     this.currentToken = token;
     this.currentEntry = entry ?? null;
     this.currentLemma = tokenCanonicalKey(token);
@@ -192,49 +177,6 @@ export class WordPopover {
     return this.visible ? this.currentToken : null;
   }
 
-  /**
-   * Show « Expliquer le mot » for `token`, at the top of the card's content:
-   * ignored when the card has moved on to another word.
-   */
-  setWordExplanation(token: Token, state: WordExplanationState): void {
-    if (token !== this.currentToken) return;
-    const section = this.el.querySelector<HTMLElement>(".subjap-popover__word-explanation")!;
-    const button = this.el.querySelector<HTMLButtonElement>(".subjap-btn--explain-word");
-    if (button) button.disabled = state.status !== "error";
-    section.hidden = false;
-    if (state.status === "loading") {
-      section.innerHTML = '<p class="subjap-popover__we-status">Explication en cours…</p>';
-    } else if (state.status === "error") {
-      section.innerHTML = `<p class="subjap-popover__we-error">${escapeHtml(state.message)}</p>
-        <button type="button" class="subjap-btn subjap-btn--we-retry">Réessayer</button>`;
-    } else {
-      const { construction, meaning, points } = state.explanation;
-      const items = points
-        .map((point) => {
-          const form = point.form
-            ? `<span class="subjap-popover__we-form" lang="ja">${escapeHtml(point.form)}</span> `
-            : "";
-          return `<li>${form}${escapeHtml(point.explanation)}</li>`;
-        })
-        .join("");
-      section.innerHTML = `
-        <div class="subjap-popover__we-head">
-          <span class="subjap-popover__we-construction" lang="ja">${escapeHtml(construction)}</span>
-          ${meaning ? `<span class="subjap-popover__we-meaning">${escapeHtml(meaning)}</span>` : ""}
-        </div>
-        ${items ? `<ul class="subjap-popover__we-points">${items}</ul>` : ""}`;
-    }
-    this.el.querySelector(".subjap-popover__content")!.scrollTop = 0;
-  }
-
-  private resetWordExplanation(): void {
-    const section = this.el.querySelector<HTMLElement>(".subjap-popover__word-explanation")!;
-    section.hidden = true;
-    section.replaceChildren();
-    const button = this.el.querySelector<HTMLButtonElement>(".subjap-btn--explain-word");
-    if (button) button.disabled = false;
-  }
-
   /** Returns the root element (for mounting). */
   getElement(): HTMLDivElement {
     return this.el;
@@ -257,7 +199,6 @@ export class WordPopover {
         <div class="subjap-popover__freq"><span class="subjap-popover__rank"></span><span class="subjap-popover__mined"></span></div>
       </div>
       <div class="subjap-popover__content">
-        <div class="subjap-popover__word-explanation" aria-live="polite" hidden></div>
         <div class="subjap-popover__defs"></div>
         <div class="subjap-popover__pitch"></div>
       </div>
@@ -282,9 +223,7 @@ export class WordPopover {
       } else if (target.classList.contains("subjap-btn--later")) {
         this.handleMineLater();
       } else if (target.classList.contains("subjap-btn--explain-word")) {
-        this.handleExplainWord(false);
-      } else if (target.classList.contains("subjap-btn--we-retry")) {
-        this.handleExplainWord(true);
+        this.handleExplainWord();
       } else if (target.classList.contains("subjap-btn--explain")) {
         this.handleExplainSentence();
       }
@@ -452,69 +391,6 @@ export class WordPopover {
         background: #1b1e24;
         color: #f4f1ea;
       }
-      .subjap-btn--explain:disabled {
-        cursor: default;
-        opacity: 0.5;
-      }
-      .subjap-btn--explain:disabled:hover {
-        background: transparent;
-        color: #b2b6bf;
-      }
-      /* « Expliquer le mot »: first in the content, the learner asked for it. */
-      .subjap-popover__word-explanation {
-        margin-top: 8px;
-        padding: 8px 10px;
-        border: 1px solid #343842;
-        border-radius: 8px;
-        background: #1b1e24;
-      }
-      .subjap-popover__word-explanation[hidden] {
-        display: none;
-      }
-      .subjap-popover__word-explanation:not([hidden]) + .subjap-popover__defs {
-        border-top: 0;
-      }
-      .subjap-popover__we-head {
-        display: flex;
-        flex-direction: column;
-        gap: 1px;
-      }
-      .subjap-popover__we-construction {
-        font-size: 16px;
-        font-weight: 600;
-        color: #ffffff;
-      }
-      .subjap-popover__we-meaning {
-        font-size: 13px;
-        color: #f4f1ea;
-      }
-      .subjap-popover__we-points {
-        margin: 6px 0 0;
-        padding: 6px 0 0;
-        border-top: 1px solid #343842;
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        font-size: 12.5px;
-        line-height: 1.45;
-        color: #b2b6bf;
-      }
-      .subjap-popover__we-form {
-        font-size: 13.5px;
-        font-weight: 600;
-        color: #f4f1ea;
-      }
-      .subjap-popover__we-status {
-        margin: 0;
-        color: #b2b6bf;
-        animation: subjap-we-wait 1.4s ease-in-out infinite alternate;
-      }
-      @keyframes subjap-we-wait { from { opacity: 1; } to { opacity: 0.55; } }
-      .subjap-popover__we-error {
-        margin: 0 0 6px;
-        color: #ff8490;
-      }
       .subjap-btn--later[hidden] {
         display: none;
       }
@@ -552,9 +428,6 @@ export class WordPopover {
       @media (prefers-reduced-motion: reduce) {
         .subjap-popover {
           transition: none;
-        }
-        .subjap-popover__we-status {
-          animation: none;
         }
       }
     `;
@@ -756,12 +629,15 @@ export class WordPopover {
 
   /** Also the E shortcut, while the card is on screen. */
   explainWord(): void {
-    this.handleExplainWord(false);
+    this.handleExplainWord();
   }
 
-  private handleExplainWord(retry: boolean): void {
+  private handleExplainWord(): void {
     if (!this.currentToken || !this.visible) return;
-    this.callbacks.onExplainWord?.(this.currentToken, retry);
+    const token = this.currentToken;
+    // The explanation opens in the panel above the subtitle, in place of the card.
+    this.hide({ immediate: true });
+    this.callbacks.onExplainWord?.(token);
   }
 
   private handleExplainSentence(): void {
@@ -804,11 +680,6 @@ export function getPopover(callbacks: PopoverCallbacks): WordPopover {
 export function showPopover(params: Parameters<WordPopover["show"]>[0]): void {
   if (!singleton) return;
   singleton.show(params);
-}
-
-/** See {@link WordPopover.setWordExplanation}. */
-export function setPopoverWordExplanation(token: Token, state: WordExplanationState): void {
-  singleton?.setWordExplanation(token, state);
 }
 
 /** Word of the card on screen, null when none. */
