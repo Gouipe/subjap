@@ -2196,6 +2196,9 @@ function sentenceExplanationInput(): SentenceExplanationInput | null {
     previous: previous ? subtitleTextForClipboard([previous]) : "",
     next: next ? subtitleTextForClipboard([next]) : "",
     readings: [...new Set(readings)].join(" "),
+    tokens: lastRenderedCues.flatMap((entry) =>
+      entry.spans.map(({ token }) => ({ surface: token.surface, partOfSpeech: token.partOfSpeech })),
+    ),
   };
 }
 

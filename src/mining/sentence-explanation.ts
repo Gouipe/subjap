@@ -8,6 +8,10 @@
 
 import { sendMessage } from "@/core/messaging";
 import { DEFAULT_SENTENCE_PROMPT, getAiSettings } from "@/core/ai-settings";
+import { isNonLexicalToken } from "@/core/frequency";
+import type { Token } from "@/core/types";
+
+export type ExplanationToken = Pick<Token, "surface" | "partOfSpeech">;
 
 export interface SentenceExplanationInput {
   /** Subtitle being explained, as displayed. */
@@ -17,6 +21,44 @@ export interface SentenceExplanationInput {
   next: string;
   /** Readings SubJap shows for the subtitle's kanji words, e.g. « 中（なか） »; "" if unknown. */
   readings: string;
+  /** SubJap's words of the subtitle, in order; [] when not analysed yet. */
+  tokens: ExplanationToken[];
+}
+
+/** Particles, auxiliaries and suffixes never start a 文節: they follow their word. */
+function isAttachedToken(token: ExplanationToken): boolean {
+  return (
+    token.partOfSpeech.length > 0 &&
+    token.partOfSpeech.every((pos) => pos === "助詞" || pos === "助動詞" || pos === "接尾辞")
+  );
+}
+
+/**
+ * 文節 from SubJap's own analysis: a word with the particles and auxiliaries
+ * after it (次は | キミを | 乗せてると | いいんだけど). Only a suggestion for
+ * the AI, which may group neighbouring blocks or fix a wrong one.
+ */
+export function proposeBunsetsu(tokens: readonly ExplanationToken[]): string[] {
+  const groups: string[] = [];
+  let current = "";
+  let afterPrefix = false;
+  for (const token of tokens) {
+    if (isNonLexicalToken(token)) {
+      if (current) groups.push(current);
+      current = "";
+      afterPrefix = false;
+      continue;
+    }
+    if (current && (afterPrefix || isAttachedToken(token))) {
+      current += token.surface;
+    } else {
+      if (current) groups.push(current);
+      current = token.surface;
+    }
+    afterPrefix = token.partOfSpeech.includes("接頭辞");
+  }
+  if (current) groups.push(current);
+  return groups;
 }
 
 export interface SentenceChunk {
@@ -96,6 +138,12 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
       `- Lectures des mots en kanji dans ce contexte : ${input.readings}. Quand tu cites une lecture, reprends celle-ci en hiragana, jamais une autre lecture du kanji.`,
     );
   }
+  const bunsetsu = proposeBunsetsu(input.tokens);
+  if (bunsetsu.length > 1) {
+    rules.push(
+      `- Découpage en 文節 proposé par l'analyseur de SubJap : ${bunsetsu.join(" | ")}. Pars de ce découpage : réunis les blocs voisins qui forment une seule unité de sens, ou corrige un bloc mal coupé, mais ne sépare jamais une particule ou un auxiliaire du mot qui le précède.`,
+    );
+  }
   return `${prompt}\n\n${rules.join("\n")}`;
 }
 
@@ -103,6 +151,7 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
 export function parseSentenceExplanation(
   value: string,
   sentence: string,
+  tokens: readonly ExplanationToken[] = [],
 ): SentenceExplanation {
   const parsed: unknown = JSON.parse(value);
   if (!parsed || typeof parsed !== "object") throw new Error("Réponse IA invalide.");
@@ -122,7 +171,50 @@ export function parseSentenceExplanation(
   if (chunks.length === 0 && !translation) {
     throw new Error("L’IA n’a pas pu découper cette phrase. Réessaie.");
   }
-  return { sentence, chunks, translation };
+  return { sentence, chunks: attachGrammarOnlyChunks(chunks, tokens), translation };
+}
+
+/**
+ * Safety net under the AI's split: a block made only of particles or
+ * auxiliaries (は, を, だけど alone) joins the block before it, its
+ * explanation added to that block's role.
+ */
+export function attachGrammarOnlyChunks(
+  chunks: SentenceChunk[],
+  tokens: readonly ExplanationToken[],
+): SentenceChunk[] {
+  if (tokens.length === 0) return chunks;
+  const words: Array<{ token: ExplanationToken; start: number; end: number }> = [];
+  let text = "";
+  for (const token of tokens) {
+    const characters = comparable(token.surface);
+    words.push({ token, start: text.length, end: text.length + characters.length });
+    text += characters;
+  }
+
+  const result: SentenceChunk[] = [];
+  let cursor = 0;
+  for (const chunk of chunks) {
+    const characters = comparable(chunk.text);
+    const at = text.indexOf(characters, cursor);
+    const covered =
+      at < 0
+        ? []
+        : words.filter((word) => word.end > word.start && word.start < at + characters.length && word.end > at);
+    if (at >= 0) cursor = at + characters.length;
+    const grammarOnly =
+      covered.length > 0 &&
+      covered.every(({ token }) => isAttachedToken(token) || isNonLexicalToken(token));
+    const previous = result[result.length - 1];
+    if (!grammarOnly || !previous) {
+      result.push({ ...chunk });
+      continue;
+    }
+    const note = `${chunk.text} : ${chunk.role || chunk.meaning}`;
+    previous.text += chunk.text;
+    previous.role = previous.role ? `${previous.role} ${note}` : note;
+  }
+  return result;
 }
 
 /** Ask the Worker, unless this subtitle was already explained with the same instructions. */
@@ -143,7 +235,7 @@ export async function explainSentence(
     prompt: buildPrompt(input, template),
     responseSchema: RESPONSE_SCHEMA,
   });
-  const explanation = parseSentenceExplanation(response.text, input.sentence);
+  const explanation = parseSentenceExplanation(response.text, input.sentence, input.tokens);
   cache.set(key, explanation);
   bySentence.set(comparable(input.sentence), explanation);
   return explanation;
