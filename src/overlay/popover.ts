@@ -123,6 +123,9 @@ export class WordPopover {
     // browser screenshot cannot catch its opacity transition mid-flight.
     this.el.style.removeProperty("display");
     this.positionNear(anchor);
+    const content = this.el.querySelector(".subjap-popover__content")!;
+    content.scrollTop = 0;
+    this.updateScrollFade();
     this.el.classList.add("subjap-popover--visible");
     this.visible = true;
 
@@ -169,6 +172,13 @@ export class WordPopover {
     laterBtn.title = this.miningUnreadyHint ?? LATER_TITLE;
   }
 
+  /** Fade the bottom of the senses while some remain below. */
+  private updateScrollFade(): void {
+    const content = this.el.querySelector(".subjap-popover__content") as HTMLElement;
+    const more = content.scrollTop + content.clientHeight < content.scrollHeight - 2;
+    content.classList.toggle("subjap-popover__content--more", more);
+  }
+
   /** Word of the card on screen, null when it is hidden. */
   getVisibleToken(): Token | null {
     return this.visible ? this.currentToken : null;
@@ -189,8 +199,7 @@ export class WordPopover {
     el.setAttribute("aria-label", "Détails du mot japonais");
     el.innerHTML = `
       <div class="subjap-popover__header">
-        <div class="subjap-popover__surface"></div>
-        <div class="subjap-popover__reading"></div>
+        <div class="subjap-popover__headline"><span class="subjap-popover__surface"></span><span class="subjap-popover__reading"></span></div>
         <div class="subjap-popover__meta"><span class="subjap-popover__pos"></span><span class="subjap-popover__rank"></span></div>
         <div class="subjap-popover__mined"></div>
         <div class="subjap-popover__grammar"></div>
@@ -226,6 +235,10 @@ export class WordPopover {
       }
     });
 
+    el.querySelector(".subjap-popover__content")!.addEventListener("scroll", () =>
+      this.updateScrollFade(),
+    );
+
     // Inject popover styles (once)
     this.injectPopoverStyles();
 
@@ -238,9 +251,28 @@ export class WordPopover {
     s.id = "subjap-popover-styles";
     s.textContent = `
       /* The host page may style scrollbars (Re:ANIME paints them violet): keep the theme ones. */
-      #${POPOVER_ID}, #${POPOVER_ID} * {
+      #${POPOVER_ID}, #${POPOVER_ID} *:not(.subjap-popover__content) {
         scrollbar-color: #4a4f5a transparent !important;
         scrollbar-width: thin !important;
+      }
+      /* The list of senses: a slim bar without arrows (the standard
+         scrollbar-* properties would bring Windows' arrows back). */
+      #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar {
+        width: 6px;
+        background: transparent;
+      }
+      #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar-button {
+        display: none;
+      }
+      #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar-thumb {
+        background: #3a3f4a;
+        border-radius: 3px;
+      }
+      #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar-thumb:hover {
+        background: #4a4f5a;
       }
       .subjap-popover {
         position: fixed;
@@ -255,14 +287,14 @@ export class WordPopover {
         overflow: hidden;
         background: #14161b;
         color: #f4f1ea;
-        border: 1px solid #343842;
-        border-radius: 10px;
-        padding: 12px 14px;
+        border: 1px solid #2c3038;
+        border-radius: 12px;
+        padding: 14px 16px;
         font-family: "IBM Plex Sans JP", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
         font-size: 13px;
         line-height: 1.5;
         user-select: text;
-        box-shadow: 0 6px 8px rgba(0,0,0,0.38);
+        box-shadow: 0 12px 32px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.3);
         opacity: 0;
         transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
         pointer-events: none;
@@ -271,9 +303,17 @@ export class WordPopover {
         opacity: 1;
         pointer-events: auto;
       }
+      /* The word and its reading side by side, read as one unit. */
+      .subjap-popover__headline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 10px;
+      }
       .subjap-popover__surface {
         font-size: 24px;
         font-weight: 600;
+        line-height: 1.3;
         color: #f4f1ea;
       }
       .subjap-popover__header,
@@ -286,13 +326,18 @@ export class WordPopover {
         overflow-y: auto;
         overscroll-behavior: contain;
         scrollbar-gutter: stable;
+        margin-top: 12px;
+      }
+      /* More senses below: the last line fades out. */
+      .subjap-popover__content--more {
+        -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
       }
       .subjap-popover__reading {
-        font-size: 17px;
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 500;
         letter-spacing: 0.02em;
         color: #b2b6bf;
-        margin-top: 3px;
       }
       .subjap-popover__reading:empty {
         display: none;
@@ -326,9 +371,7 @@ export class WordPopover {
         column-gap: 8px;
         row-gap: 4px;
         align-items: baseline;
-        margin-top: 8px;
-        padding-top: 8px;
-        border-top: 1px solid #343842;
+        padding-bottom: 4px;
       }
       .subjap-popover__sense-num {
         font-size: 11px;
@@ -367,29 +410,37 @@ export class WordPopover {
         flex: none;
         display: flex;
         gap: 8px;
-        margin-top: 8px;
+        margin-top: 10px;
       }
+      /* Lighter than the decision buttons: no frame, a faint fill, smaller. */
       .subjap-btn--explain {
         flex: 1 1 0;
-        background: transparent;
+        padding: 4px 8px;
+        border-color: transparent;
+        background: rgba(255,255,255,0.045);
         color: #b2b6bf;
+        font-size: 11.5px;
+      }
+      .subjap-btn--explain::before {
+        content: "✦ ";
+        color: #8a8f99;
       }
       .subjap-btn--explain:hover {
-        background: #1b1e24;
+        background: rgba(255,255,255,0.09);
         color: #f4f1ea;
       }
       .subjap-popover__actions {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-        margin-top: 8px;
-        padding-top: 10px;
-        border-top: 1px solid #343842;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid #2c3038;
       }
       .subjap-btn {
-        padding: 5px 12px;
+        padding: 6px 12px;
         border: 1px solid #343842;
-        border-radius: 6px;
+        border-radius: 8px;
         background: #1b1e24;
         color: #f4f1ea;
         font-size: 12px;
@@ -441,9 +492,10 @@ export class WordPopover {
         color: #f4f1ea;
       }
       .subjap-btn--state[aria-pressed="true"] {
-        background: #252932;
-        border-color: #f4f1ea;
+        background: #2c313b;
+        border-color: #4a4f5a;
         color: #f4f1ea;
+        font-weight: 600;
       }
       .subjap-btn--mine:hover {
         background: #ff7966;
