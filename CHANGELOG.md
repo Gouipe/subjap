@@ -15,6 +15,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- La fiche d’un mot indique dans son en-tête s’il est déjà miné et où en est sa carte (pas encore étudiée, en cours).
 - Un mot écrit seulement en kana n’affiche plus sa lecture en double sous le titre.
 - « Miner » reste orange même quand l’audio de l’onglet est désactivé ; un clic rappelle le raccourci pour l’activer.
 - Un verbe au souhait négatif (出たくない, 行きたくなかった) forme un seul mot cliquable.
