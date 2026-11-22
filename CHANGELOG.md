@@ -14,6 +14,7 @@ elle serait annoncée à nouveau.
 ### Corrections
 
 - Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.
+- Sur Re:ANIME, espace met toujours la vidéo en pause ou la relance après un clic sur un mot, la popover ou la fenêtre de création de carte, sans devoir cliquer d’abord sur la vidéo.
 
 ## 2026-11-20
 

@@ -2322,41 +2322,16 @@ function installShortcuts(): () => void {
         () => adapter.getVideoElement() !== null && !miningModal?.opened,
       )
     : () => undefined;
-  const onExplanationKeydown = (event: KeyboardEvent): void => {
-    if (!explainedInput) return;
-    if (event.key === "Escape") {
-      closeSentenceExplanation(true);
-      return;
-    }
-    // Space plays or pauses even though the panel lives outside the player:
-    // clicking it (or the word card) makes players such as Artplayer think
-    // they lost focus and ignore Space. Handled here, once, for every player.
-    const target = event.target;
-    if (
-      event.key !== " " ||
-      event.repeat ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      (target instanceof Element && target.closest("input, textarea, select, [contenteditable]"))
-    ) {
-      return;
-    }
-    const video = adapter.getVideoElement();
-    if (!video) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (video.paused) void video.play().catch(() => undefined);
-    else video.pause();
+  const closeExplanationOnEscape = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && explainedInput) closeSentenceExplanation(true);
   };
-  window.addEventListener("keydown", onExplanationKeydown, true);
+  document.addEventListener("keydown", closeExplanationOnEscape, true);
   return () => {
     removePlaybackShortcuts();
     removeSubtitleCopyShortcut();
     removeSecondarySubtitleRevealShortcut();
     removeSentenceExplanationShortcut();
-    window.removeEventListener("keydown", onExplanationKeydown, true);
+    document.removeEventListener("keydown", closeExplanationOnEscape, true);
   };
 }
 
