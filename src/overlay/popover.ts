@@ -19,7 +19,10 @@ import { forgetVideoSurface, mountVideoSurface } from "./mount";
 const POPOVER_ID = "subjap-popover";
 const LATER_TITLE = "Créer la carte plus tard, sans interrompre la vidéo";
 const POPOVER_WIDTH = 306;
-const POPOVER_HEIGHT = 422;
+/** Ceiling of the card, in % of the viewport (the video in fullscreen). */
+const MAX_HEIGHT_VH = 60;
+/** Below this, the card overlaps the subtitles rather than shrink further. */
+const MIN_ROOM_HEIGHT = 200;
 const VIEWPORT_MARGIN = 8;
 const SUBTITLE_GAP = 12;
 const SUBTITLE_SELECTOR = ":scope > .subjap-cue-line, :scope > .subjap-translation-line";
@@ -281,9 +284,8 @@ export class WordPopover {
         display: flex;
         flex-direction: column;
         width: min(${POPOVER_WIDTH}px, calc(100vw - 16px));
-        height: ${POPOVER_HEIGHT}px;
-        max-height: calc(100vh - 16px);
-        max-height: calc(100dvh - 16px);
+        max-height: min(${MAX_HEIGHT_VH}vh, calc(100vh - 16px));
+        max-height: min(${MAX_HEIGHT_VH}dvh, calc(100dvh - 16px));
         overflow: hidden;
         background: #14161b;
         color: #f4f1ea;
@@ -606,8 +608,13 @@ export class WordPopover {
     const anchorRect = anchor.getBoundingClientRect();
     const subtitleTop = this.getSubtitleBlockTop(anchor);
 
-    // Keep the fixed card height when the same popover is reused for another word.
+    // The card grows with its content, up to its ceiling and the room left
+    // above the subtitles; the senses scroll beyond that.
     this.el.style.removeProperty("max-height");
+    if (subtitleTop !== null) {
+      const room = Math.max(MIN_ROOM_HEIGHT, subtitleTop - SUBTITLE_GAP - VIEWPORT_MARGIN);
+      this.el.style.maxHeight = `min(${MAX_HEIGHT_VH}vh, ${Math.round(room)}px)`;
+    }
 
     const popoverHeight = this.el.offsetHeight || 180;
     const popoverWidth = this.el.offsetWidth || 260;

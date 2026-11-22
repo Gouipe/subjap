@@ -16,7 +16,7 @@ elle serait annoncée à nouveau.
 ### Corrections
 
 - La fiche d’un mot indique dans son en-tête s’il est déjà miné et où en est sa carte (pas encore étudiée, en cours).
-- La fiche d’un mot est plus lisible : un sens numéroté par ligne, la nature et la fréquence sur une ligne, l’aide de l’IA juste sous les définitions.
+- La fiche d’un mot est plus lisible : un sens numéroté par ligne, la nature et la fréquence sur une ligne, l’aide de l’IA juste sous les définitions, et sa hauteur suit le nombre de sens.
 - Un mot écrit seulement en kana n’affiche plus sa lecture en double sous le titre.
 - « Miner » reste orange même quand l’audio de l’onglet est désactivé ; un clic rappelle le raccourci pour l’activer.
 - Un verbe au souhait négatif (出たくない, 行きたくなかった) forme un seul mot cliquable.
