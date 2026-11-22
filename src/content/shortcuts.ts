@@ -119,8 +119,14 @@ function isBlockedTarget(target: EventTarget | null): boolean {
  * order: Re:ANIME's player binds C on document capture before SubJap loads and
  * stops the event there.
  */
-function keyTarget(doc: Document): EventTarget {
+function keyTarget(doc: Document): KeyTarget {
   return doc.defaultView ?? doc;
+}
+
+/** What Window and Document share for keyboard listeners, with the event typed. */
+interface KeyTarget {
+  addEventListener(type: "keydown", listener: (event: KeyboardEvent) => void, capture: boolean): void;
+  removeEventListener(type: "keydown", listener: (event: KeyboardEvent) => void, capture: boolean): void;
 }
 
 /** Build the single-line Japanese text copied by the C shortcut. */
