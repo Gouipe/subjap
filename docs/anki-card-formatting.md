@@ -49,7 +49,7 @@ champs :
 | `Phrase` | phrase japonaise | peut contenir des spans HTML, dont `.target` pour le mot cible |
 | `Traduction` | traduction de la phrase | affichée floutée sous la phrase, défloutée par `W` ou un clic |
 | `Définitions` | définition(s) du mot | un `<div class="sense">` par sens retenu (au plus trois traductions séparées par ` · `, puis `…` s’il en existe d’autres) ; les cartes plus anciennes ou importées gardent un texte séparé par `, ` |
-| `Notes` | explication ou remarque facultative | doit rester visible sur le verso, dans un bloc compact ; un paragraphe ouvert par la ligne `Explication de la phrase` (blocs `「…」 sens`, `→ rôle`, `Traduction :`, `Remarque :`) est déplacé par le script géré sous la scène, replié dans « Voir l’explication de la phrase » |
+| `Notes` | explication ou remarque facultative | doit rester visible sur le verso, dans un bloc compact ; un paragraphe ouvert par la ligne `Explication de la phrase` (blocs `「…」 sens`, `→ rôle`, `Traduction :`) est déplacé par le script géré sous la scène, replié dans « Voir l’explication de la phrase » |
 | `Image` | capture ou image contextuelle | généralement un `<div><img ...></div>` |
 | `AudioMot` | audio du mot facultatif | balise Anki `[sound:...]` ou HTML audio fourni par HyperTTS |
 | `AudioPhrase` | audio de la phrase facultatif | balise Anki `[sound:...]` |

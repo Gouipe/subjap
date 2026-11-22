@@ -76,8 +76,7 @@ popover d’un mot) : la vidéo se met en pause et un panneau s’ouvre au-dessu
 sous-titre. L’IA y découpe la réplique en blocs logiques (un mot avec ses
 particules, ou une proposition qui qualifie un nom), donne le sens de chacun et
 son rôle quand il n’est pas évident, puis une traduction. Les sous-titres
-voisins lui servent de contexte pour retrouver le sujet sous-entendu ; elle
-signale une phrase coupée sur deux sous-titres. Elle reprend en hiragana les
+voisins lui servent de contexte pour retrouver le sujet sous-entendu. Elle reprend en hiragana les
 lectures que montre la popover (中 lu なか, pas ちゅう). `T`, `Échap` ou × ferment le
 panneau et relancent la vidéo. Reprendre la lecture (espace) le laisse ouvert
 jusqu’au sous-titre suivant, qui le ferme. Redemander la même réplique ne refait pas d’appel.

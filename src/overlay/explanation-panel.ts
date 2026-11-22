@@ -107,8 +107,7 @@ export class ExplanationPanel {
       .join("");
     this.body.innerHTML = `
       ${rows ? `<ol class="subjap-explanation__chunks" aria-label="Blocs de la phrase">${rows}</ol>` : ""}
-      ${explanation.translation ? `<p class="subjap-explanation__translation">« ${escapeHtml(explanation.translation)} »</p>` : ""}
-      ${explanation.remark ? `<p class="subjap-explanation__remark">${escapeHtml(explanation.remark)}</p>` : ""}`;
+      ${explanation.translation ? `<p class="subjap-explanation__translation">« ${escapeHtml(explanation.translation)} »</p>` : ""}`;
     this.show();
   }
 
@@ -272,11 +271,6 @@ export class ExplanationPanel {
       }
       #${PANEL_ID} .subjap-explanation__chunks + .subjap-explanation__translation {
         border-top-color: #4a4f5a;
-      }
-      #${PANEL_ID} .subjap-explanation__remark {
-        margin: 6px 0 0;
-        font-size: 12.5px;
-        color: #b2b6bf;
       }
       #${PANEL_ID} .subjap-explanation__status {
         margin: 0 0 8px;

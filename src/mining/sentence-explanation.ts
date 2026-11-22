@@ -31,8 +31,6 @@ export interface SentenceExplanation {
   sentence: string;
   chunks: SentenceChunk[];
   translation: string;
-  /** e.g. the sentence continues in the next subtitle; "" otherwise. */
-  remark: string;
 }
 
 const MAX_CHUNKS = 8;
@@ -58,9 +56,8 @@ const RESPONSE_SCHEMA: Record<string, unknown> = {
       },
     },
     translation: { type: "string", maxLength: 300 },
-    continuation: { type: "string", enum: ["none", "previous", "next", "both"] },
   },
-  required: ["chunks", "translation", "continuation"],
+  required: ["chunks", "translation"],
   additionalProperties: false,
 };
 
@@ -102,16 +99,6 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
   return `${prompt}\n\n${rules.join("\n")}`;
 }
 
-/**
- * Only a cut sentence deserves a remark. The model answers with a fixed value
- * and SubJap words it: free text came back as « totally independent » filler.
- */
-const CONTINUATION_REMARKS: Record<string, string> = {
-  previous: "La phrase commence au sous-titre précédent.",
-  next: "La phrase continue au sous-titre suivant.",
-  both: "La phrase commence au sous-titre précédent et continue au suivant.",
-};
-
 /** Keep the blocks that really come from the subtitle; reject an answer without any. */
 export function parseSentenceExplanation(
   value: string,
@@ -135,8 +122,7 @@ export function parseSentenceExplanation(
   if (chunks.length === 0 && !translation) {
     throw new Error("L’IA n’a pas pu découper cette phrase. Réessaie.");
   }
-  const continuation = typeof record.continuation === "string" ? record.continuation : "";
-  return { sentence, chunks, translation, remark: CONTINUATION_REMARKS[continuation] ?? "" };
+  return { sentence, chunks, translation };
 }
 
 /** Ask the Worker, unless this subtitle was already explained with the same instructions. */
@@ -183,7 +169,7 @@ export const SENTENCE_EXPLANATION_HEADING = "Explication de la phrase";
 
 /**
  * Plain text lines of the card's Notes field:
- * 「block」 meaning, then « → role », « Traduction : … » and « Remarque : … ».
+ * 「block」 meaning, then « → role », and « Traduction : … ».
  */
 export function formatSentenceExplanation(explanation: SentenceExplanation): string {
   const lines = [SENTENCE_EXPLANATION_HEADING];
@@ -192,6 +178,5 @@ export function formatSentenceExplanation(explanation: SentenceExplanation): str
     if (chunk.role) lines.push(`→ ${chunk.role}`);
   }
   if (explanation.translation) lines.push(`Traduction : ${explanation.translation}`);
-  if (explanation.remark) lines.push(`Remarque : ${explanation.remark}`);
   return lines.join("\n");
 }

@@ -1121,8 +1121,7 @@ ruby rt {
   line-height: 1.5;
 }
 
-.explanation-role,
-.explanation-remark {
+.explanation-role {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
@@ -1135,10 +1134,6 @@ ruby rt {
   color: var(--text);
   font-size: 15px;
   line-height: 1.55;
-}
-
-.explanation-remark {
-  margin: 6px 0 0;
 }
 
 @media (max-width: 520px) {
@@ -1427,16 +1422,13 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
 
     const chunks = [];
     let translation = "";
-    let remark = "";
     lines.slice(start + 1, end).map(lineText).forEach((text) => {
-      const chunk = /^「(.+?)」s*(.*)$/u.exec(text);
-      const role = /^→s*(.*)$/u.exec(text);
-      const translated = /^Traduction :s*(.*)$/u.exec(text);
-      const remarked = /^Remarque :s*(.*)$/u.exec(text);
+      const chunk = /^「(.+?)」\\s*(.*)$/u.exec(text);
+      const role = /^→\\s*(.*)$/u.exec(text);
+      const translated = /^Traduction :\\s*(.*)$/u.exec(text);
       if (chunk) chunks.push({ text: chunk[1], meaning: chunk[2], role: "" });
       else if (role && chunks.length > 0) chunks[chunks.length - 1].role = role[1];
       else if (translated) translation = translated[1];
-      else if (remarked) remark = remarked[1];
     });
     if (chunks.length === 0 && !translation) return;
 
@@ -1475,12 +1467,6 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
       const element = document.createElement("p");
       element.className = "explanation-translation";
       element.textContent = "« " + translation + " »";
-      content.appendChild(element);
-    }
-    if (remark) {
-      const element = document.createElement("p");
-      element.className = "explanation-remark";
-      element.textContent = remark;
       content.appendChild(element);
     }
     details.appendChild(content);
