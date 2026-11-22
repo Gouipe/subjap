@@ -1392,7 +1392,7 @@ function shortcutLabel(shortcut: string): string {
   return shortcut.replace(/\bShift\b/g, "Maj");
 }
 
-/** Grey « Miner » while the tab audio is not captured. */
+/** Tooltip on « Miner » while the tab audio is not captured. */
 function applyMiningCaptureState(active: boolean): void {
   const shortcut = shortcutLabel(miningCaptureShortcut);
   setPopoverMiningUnready(active

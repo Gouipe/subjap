@@ -152,8 +152,8 @@ export class WordPopover {
   }
 
   /**
-   * Grey « Miner » and « Plus tard » while the tab audio is not captured.
-   * They stay clickable: the click explains how to turn the capture on.
+   * While the tab audio is not captured, « Miner » and « Plus tard » keep
+   * their look: the click explains how to turn the capture on.
    * `hint` is their tooltip, null once mining is ready.
    */
   setMiningUnready(hint: string | null): void {
@@ -162,13 +162,10 @@ export class WordPopover {
   }
 
   private renderMineButton(): void {
-    const unready = this.miningUnreadyHint !== null;
     const mineBtn = this.el.querySelector(".subjap-btn--mine") as HTMLButtonElement;
-    mineBtn.classList.toggle("subjap-btn--unready", unready);
-    if (unready) mineBtn.title = this.miningUnreadyHint!;
+    if (this.miningUnreadyHint !== null) mineBtn.title = this.miningUnreadyHint;
     else mineBtn.removeAttribute("title");
     const laterBtn = this.el.querySelector(".subjap-btn--later") as HTMLButtonElement;
-    laterBtn.classList.toggle("subjap-btn--unready", unready);
     laterBtn.title = this.miningUnreadyHint ?? LATER_TITLE;
   }
 
@@ -414,20 +411,6 @@ export class WordPopover {
       }
       .subjap-btn--mine:hover {
         background: #ff7966;
-      }
-      /* Tab audio not captured: mining cannot start yet. */
-      .subjap-btn--mine.subjap-btn--unready {
-        background: #252932;
-        border-color: #343842;
-        color: #b2b6bf;
-        font-weight: 500;
-      }
-      .subjap-btn--mine.subjap-btn--unready:hover {
-        background: #2c3039;
-        color: #f4f1ea;
-      }
-      .subjap-btn--later.subjap-btn--unready:not(:disabled) {
-        color: #b2b6bf;
       }
       @media (prefers-reduced-motion: reduce) {
         .subjap-popover {
