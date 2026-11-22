@@ -100,10 +100,15 @@ export class ExplanationPanel {
   /** Light the rows covering these blocks (a word hovered in the subtitle); null clears them. */
   highlightGroups(groups: number[] | null): void {
     const lit = new Set(groups ?? []);
+    let anyActive = false;
     this.body.querySelectorAll<HTMLElement>("[data-groups]").forEach((row) => {
-      row.classList.toggle("subjap-explanation__chunk--active", rowGroups(row).some((group) => lit.has(group)));
+      const active = rowGroups(row).some((group) => lit.has(group));
+      row.classList.toggle("subjap-explanation__chunk--active", active);
+      anyActive ||= active;
     });
-    this.body.classList.toggle("subjap-explanation__body--focus", lit.size > 0);
+    // Dim the other rows only when one stands out: the word explanation has
+    // no row tied to the subtitle, and would fade out entirely.
+    this.body.classList.toggle("subjap-explanation__body--focus", anyActive);
   }
 
   /** « ← Retour au mot » only makes sense when a word card opened the panel. */
