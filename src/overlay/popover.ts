@@ -198,7 +198,7 @@ export class WordPopover {
       <div class="subjap-popover__content">
         <div class="subjap-popover__defs"></div>
       </div>
-      ${AI_CONFIGURED ? `<div class="subjap-popover__ai">Expliquer avec l’IA : <button class="subjap-popover__ai-link subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">le mot <kbd>E</kbd></button> · <button class="subjap-popover__ai-link subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">la phrase <kbd>T</kbd></button></div>` : ""}
+      ${AI_CONFIGURED ? `<div class="subjap-popover__ai"><button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot</button><button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button></div>` : ""}
       <div class="subjap-popover__actions">
         <button class="subjap-btn subjap-btn--mine">Miner</button>
         <button class="subjap-btn subjap-btn--later" title="${LATER_TITLE}">Plus tard</button>
@@ -365,38 +365,18 @@ export class WordPopover {
       /* AI help: after the dictionary, quiet, outside the scrolling list. */
       .subjap-popover__ai {
         flex: none;
+        display: flex;
+        gap: 8px;
         margin-top: 8px;
-        font-size: 12px;
-        color: #8a8f99;
       }
-      .subjap-popover__ai-link {
-        padding: 0;
-        border: 0;
-        background: none;
-        font: inherit;
+      .subjap-btn--explain {
+        flex: 1 1 0;
+        background: transparent;
         color: #b2b6bf;
-        text-decoration: underline;
-        text-decoration-color: #4a4f5a;
-        text-underline-offset: 3px;
-        cursor: pointer;
       }
-      .subjap-popover__ai-link:hover {
+      .subjap-btn--explain:hover {
+        background: #1b1e24;
         color: #f4f1ea;
-        text-decoration-color: currentColor;
-      }
-      .subjap-popover__ai-link:focus-visible {
-        outline: 2px solid #ff624d;
-        outline-offset: 2px;
-      }
-      .subjap-popover__ai-link kbd {
-        display: inline-block;
-        margin-left: 2px;
-        padding: 0 4px;
-        border: 1px solid #343842;
-        border-radius: 3px;
-        font: 600 10px/1.4 ui-monospace, Consolas, monospace;
-        color: #8a8f99;
-        text-decoration: none;
       }
       .subjap-popover__actions {
         display: flex;
