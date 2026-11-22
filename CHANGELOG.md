@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Un verbe au souhait négatif (出たくない, 行きたくなかった) forme un seul mot cliquable, avec たく — souhait et ない — négation dans sa décomposition.
 - Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.
 - Sur Re:ANIME, espace met toujours la vidéo en pause ou la relance après un clic sur un mot, la popover ou la fenêtre de création de carte, sans devoir cliquer d’abord sur la vidéo.
 

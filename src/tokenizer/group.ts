@@ -149,10 +149,23 @@ function isNegative(token: Token): boolean {
   );
 }
 
+/** たい conjugates like an i-adjective: 出たく + ない, 出たく + ありません. */
+function isDesiderative(token: Token): boolean {
+  return (
+    isAuxiliary(token) &&
+    (tokenDictionaryForm(token) === "たい" ||
+      token.conjugationType === "特殊・タイ" ||
+      token.conjugationType === "助動詞-タイ")
+  );
+}
+
 function canTakeNegativeAdjective(token: Token | undefined): boolean {
   return (
     token != null &&
-    (token.partOfSpeech.includes("形容詞") || isCopula(token) || isNegative(token)) &&
+    (token.partOfSpeech.includes("形容詞") ||
+      isCopula(token) ||
+      isNegative(token) ||
+      isDesiderative(token)) &&
     (token.conjugationForm?.includes("連用") === true || /[くで]$/u.test(token.surface))
   );
 }

@@ -80,6 +80,21 @@ describe("groupTokens", () => {
     expect(result.map((item) => item.surface)).toEqual(["じゃなくって"]);
   });
 
+  it("rattache la négation de たい au verbe (出たくない)", () => {
+    const result = groupTokens([
+      independentVerb("出", "出る"),
+      auxiliary("たく", "たい", "助動詞-タイ"),
+      token("ない", "ない", ["形容詞"], { partOfSpeechDetails: ["非自立可能"] }),
+      token("と", "と", ["助詞"], { partOfSpeechDetails: ["接続助詞"] }),
+    ]);
+
+    expect(result.map((item) => item.surface)).toEqual(["出たくない", "と"]);
+    expect(result[0]!.grammar).toEqual([
+      { surface: "たく", kind: "inflection", label: "souhait" },
+      { surface: "ない", kind: "inflection", label: "négation" },
+    ]);
+  });
+
   it("regroupe んです comme construction explicative", () => {
     const result = groupTokens([
       token("ん", "ん", ["名詞"]),
