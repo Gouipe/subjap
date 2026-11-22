@@ -89,9 +89,25 @@ describe("groupTokens", () => {
     ]);
 
     expect(result.map((item) => item.surface)).toEqual(["出たくない", "と"]);
+    expect(result[0]!.segments).toEqual(["出", "たくない"]);
     expect(result[0]!.grammar).toEqual([
-      { surface: "たく", kind: "inflection", label: "souhait" },
-      { surface: "ない", kind: "inflection", label: "négation" },
+      { surface: "たくない", kind: "inflection", label: "souhait, négation" },
+    ]);
+  });
+
+  it("garde la voix à part de la fin du verbe (食べ + させられ + なかった)", () => {
+    const result = groupTokens([
+      independentVerb("食べ", "食べる"),
+      suffixVerb("させ", "させる"),
+      suffixVerb("られ", "られる"),
+      auxiliary("なかっ", "ない", "助動詞-ナイ"),
+      auxiliary("た", "た", "助動詞-タ"),
+    ]);
+
+    expect(result[0]!.segments).toEqual(["食べ", "させられ", "なかった"]);
+    expect(result[0]!.grammar).toEqual([
+      { surface: "させられ", kind: "inflection", label: "causatif-passif (être forcé de …)" },
+      { surface: "なかった", kind: "inflection", label: "négation, passé / accompli" },
     ]);
   });
 
@@ -143,6 +159,7 @@ describe("groupTokens", () => {
       label: "affirmative",
       suffix: [auxiliary("ます", "ます", "特殊・マス")],
       expectedSurface: "します",
+      expectedLabel: "politesse",
     },
     {
       label: "passée",
@@ -151,6 +168,7 @@ describe("groupTokens", () => {
         auxiliary("た", "た", "特殊・タ"),
       ],
       expectedSurface: "しました",
+      expectedLabel: "politesse, passé / accompli",
     },
     {
       label: "négative",
@@ -159,6 +177,7 @@ describe("groupTokens", () => {
         auxiliary("ん", "ん", "不変化型"),
       ],
       expectedSurface: "しません",
+      expectedLabel: "politesse, négation",
     },
     {
       label: "négative passée",
@@ -169,10 +188,11 @@ describe("groupTokens", () => {
         auxiliary("た", "た", "特殊・タ"),
       ],
       expectedSurface: "しませんでした",
+      expectedLabel: "politesse, négation, passé / accompli",
     },
   ])(
     "regroupe la forme polie $label autour du lemme verbal",
-    ({ suffix, expectedSurface }) => {
+    ({ suffix, expectedSurface, expectedLabel }) => {
       const verb = independentVerb("し", "する");
       const input = [verb, ...suffix];
 
@@ -186,9 +206,9 @@ describe("groupTokens", () => {
         partOfSpeech: ["動詞"],
         partOfSpeechDetails: ["自立"],
         components: input,
-        grammar: expect.arrayContaining([
-          expect.objectContaining({ kind: "inflection", label: "politesse" }),
-        ]),
+        // The polite tail is one block: しません, not し + ませ + ん.
+        segments: ["し", expectedSurface.slice(1)],
+        grammar: [{ surface: expectedSurface.slice(1), kind: "inflection", label: expectedLabel }],
       });
     },
   );

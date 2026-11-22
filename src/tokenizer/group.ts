@@ -565,18 +565,77 @@ function derivedLexicalFields(base: Token): Partial<Token> {
   };
 }
 
+function isVoiceMarker(token: Token): boolean {
+  return (
+    (isAuxiliary(token) || isInflectionalSuffixVerb(token)) &&
+    (VOICE_PASSIVE.has(tokenDictionaryForm(token)) ||
+      VOICE_CAUSATIVE.has(tokenDictionaryForm(token)))
+  );
+}
+
+const VOICE_PASSIVE = new Set(["れる", "られる"]);
+const VOICE_CAUSATIVE = new Set(["せる", "させる", "す", "さす"]);
+
+/** Meaning of a run of inflection tokens, in morpheme order: 出 + たくない — souhait, négation. */
+function inflectionRunLabel(run: Token[]): string {
+  const forms = run.map(tokenDictionaryForm);
+  if (run.every(isVoiceMarker) && run.length > 1) {
+    const causative = forms.some((form) => VOICE_CAUSATIVE.has(form));
+    const passive = forms.some((form) => VOICE_PASSIVE.has(form));
+    if (causative && passive) return "causatif-passif (être forcé de …)";
+  }
+  const negativeAru = (token: Token) =>
+    run.some(isNegative) &&
+    token.partOfSpeech.includes("動詞") &&
+    ["ある", "有る"].some((lemma) => tokenLookupTerms(token).includes(lemma));
+  const labels = run.flatMap((token, index) =>
+    // でし in ませんでした only carries the past; the copula is the block's head.
+    // あり in (高く)ありません only carries the polite negative.
+    (index > 0 && isCopula(token)) || negativeAru(token)
+      ? []
+      : describeInflections([token]).map((annotation) => annotation.label ?? ""),
+  );
+  return [...new Set(labels.filter(Boolean))].join(", ");
+}
+
 /**
- * Display blocks and their explanations: tokens outside a grammar block keep
- * their own surface and morphological label.
+ * The tail between the head and the grammar blocks: one block for the voice
+ * (させられ) and one for the rest (なかった), since their pieces (なかっ) mean
+ * nothing on their own.
+ */
+function tailBlocks(tokens: Token[], blocks: PredicateExpression[]): PredicateExpression[] {
+  const result: PredicateExpression[] = [];
+  let index = 1;
+  while (index < tokens.length) {
+    const block = blocks.find((candidate) => candidate.start === index);
+    if (block) {
+      index = block.end;
+      continue;
+    }
+    const start = index;
+    const voice = isVoiceMarker(tokens[index]!);
+    while (
+      index < tokens.length &&
+      !blocks.some((candidate) => candidate.start === index) &&
+      isVoiceMarker(tokens[index]!) === voice
+    )
+      index += 1;
+    result.push({ start, end: index, label: inflectionRunLabel(tokens.slice(start, index)) });
+  }
+  return result;
+}
+
+/**
+ * Display blocks and their explanations: the head keeps its own surface, its
+ * tail is cut into meaningful blocks rather than morphemes.
  */
 function predicateLayout(
   tokens: Token[],
-  blocks: PredicateExpression[],
+  grammarBlocks: PredicateExpression[],
 ): Pick<Token, "segments" | "grammar"> {
   // The head's own annotation (眠れ — potentiel) comes before its tail.
   const headGrammar = tokens[0]?.grammar ?? [];
-  if (blocks.length === 0)
-    return { grammar: [...headGrammar, ...describeInflections(tokens.slice(1))] };
+  const blocks = [...grammarBlocks, ...tailBlocks(tokens, grammarBlocks)];
   const segments: string[] = [];
   const grammar: GrammarAnnotation[] = blocks.some((block) => block.start === 0)
     ? []
@@ -586,7 +645,7 @@ function predicateLayout(
     if (block) {
       const surface = blockSurface(tokens.slice(block.start, block.end));
       segments.push(surface);
-      grammar.push({ surface, kind: "inflection", label: block.label });
+      if (block.label) grammar.push({ surface, kind: "inflection", label: block.label });
       index = block.end;
     } else {
       const token = tokens[index]!;
@@ -747,6 +806,8 @@ function createPluralGroup(base: Token, suffix: Token): Token {
 
 function createGroup(tokens: Token[]): Token {
   const groupedSurface = tokens.map((token) => token.surface).join("");
+  // The first word (じゃ, ん) is the head: じゃ + なかった, not じゃ + なかっ + た.
+  const layout = predicateLayout(tokens, []);
   return {
     surface: groupedSurface,
     // Grammar expressions do not have a single lexical identity.
@@ -754,7 +815,8 @@ function createGroup(tokens: Token[]): Token {
     reading: tokens.map((token) => token.reading).join(""),
     partOfSpeech: [...new Set(tokens.flatMap((token) => token.partOfSpeech))],
     components: tokens,
-    grammar: describeInflections(tokens),
+    segments: layout.segments,
+    grammar: [...describeInflections(tokens.slice(0, 1)), ...(layout.grammar ?? [])],
     grammarOnly: true,
   };
 }
