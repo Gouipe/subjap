@@ -11,7 +11,8 @@ import { DEFAULT_SENTENCE_PROMPT, getAiSettings } from "@/core/ai-settings";
 import { isNonLexicalToken } from "@/core/frequency";
 import type { Token } from "@/core/types";
 
-export type ExplanationToken = Pick<Token, "surface" | "partOfSpeech">;
+export type ExplanationToken = Pick<Token, "surface" | "partOfSpeech"> &
+  Partial<Pick<Token, "partOfSpeechDetails" | "lemma">>;
 
 export interface SentenceExplanationInput {
   /** Subtitle being explained, as displayed. */
@@ -33,6 +34,27 @@ function isAttachedToken(token: ExplanationToken): boolean {
   );
 }
 
+const isPredicate = (token: ExplanationToken): boolean =>
+  token.partOfSpeech.includes("動詞") || token.partOfSpeech.includes("形容詞");
+
+/**
+ * True when `token` belongs to the 文節 of the word before it: a particle,
+ * an auxiliary, an auxiliary verb after a verb (理解し + きれない, 書いて +
+ * みる), or する after a noun that takes it (理解 + し).
+ */
+function attachesToPrevious(token: ExplanationToken, previous: ExplanationToken | undefined): boolean {
+  if (isAttachedToken(token)) return true;
+  if (!previous) return false;
+  const details = token.partOfSpeechDetails ?? [];
+  if (isPredicate(token) && details.includes("非自立可能") && isPredicate(previous)) return true;
+  return (
+    token.partOfSpeech.includes("動詞") &&
+    token.lemma === "為る" &&
+    previous.partOfSpeech.includes("名詞") &&
+    (previous.partOfSpeechDetails ?? []).includes("サ変可能")
+  );
+}
+
 /**
  * 文節 from SubJap's own analysis: a word with the particles and auxiliaries
  * after it (次は | キミを | 乗せてると | いいんだけど). Only a suggestion for
@@ -42,21 +64,21 @@ export function proposeBunsetsu(tokens: readonly ExplanationToken[]): string[] {
   const groups: string[] = [];
   let current = "";
   let afterPrefix = false;
-  for (const token of tokens) {
+  tokens.forEach((token, index) => {
     if (isNonLexicalToken(token)) {
       if (current) groups.push(current);
       current = "";
       afterPrefix = false;
-      continue;
+      return;
     }
-    if (current && (afterPrefix || isAttachedToken(token))) {
+    if (current && (afterPrefix || attachesToPrevious(token, tokens[index - 1]))) {
       current += token.surface;
     } else {
       if (current) groups.push(current);
       current = token.surface;
     }
     afterPrefix = token.partOfSpeech.includes("接頭辞");
-  }
+  });
   if (current) groups.push(current);
   return groups;
 }
@@ -164,6 +186,8 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
     "Règles toujours applicables :",
     "- N'écris jamais de rōmaji : tout mot, verbe, particule ou lecture japonaise s'écrit en kana ou en kanji (いる, et non iru ; なか, et non naka).",
     "- Deux niveaux : la réplique se découpe en propositions, chaque proposition en sous-blocs d'un 文節 chacun (un verbe composé ou une expression figée reste un seul sous-bloc). Une proposition d'un seul 文節 a une liste de sous-blocs vide.",
+    "- Une proposition s'arrête après une forme qui la relie à la suite : 〜て／〜で, 〜ば, 〜たら, 〜なら, 〜から, 〜ので, 〜けど／〜が, 〜のに, 〜ながら, 〜まま（で）, 〜ように, 〜ために, 〜と (condition)… Une réplique qui en contient une a donc au moins deux propositions ; ne fais une seule proposition que pour une réplique vraiment simple.",
+    "- Un sous-bloc ne coupe jamais un verbe de son auxiliaire ni un nom de son する : 理解しきれない, 勉強している, 食べてしまった restent entiers.",
   ];
   if (input.readings) {
     rules.push(
@@ -228,6 +252,12 @@ export function parseSentenceExplanation(
     }
     return { ...clause, chunks };
   });
+  // A single clause holding the whole line adds a level that says nothing:
+  // its 文節 are shown directly.
+  const only = clauses[0];
+  if (clauses.length === 1 && only && only.chunks.length > 1 && comparable(only.text) === source) {
+    clauses = only.chunks.map((chunk) => ({ ...chunk, chunks: [] }));
+  }
   return { sentence, clauses, translation };
 }
 
@@ -255,11 +285,11 @@ export function attachGrammarOnlyChunks<T extends SentenceChunk>(
   absorb?: (previous: T, chunk: T) => boolean,
 ): T[] {
   if (tokens.length === 0) return chunks;
-  const words: Array<{ token: ExplanationToken; start: number; end: number }> = [];
+  const words: Array<{ token: ExplanationToken; previous?: ExplanationToken; start: number; end: number }> = [];
   let text = "";
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     const characters = comparable(token.surface);
-    words.push({ token, start: text.length, end: text.length + characters.length });
+    words.push({ token, previous: tokens[index - 1], start: text.length, end: text.length + characters.length });
     text += characters;
   }
 
@@ -275,7 +305,7 @@ export function attachGrammarOnlyChunks<T extends SentenceChunk>(
     if (at >= 0) cursor = at + characters.length;
     const grammarOnly =
       covered.length > 0 &&
-      covered.every(({ token }) => isAttachedToken(token) || isNonLexicalToken(token));
+      covered.every(({ token, previous }) => attachesToPrevious(token, previous) || isNonLexicalToken(token));
     const previous = result[result.length - 1];
     if (!grammarOnly || !previous) {
       result.push({ ...chunk });

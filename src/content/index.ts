@@ -2214,7 +2214,12 @@ function sentenceExplanationInput(): SentenceExplanationInput | null {
     next: next ? subtitleTextForClipboard([next]) : "",
     readings: [...new Set(readings)].join(" "),
     tokens: lastRenderedCues.flatMap((entry) =>
-      entry.spans.map(({ token }) => ({ surface: token.surface, partOfSpeech: token.partOfSpeech })),
+      entry.spans.map(({ token }) => ({
+        surface: token.surface,
+        partOfSpeech: token.partOfSpeech,
+        partOfSpeechDetails: token.partOfSpeechDetails,
+        lemma: token.lemma,
+      })),
     ),
   };
 }

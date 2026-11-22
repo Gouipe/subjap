@@ -39,7 +39,8 @@ const LEGACY_SENTENCE_SPLIT_RULE =
   "- Découpe la réplique en blocs logiques, dans l'ordre. Un bloc part d'un 文節 (un mot plein avec ses particules et auxiliaires) ; réunis plusieurs 文節 quand ils forment une seule unité de sens : proposition qui qualifie un nom, verbe composé, expression figée. Entre 1 et 8 blocs.";
 
 const SENTENCE_SPLIT_RULES = `- Découpe la réplique en propositions, dans l'ordre : proposition principale, subordonnée (cause, condition, circonstance…), proposition qui qualifie un nom, interjection ou apostrophe. Entre 1 et 6 propositions.
-- Découpe ensuite chaque proposition en sous-blocs : un sous-bloc est un 文節 (un mot plein avec ses particules et auxiliaires) ; ne réunis deux 文節 que pour un verbe composé ou une expression figée. Une proposition d'un seul 文節 n'a pas de sous-blocs (liste vide).`;
+- Découpe ensuite chaque proposition en sous-blocs : un sous-bloc est un 文節 (un mot plein avec ses particules et auxiliaires) ; ne réunis deux 文節 que pour un verbe composé ou une expression figée. Une proposition d'un seul 文節 n'a pas de sous-blocs (liste vide).
+- Une proposition s'arrête après une forme qui la relie à la suite (〜て／〜で, 〜ば, 〜たら, 〜から, 〜けど／〜が, 〜のに, 〜ながら, 〜まま（で）…) : une réplique qui en contient une a au moins deux propositions.`;
 
 export const DEFAULT_SENTENCE_PROMPT = `Explique la structure d'une réplique de sous-titre japonais à un apprenant francophone, sur deux niveaux : ses propositions, puis les 文節 de chacune.
 
