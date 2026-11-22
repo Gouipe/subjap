@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-11-22
+
+### Corrections
+
+- Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.
+
 ## 2026-11-20
 
 ### Corrections

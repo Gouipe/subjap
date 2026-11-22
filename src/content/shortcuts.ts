@@ -114,6 +114,15 @@ function isBlockedTarget(target: EventTarget | null): boolean {
   );
 }
 
+/**
+ * Window capture runs before any document listener, whatever the registration
+ * order: Re:ANIME's player binds C on document capture before SubJap loads and
+ * stops the event there.
+ */
+function keyTarget(doc: Document): EventTarget {
+  return doc.defaultView ?? doc;
+}
+
 /** Build the single-line Japanese text copied by the C shortcut. */
 export function subtitleTextForClipboard(
   cues: Array<Pick<SubtitleCue, "text">>,
@@ -157,8 +166,38 @@ export function installSecondarySubtitleRevealShortcut(
     onReveal();
   };
 
-  doc.addEventListener("keydown", onKeydown, true);
-  return () => doc.removeEventListener("keydown", onKeydown, true);
+  keyTarget(doc).addEventListener("keydown", onKeydown, true);
+  return () => keyTarget(doc).removeEventListener("keydown", onKeydown, true);
+}
+
+/** Install the plain-T « Expliquer la phrase » toggle. */
+export function installSentenceExplanationShortcut(
+  doc: Document,
+  onToggle: () => void,
+  isActive: () => boolean = () => true,
+): () => void {
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (
+      event.key.toLowerCase() !== "t" ||
+      event.repeat ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      isBlockedTarget(event.target) ||
+      !isActive()
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    // YouTube binds T to theater mode; one key must perform one action.
+    event.stopImmediatePropagation();
+    onToggle();
+  };
+
+  keyTarget(doc).addEventListener("keydown", onKeydown, true);
+  return () => keyTarget(doc).removeEventListener("keydown", onKeydown, true);
 }
 
 /** Copy through a one-shot copy event: no selection, so the focus stays put. */
@@ -271,10 +310,10 @@ export function installSubtitleCopyShortcut(
     copyQueue = copyQueue.then(runCopy, runCopy);
   };
 
-  doc.addEventListener("keydown", onKeydown, true);
+  keyTarget(doc).addEventListener("keydown", onKeydown, true);
   return () => {
     removed = true;
-    doc.removeEventListener("keydown", onKeydown, true);
+    keyTarget(doc).removeEventListener("keydown", onKeydown, true);
     if (feedbackTimer !== null) clearTimeout(feedbackTimer);
     feedback.remove();
   };
@@ -334,9 +373,9 @@ export function installPlaybackShortcuts(
     seekQueue = seekQueue.then(runSeek, runSeek);
   };
 
-  doc.addEventListener("keydown", onKeydown, true);
+  keyTarget(doc).addEventListener("keydown", onKeydown, true);
   return () => {
     removed = true;
-    doc.removeEventListener("keydown", onKeydown, true);
+    keyTarget(doc).removeEventListener("keydown", onKeydown, true);
   };
 }
