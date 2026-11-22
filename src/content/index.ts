@@ -41,7 +41,12 @@ import { OverlayRenderer, getPopover, showPopover, hidePopover, setPopoverMining
 import { ExplanationPanel } from "@/overlay/explanation-panel";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import { toHiragana } from "@/core/kana";
-import { explainSentence, type SentenceExplanationInput } from "@/mining/sentence-explanation";
+import {
+  comparable as comparableExplanationText,
+  explainSentence,
+  type SentenceExplanation,
+  type SentenceExplanationInput,
+} from "@/mining/sentence-explanation";
 import {
   markParentheticalTokens,
   normalizeCueText,
@@ -856,6 +861,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
     lastRenderedCues = rendered;
     overlayInstance.updateContent(rendered, translation, resolvedKnownWordCount);
     overlayInstance.show();
+    if (shownExplanation) markExplanationGroups();
   };
 
   // Final colours are painted directly whenever vocabulary metadata answers
@@ -1266,7 +1272,12 @@ function onOverlayMouseOver(event: MouseEvent): void {
   }
   if (span.dataset.parenthetical === "true") return;
   // Reading the explanation: passing over the subtitle must not cover it; a click opens the word.
-  if (explainedInput) return;
+  // It lights the word's block in the panel instead.
+  if (explainedInput) {
+    const group = span.dataset.explanationGroup;
+    highlightExplanationGroup(group === undefined ? null : Number(group));
+    return;
+  }
 
   clearHoverTimer();
   clearHideTimer();
@@ -1301,6 +1312,9 @@ function onOverlayMouseOut(event: MouseEvent): void {
   const leavingToken = target?.closest?.(".subjap-token");
   const leavingPopover = target?.closest?.("#subjap-popover");
   if (!leavingToken && !leavingPopover) return;
+  if (leavingToken && explainedInput && !(related instanceof Element && related.closest(".subjap-token"))) {
+    highlightExplanationGroup(null);
+  }
 
   // Pointer moved onto another token or onto the popover: keep it open.
   if (related instanceof Element) {
@@ -2063,6 +2077,8 @@ function unsetWordState(lemma: string, status: WordStatus, token: Token): void {
 let explanationPanel: ExplanationPanel | null = null;
 /** Subtitle the open panel explains; null once it is closed. */
 let explainedInput: SentenceExplanationInput | null = null;
+/** Answer on screen: its blocks are underlined in the subtitle. */
+let shownExplanation: SentenceExplanation | null = null;
 /** Word whose card opened the panel, for « ← Retour au mot »; null when opened with T. */
 let explanationOrigin: Token | null = null;
 /** Invalidates an answer arriving after the panel was closed or reopened. */
@@ -2070,6 +2086,73 @@ let explanationRequest = 0;
 /** Video SubJap paused for the explanation: closing the panel resumes it. */
 let explanationPausedVideo: HTMLVideoElement | null = null;
 let explanationWatchedVideo: HTMLVideoElement | null = null;
+
+const GROUP_CLASSES = ["subjap-token--grouped", "subjap-token--group-end", "subjap-token--group-active"];
+
+/**
+ * Underline each block of the shown explanation under its subtitle words. A
+ * word belongs to the block where its first character falls; words the AI
+ * left out (punctuation, a block it rephrased) stay plain.
+ */
+function markExplanationGroups(): void {
+  const container = document.getElementById("subjap-overlay-container");
+  if (!container) return;
+  const spans = Array.from(container.querySelectorAll<HTMLElement>(".subjap-cue-line .subjap-token[data-index]"));
+  for (const span of spans) {
+    span.classList.remove(...GROUP_CLASSES);
+    delete span.dataset.explanationGroup;
+  }
+  if (!shownExplanation) return;
+
+  // A word cut by a line break has several spans with one index: count it once.
+  const words: Array<{ spans: HTMLElement[]; start: number; end: number }> = [];
+  let text = "";
+  for (const span of spans) {
+    const last = words[words.length - 1];
+    if (last && last.spans[0]?.dataset.index === span.dataset.index) {
+      last.spans.push(span);
+      continue;
+    }
+    const characters = comparableExplanationText(span.dataset.surface ?? "");
+    words.push({ spans: [span], start: text.length, end: text.length + characters.length });
+    text += characters;
+  }
+
+  const blocks: Array<{ group: number; start: number; end: number }> = [];
+  let cursor = 0;
+  shownExplanation.chunks.forEach((chunk, group) => {
+    const characters = comparableExplanationText(chunk.text);
+    const at = characters ? text.indexOf(characters, cursor) : -1;
+    if (at < 0) return;
+    blocks.push({ group, start: at, end: at + characters.length });
+    cursor = at + characters.length;
+  });
+
+  const grouped = words
+    .filter((word) => word.end > word.start)
+    .map((word) => ({
+      word,
+      group: blocks.find((block) => word.start >= block.start && word.start < block.end)?.group,
+    }))
+    .filter((entry): entry is { word: (typeof words)[number]; group: number } => entry.group !== undefined);
+  grouped.forEach(({ word, group }, index) => {
+    for (const span of word.spans) {
+      span.classList.add("subjap-token--grouped");
+      span.dataset.explanationGroup = String(group);
+    }
+    if (grouped[index + 1]?.group !== group) word.spans[word.spans.length - 1]?.classList.add("subjap-token--group-end");
+  });
+}
+
+/** Light one block in the subtitle and in the panel; null clears both. */
+function highlightExplanationGroup(group: number | null): void {
+  document
+    .querySelectorAll<HTMLElement>("#subjap-overlay-container .subjap-token--grouped")
+    .forEach((span) => {
+      span.classList.toggle("subjap-token--group-active", group !== null && span.dataset.explanationGroup === String(group));
+    });
+  explanationPanel?.highlightGroup(group);
+}
 
 function onExplanationVideoPlay(): void {
   // Playback resumed by the player itself: the explanation no longer matches the scene.
@@ -2119,6 +2202,8 @@ async function runSentenceExplanation(input: SentenceExplanationInput, force = f
     const explanation = await explainSentence(input, { force });
     if (request !== explanationRequest) return;
     panel.showExplanation(explanation);
+    shownExplanation = explanation;
+    markExplanationGroups();
   } catch (err) {
     if (request !== explanationRequest) return;
     console.warn("[SubJap] Sentence explanation failed:", err);
@@ -2155,6 +2240,7 @@ function openSentenceExplanation(origin: Token | null = null): void {
       if (explainedInput) void runSentenceExplanation(explainedInput, true);
     },
     onBack: returnToExplainedWord,
+    onHoverGroup: highlightExplanationGroup,
   });
   explainedInput = input;
   explanationOrigin = origin;
@@ -2177,6 +2263,8 @@ function closeSentenceExplanation(resume: boolean): void {
   if (!explainedInput) return;
   explainedInput = null;
   explanationOrigin = null;
+  shownExplanation = null;
+  markExplanationGroups();
   explanationRequest++;
   explanationPanel?.hide();
   explanationWatchedVideo?.removeEventListener("play", onExplanationVideoPlay);

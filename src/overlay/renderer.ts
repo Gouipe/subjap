@@ -285,6 +285,35 @@ function injectStyles(opts: OverlayOptions): HTMLStyleElement {
       filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
       pointer-events: none;
     }
+    /* « Expliquer la phrase »: each logical block gets one neutral underline
+       below the vocabulary underlines, cut short at its end so neighbouring
+       blocks read apart. Colour stays reserved for word states. */
+    #${CONTAINER_ID} .subjap-token--grouped {
+      position: relative;
+    }
+    #${CONTAINER_ID} .subjap-token--grouped::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + max(4px, 0.16em));
+      height: max(2px, 0.07em);
+      border-radius: 1px;
+      background: rgba(255, 255, 255, 0.6);
+      filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+      pointer-events: none;
+      transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #${CONTAINER_ID} .subjap-token--group-end::before {
+      right: max(4px, 0.18em);
+    }
+    #${CONTAINER_ID} .subjap-token--group-active {
+      background-color: rgba(244, 241, 234, 0.14);
+    }
+    #${CONTAINER_ID} .subjap-token--group-active::before {
+      background: #fff;
+      height: max(3px, 0.1em);
+    }
     /* A coloured word is a word to mine now: the only unknown of an i+1
        sentence. Every other word that cannot be read yet, including words
        already in Anki but not acquired, is only greyed, so white reads as

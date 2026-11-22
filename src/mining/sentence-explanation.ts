@@ -74,7 +74,7 @@ function singleLine(value: unknown, maxLength: number): string {
 }
 
 /** Spaces and punctuation do not change which characters a block covers. */
-function comparable(text: string): string {
+export function comparable(text: string): string {
   return text.replace(/[\s\p{P}\p{S}]/gu, "");
 }
 

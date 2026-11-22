@@ -17,6 +17,8 @@ export interface ExplanationPanelCallbacks {
   onRetry: () => void;
   /** Reopen the word card the panel was opened from. */
   onBack: () => void;
+  /** A block's row is hovered (its index), or left (null). */
+  onHoverGroup: (group: number | null) => void;
 }
 
 function escapeHtml(value: string): string {
@@ -54,11 +56,23 @@ export class ExplanationPanel {
       else if (action === "retry") this.callbacks.onRetry();
       else if (action === "back") this.callbacks.onBack();
     });
+    this.el.addEventListener("mouseover", (event) => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-group]");
+      this.callbacks.onHoverGroup(row ? Number(row.dataset.group) : null);
+    });
+    this.el.addEventListener("mouseleave", () => this.callbacks.onHoverGroup(null));
     mountVideoSurface(this.el);
   }
 
   isVisible(): boolean {
     return this.visible;
+  }
+
+  /** Light the row of a block hovered in the subtitle; null clears it. */
+  highlightGroup(group: number | null): void {
+    this.body.querySelectorAll<HTMLElement>("[data-group]").forEach((row) => {
+      row.classList.toggle("subjap-explanation__chunk--active", Number(row.dataset.group) === group);
+    });
   }
 
   /** « ← Retour au mot » only makes sense when a word card opened the panel. */
@@ -81,7 +95,7 @@ export class ExplanationPanel {
   showExplanation(explanation: SentenceExplanation): void {
     const rows = explanation.chunks
       .map(
-        (chunk) => `<li class="subjap-explanation__chunk">
+        (chunk, index) => `<li class="subjap-explanation__chunk" data-group="${index}">
           <span class="subjap-explanation__ja" lang="ja">${escapeHtml(chunk.text)}</span>
           <span class="subjap-explanation__gloss">
             <span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>
@@ -213,6 +227,11 @@ export class ExplanationPanel {
       #${PANEL_ID} .subjap-explanation__gloss {
         padding: 7px 0;
         border-top: 1px solid #343842;
+      }
+      #${PANEL_ID} .subjap-explanation__chunk--active > .subjap-explanation__ja {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 0.3em;
       }
       #${PANEL_ID} .subjap-explanation__chunk:first-child > * {
         border-top: 0;
