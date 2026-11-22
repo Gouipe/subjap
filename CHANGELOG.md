@@ -7,6 +7,10 @@ elle serait annoncée à nouveau.
 
 ## 2026-11-22
 
+### Fonctionnalités
+
+- Touche T ou « Expliquer la phrase » dans la popover : l’IA découpe la réplique en blocs logiques, avec le sens et le rôle de chacun, puis la traduit ; l’explication peut s’ajouter à la carte Anki.
+
 ### Corrections
 
 - Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.

@@ -24,8 +24,10 @@ import {
 } from "@/core/options";
 import {
   DEFAULT_ENRICHMENT_PROMPT,
+  DEFAULT_SENTENCE_PROMPT,
   getAiSettings,
   saveAiSettings,
+  type AiSettings,
 } from "@/core/ai-settings";
 import { JMDICT_PACKS } from "@/dictionary/jmdict";
 import type { JmdictPack } from "@/dictionary/jmdict";
@@ -1528,6 +1530,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
   const [ankiSyncNote, setAnkiSyncNote] = useState<string | null>(null);
   const [ankiNote, setAnkiNote] = useState<{ deckName: string; modelName: string } | null>(null);
   const [aiPrompt, setAiPrompt] = useState<string | null>(null);
+  const [sentencePrompt, setSentencePrompt] = useState<string | null>(null);
   const [savingAiPrompt, setSavingAiPrompt] = useState(false);
   const [resetting, setResetting] = useState(false);
   /** « Réinitialiser ce PC » waits for its confirmation. */
@@ -1562,44 +1565,38 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
       setAnki(a);
       setOptions(o);
       setAiPrompt(ai.enrichmentPrompt);
+      setSentencePrompt(ai.sentencePrompt);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
-  const saveAiPrompt = useCallback(async () => {
-    if (!aiPrompt?.trim()) {
-      setError("Le prompt ne peut pas être vide.");
-      return;
-    }
-    setSavingAiPrompt(true);
-    setError(null);
-    try {
-      const next = await saveAiSettings({ enrichmentPrompt: aiPrompt });
-      setAiPrompt(next.enrichmentPrompt);
-      setSavedAt(Date.now());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSavingAiPrompt(false);
-    }
-  }, [aiPrompt]);
-
-  const resetAiPrompt = useCallback(async () => {
-    setSavingAiPrompt(true);
-    setError(null);
-    try {
-      const next = await saveAiSettings({
-        enrichmentPrompt: DEFAULT_ENRICHMENT_PROMPT,
-      });
-      setAiPrompt(next.enrichmentPrompt);
-      setSavedAt(Date.now());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSavingAiPrompt(false);
-    }
-  }, []);
+  /** Save both prompts at once; `reset` restores one of them to its original text. */
+  const saveAiPrompts = useCallback(
+    async (reset?: keyof AiSettings) => {
+      const partial: Partial<AiSettings> = {
+        enrichmentPrompt: reset === "enrichmentPrompt" ? DEFAULT_ENRICHMENT_PROMPT : aiPrompt ?? undefined,
+        sentencePrompt: reset === "sentencePrompt" ? DEFAULT_SENTENCE_PROMPT : sentencePrompt ?? undefined,
+      };
+      if (!partial.enrichmentPrompt?.trim() || !partial.sentencePrompt?.trim()) {
+        setError("Le prompt ne peut pas être vide.");
+        return;
+      }
+      setSavingAiPrompt(true);
+      setError(null);
+      try {
+        const next = await saveAiSettings(partial);
+        setAiPrompt(next.enrichmentPrompt);
+        setSentencePrompt(next.sentencePrompt);
+        setSavedAt(Date.now());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setSavingAiPrompt(false);
+      }
+    },
+    [aiPrompt, sentencePrompt],
+  );
 
   useEffect(() => {
     void refresh();
@@ -1977,12 +1974,44 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                   <code style={s.code}>{"{{kanjiCandidates}}"}</code>
                 </p>
                 <div style={s.btnRow}>
-                  <Btn onClick={() => void saveAiPrompt()} disabled={savingAiPrompt}>
+                  <Btn onClick={() => void saveAiPrompts()} disabled={savingAiPrompt}>
                     {savingAiPrompt ? "Enregistrement…" : "Enregistrer les instructions"}
                   </Btn>
                   <Btn
                     variant="ghost"
-                    onClick={() => void resetAiPrompt()}
+                    onClick={() => void saveAiPrompts("enrichmentPrompt")}
+                    disabled={savingAiPrompt}
+                  >
+                    Restaurer le texte d’origine
+                  </Btn>
+                </div>
+              </>
+            )}
+            {sentencePrompt !== null && (
+              <>
+                <p style={s.sectionLead}>
+                  Instructions utilisées par « Expliquer la phrase » (touche T pendant la vidéo) pour
+                  découper un sous-titre en blocs et le traduire.
+                </p>
+                <textarea
+                  value={sentencePrompt}
+                  onChange={(e) => setSentencePrompt(e.target.value)}
+                  spellCheck={false}
+                  aria-label="Instructions d’explication de la phrase"
+                  style={s.promptInput}
+                />
+                <p style={s.mutedSmall}>
+                  Variables : <code style={s.code}>{"{{sentence}}"}</code>{" "}
+                  <code style={s.code}>{"{{previous}}"}</code>{" "}
+                  <code style={s.code}>{"{{next}}"}</code>
+                </p>
+                <div style={s.btnRow}>
+                  <Btn onClick={() => void saveAiPrompts()} disabled={savingAiPrompt}>
+                    {savingAiPrompt ? "Enregistrement…" : "Enregistrer les instructions"}
+                  </Btn>
+                  <Btn
+                    variant="ghost"
+                    onClick={() => void saveAiPrompts("sentencePrompt")}
                     disabled={savingAiPrompt}
                   >
                     Restaurer le texte d’origine

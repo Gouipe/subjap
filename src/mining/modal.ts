@@ -32,6 +32,11 @@ import {
   type AiNoteParagraph,
 } from "./ai-notes";
 import {
+  findSentenceExplanation,
+  formatSentenceExplanation,
+  type SentenceExplanation,
+} from "./sentence-explanation";
+import {
   escapeAnkiHtml,
   formatMigakuDefinitions,
   formatMigakuNotes,
@@ -93,6 +98,9 @@ interface MiningState {
   aiGeneratedOnce: boolean;
   aiStatus: string | null;
   aiError: string | null;
+  /** « Expliquer la phrase » answer for this subtitle, if the learner asked for one. */
+  sentenceExplanation: SentenceExplanation | null;
+  includeSentenceExplanation: boolean;
   phraseAudioDataUrl: string | null;
   phraseAudioAttempted: boolean;
   phraseAudioStatus: CaptureStatus;
@@ -142,9 +150,27 @@ function selectedDefinitions(state: MiningState): string[] {
 
 /** Personal notes come last, as in the dialog: the card keeps them after the AI association. */
 function combinedNotes(state: MiningState): string {
-  return [serializeAiNotes(state.aiParagraphs), state.notesText.trim()]
+  const explanation =
+    state.sentenceExplanation && state.includeSentenceExplanation
+      ? formatSentenceExplanation(state.sentenceExplanation)
+      : "";
+  return [serializeAiNotes(state.aiParagraphs), explanation, state.notesText.trim()]
     .filter((section) => section.length > 0)
     .join("\n\n");
+}
+
+/** Offered only when the learner asked for this subtitle's explanation; the blocks preview what goes on the card. */
+function sentenceExplanationToggleHtml(state: MiningState): string {
+  const explanation = state.sentenceExplanation;
+  if (!explanation) return "";
+  const chunks = explanation.chunks
+    .map((chunk) => `<span lang="ja">${escapeHtml(chunk.text)}</span>`)
+    .join("");
+  return `<label class="subjap-explanation-toggle" data-testid="mining-sentence-explanation">
+    <input type="checkbox" data-action="toggle-explanation" ${state.includeSentenceExplanation ? "checked" : ""} />
+    <span>Ajouter l’explication de la phrase</span>
+    ${chunks ? `<span class="subjap-explanation-chunks">${chunks}</span>` : ""}
+  </label>`;
 }
 
 function defaultSentence(state: MiningState): string {
@@ -213,6 +239,11 @@ export class MiningModal {
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   private isOpen = false;
 
+  /** Video shortcuts stay silent while the dialog is open. */
+  get opened(): boolean {
+    return this.isOpen;
+  }
+
   constructor(video: HTMLVideoElement, audioCapture: VideoAudioCapture | null = null) {
     this.video = video;
     this.audioCapture = audioCapture;
@@ -243,6 +274,7 @@ export class MiningModal {
     const audio = media?.phraseAudioDataUrl ?? null;
     // Without stored audio, a line of the video on screen is replayed as usual.
     const audioSettled = media !== undefined && (audio !== null || !media.canRecapture);
+    const sentenceExplanation = findSentenceExplanation(normalizeCueText(state.cue.cue.text));
     this.state = {
       cue: state.cue,
       targetToken: state.targetToken,
@@ -261,6 +293,9 @@ export class MiningModal {
       aiGeneratedOnce: false,
       aiStatus: null,
       aiError: null,
+      sentenceExplanation,
+      // Asked for while watching: the sentence was hard, so it helps in review too.
+      includeSentenceExplanation: sentenceExplanation !== null,
       phraseAudioDataUrl: audio,
       phraseAudioAttempted: audioSettled,
       phraseAudioStatus: audioSettled ? (audio ? "ready" : "unavailable") : "pending",
@@ -444,6 +479,14 @@ export class MiningModal {
       .subjap-sentence .subjap-target { color: var(--sj-accent-hover); font-weight: 600; }
       .subjap-scene-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
       .subjap-translation { color: var(--sj-muted); font-size: 15px; line-height: 1.55; }
+      .subjap-explanation-toggle {
+        display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline;
+        margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--sj-hairline);
+        font-size: 13px; cursor: pointer;
+      }
+      .subjap-explanation-toggle input { margin: 0; accent-color: var(--sj-accent); cursor: pointer; }
+      .subjap-explanation-chunks { grid-column: 2; color: var(--sj-muted); font-size: 13px; line-height: 1.6; }
+      .subjap-explanation-chunks span + span::before { content: "／"; margin: 0 2px; color: var(--sj-hairline); }
 
       .subjap-audio-control {
         display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 9px 4px 7px;
@@ -591,6 +634,7 @@ export class MiningModal {
           <div ${editableAttributes("sentence", "Phrase", 'data-testid="mining-sentence"', "subjap-sentence")}></div>
           <div class="subjap-scene-controls"></div>
           <div ${editableAttributes("translation", "Traduction", 'data-testid="mining-translation" data-placeholder="Ajouter une traduction"', "subjap-translation")}>${escapeHtml(state.translationText)}</div>
+          ${sentenceExplanationToggleHtml(state)}
         </div>
       </section>
       <section class="subjap-sheet subjap-notes-sheet">
@@ -979,6 +1023,9 @@ export class MiningModal {
         break;
       case "play-phrase":
         this.playPhraseAudio();
+        break;
+      case "toggle-explanation":
+        state.includeSentenceExplanation = (button as HTMLInputElement).checked;
         break;
       case "toggle-definition": {
         const index = Number(button.dataset.index);

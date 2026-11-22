@@ -99,7 +99,8 @@ Le manifeste demande l’accès à tous les sites pour pouvoir capturer l’ongl
 les scripts de sous-titres ne s’exécutent que sur les plateformes prises en
 charge. La capture de l’image a lieu quand l’utilisateur mine un mot. Les états
 de vocabulaire restent dans le navigateur et Anki local ; le texte n’est envoyé
-au Worker que si l’utilisateur demande l’enrichissement IA. La popup lit le
+au Worker que si l’utilisateur demande l’enrichissement IA ou l’explication
+d’une phrase (`T`), qui envoie le sous-titre affiché et ses deux voisins. La popup lit le
 journal public `CHANGELOG.md` sur GitHub pour signaler les mises à jour.
 
 ## Mettre à jour

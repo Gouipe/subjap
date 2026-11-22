@@ -69,6 +69,24 @@ puis ajouter sa balise realtime au modèle. La procédure détaillée est dans
 7. Réviser les nouvelles cartes dans le deck
    `日本語::Vocabulaire::Compréhension` d’Anki.
 
+### Expliquer une phrase
+
+Quand une réplique résiste, appuyer sur `T` (ou **Expliquer la phrase** dans la
+popover d’un mot) : la vidéo se met en pause et un panneau s’ouvre au-dessus du
+sous-titre. L’IA y découpe la réplique en blocs logiques (un mot avec ses
+particules, ou une proposition qui qualifie un nom), donne le sens de chacun et
+son rôle quand il n’est pas évident, puis une traduction. Les sous-titres
+voisins lui servent de contexte pour retrouver le sujet sous-entendu ; elle
+signale une phrase coupée sur deux sous-titres. `T`, `Échap` ou × ferment le
+panneau et relancent la vidéo ; reprendre la lecture ou changer de sous-titre
+le ferme aussi. Redemander la même réplique ne refait pas d’appel.
+
+En minant ensuite un mot de cette réplique, la fenêtre « Créer une carte »
+propose **Ajouter l’explication de la phrase**, cochée d’office. Sur la carte,
+l’explication se déplie sous la scène avec **Voir l’explication de la phrase**
+(après **Configurer les decks Anki** pour mettre le modèle à jour). Ses
+instructions se modifient dans Options > Intelligence artificielle.
+
 ### Miner plus tard, sans couper la scène
 
 Dans la popover, **Plus tard** met le mot de côté sans interrompre la vidéo :

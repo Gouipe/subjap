@@ -11,6 +11,7 @@ import {
   type WordStatus,
 } from "@/core/types";
 import { toHiragana } from "@/core/kana";
+import { AI_CONFIGURED } from "@/core/ai-settings";
 import { dictionaryReadingForToken } from "@/dictionary/match";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
@@ -51,6 +52,8 @@ export interface PopoverCallbacks {
   onMine: (token: Token, entry: DictionaryEntry | null) => void;
   /** Called when the user sets the word aside with « Plus tard ». */
   onMineLater?: (token: Token, entry: DictionaryEntry | null) => void;
+  /** Called when the user asks the AI to explain the whole subtitle. */
+  onExplainSentence?: (token: Token) => void;
 }
 // ── Class ─────────────────────────────────────────────────────────────────
 
@@ -200,6 +203,7 @@ export class WordPopover {
         <button class="subjap-btn subjap-btn--later" title="${LATER_TITLE}">Plus tard</button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-known" aria-pressed="false"></button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-ignored" aria-pressed="false"></button>
+        ${AI_CONFIGURED ? '<button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button>' : ""}
       </div>
     `;
 
@@ -214,6 +218,8 @@ export class WordPopover {
         this.handleMine();
       } else if (target.classList.contains("subjap-btn--later")) {
         this.handleMineLater();
+      } else if (target.classList.contains("subjap-btn--explain")) {
+        this.handleExplainSentence();
       }
     });
 
@@ -364,6 +370,16 @@ export class WordPopover {
       .subjap-btn--mine,
       .subjap-btn--later {
         flex: 1 1 calc(50% - 4px);
+      }
+      /* Sentence-level help: quiet, under the word's own actions. */
+      .subjap-btn--explain {
+        flex: 1 1 100%;
+        background: transparent;
+        color: #b2b6bf;
+      }
+      .subjap-btn--explain:hover {
+        background: #1b1e24;
+        color: #f4f1ea;
       }
       .subjap-btn--later[hidden] {
         display: none;
@@ -618,6 +634,12 @@ export class WordPopover {
     // Hidden at once, like Miner: the scene is captured without it.
     this.hide({ immediate: true });
     this.callbacks.onMineLater?.(this.currentToken, this.currentEntry);
+  }
+
+  private handleExplainSentence(): void {
+    if (!this.currentToken) return;
+    this.hide({ immediate: true });
+    this.callbacks.onExplainSentence?.(this.currentToken);
   }
 
   private onKeydown(e: KeyboardEvent): void {

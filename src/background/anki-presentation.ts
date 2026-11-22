@@ -1037,6 +1037,121 @@ ruby rt {
   background: var(--surface);
 }
 
+/* « Expliquer la phrase »: folded at the bottom of the scene, its blocks read left to right. */
+.sentence-explanation {
+  margin: 14px 18px 0;
+}
+
+.sentence-explanation > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  list-style: none;
+}
+
+.sentence-explanation > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sentence-explanation > summary:hover {
+  border-color: var(--accent);
+}
+
+.sentence-explanation[open] > summary {
+  display: none;
+}
+
+.sentence-explanation-content {
+  max-width: 70ch;
+  margin: 0 auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+}
+
+.explanation-chunks {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explanation-chunks > li {
+  display: contents;
+}
+
+.explanation-ja,
+.explanation-gloss {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.explanation-chunks > li:first-child > * {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.explanation-ja {
+  max-width: 18em;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.explanation-gloss {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.explanation-role,
+.explanation-remark {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.explanation-translation {
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.explanation-remark {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 520px) {
+  .explanation-chunks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .explanation-gloss {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
 /* The column already bounds the reading measure: notes use the full panel width. */
 .back-layout .notes {
   max-width: none;
@@ -1283,6 +1398,103 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
   });
   document.querySelectorAll(".back-card .scene-controls").forEach((row) => {
     if (row.children.length === 0) row.remove();
+  });
+
+  // « Expliquer la phrase » adds a block headed « Explication de la phrase » to the Notes:
+  // its blocks and translation fold under the sentence, revealed on demand like the translation.
+  document.querySelectorAll(".back-card .notes").forEach((notes) => {
+    if (notes.dataset.subjapExplanation) return;
+    notes.dataset.subjapExplanation = "1";
+    const scene = document.querySelector(".back-card .scene-column");
+    if (!scene || scene.querySelector(".sentence-explanation")) return;
+
+    const lines = [];
+    let current = [];
+    Array.from(notes.childNodes).forEach((node) => {
+      if (node.nodeName === "BR") {
+        lines.push(current);
+        current = [];
+      } else {
+        current.push(node);
+      }
+    });
+    lines.push(current);
+    const lineText = (line) => line.map((node) => node.textContent).join("").trim();
+    const start = lines.findIndex((line) => lineText(line) === "Explication de la phrase");
+    if (start < 0) return;
+    let end = start + 1;
+    while (end < lines.length && lineText(lines[end]) !== "") end++;
+
+    const chunks = [];
+    let translation = "";
+    let remark = "";
+    lines.slice(start + 1, end).map(lineText).forEach((text) => {
+      const chunk = /^「(.+?)」s*(.*)$/u.exec(text);
+      const role = /^→s*(.*)$/u.exec(text);
+      const translated = /^Traduction :s*(.*)$/u.exec(text);
+      const remarked = /^Remarque :s*(.*)$/u.exec(text);
+      if (chunk) chunks.push({ text: chunk[1], meaning: chunk[2], role: "" });
+      else if (role && chunks.length > 0) chunks[chunks.length - 1].role = role[1];
+      else if (translated) translation = translated[1];
+      else if (remarked) remark = remarked[1];
+    });
+    if (chunks.length === 0 && !translation) return;
+
+    const details = document.createElement("details");
+    details.className = "sentence-explanation";
+    const summary = document.createElement("summary");
+    summary.textContent = "Voir l’explication de la phrase";
+    details.appendChild(summary);
+    const content = document.createElement("div");
+    content.className = "sentence-explanation-content";
+    if (chunks.length > 0) {
+      const list = document.createElement("ol");
+      list.className = "explanation-chunks";
+      chunks.forEach((item) => {
+        const entry = document.createElement("li");
+        const japanese = document.createElement("span");
+        japanese.className = "explanation-ja";
+        japanese.textContent = item.text;
+        const gloss = document.createElement("span");
+        gloss.className = "explanation-gloss";
+        const meaning = document.createElement("span");
+        meaning.textContent = item.meaning;
+        gloss.appendChild(meaning);
+        if (item.role) {
+          const role = document.createElement("span");
+          role.className = "explanation-role";
+          role.textContent = item.role;
+          gloss.appendChild(role);
+        }
+        entry.append(japanese, gloss);
+        list.appendChild(entry);
+      });
+      content.appendChild(list);
+    }
+    if (translation) {
+      const element = document.createElement("p");
+      element.className = "explanation-translation";
+      element.textContent = "« " + translation + " »";
+      content.appendChild(element);
+    }
+    if (remark) {
+      const element = document.createElement("p");
+      element.className = "explanation-remark";
+      element.textContent = remark;
+      content.appendChild(element);
+    }
+    details.appendChild(content);
+    scene.appendChild(details);
+
+    // The rest of the Notes stays in place; a blank line around the block goes with it.
+    const before = start > 0 && lineText(lines[start - 1]) === "" ? start - 1 : start;
+    const kept = [...lines.slice(0, before), ...lines.slice(before === start && end < lines.length ? end + 1 : end)];
+    notes.replaceChildren();
+    kept.forEach((line, index) => {
+      notes.append(...line);
+      if (index < kept.length - 1) notes.appendChild(document.createElement("br"));
+    });
+    if (kept.every((line) => lineText(line) === "")) notes.closest(".back-notes")?.remove();
   });
 
   // Notes are plain text lines: kanji headings and their examples become tiles; the remaining

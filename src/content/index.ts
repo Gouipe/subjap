@@ -38,6 +38,9 @@ import { MiningModal, VideoAudioCapture } from "@/mining";
 import { captureCleanFrame } from "@/mining/capture";
 import { PlaybackClock } from "@/mining/playback-clock";
 import { OverlayRenderer, getPopover, showPopover, hidePopover, setPopoverMiningUnready } from "@/overlay";
+import { ExplanationPanel } from "@/overlay/explanation-panel";
+import { AI_CONFIGURED } from "@/core/ai-settings";
+import { explainSentence, type SentenceExplanationInput } from "@/mining/sentence-explanation";
 import {
   markParentheticalTokens,
   normalizeCueText,
@@ -79,6 +82,7 @@ import {
   CueNavigator,
   installPlaybackShortcuts,
   installSecondarySubtitleRevealShortcut,
+  installSentenceExplanationShortcut,
   installSubtitleCopyShortcut,
   subtitleTextForClipboard,
 } from "./shortcuts";
@@ -745,6 +749,10 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   rememberNavigationCues();
 
   const japaneseCues = cues.filter((cue) => isJapaneseTrack(cue.language));
+  // The explanation describes the subtitle it was asked for: another one closes it.
+  if (explainedInput && subtitleTextForClipboard(japaneseCues) !== explainedInput.sentence) {
+    closeSentenceExplanation(false);
+  }
   const translationCue = selectTranslationCue(cues);
   const translation: SubtitleTranslation | null = translationCue
     ? {
@@ -1550,6 +1558,7 @@ async function openMiningModal(token: Token, entry: DictionaryEntry | null): Pro
     url: window.location.href,
   };
 
+  closeSentenceExplanation(false);
   miningModal?.destroy();
   miningModal = new MiningModal(video, audioCapture);
   miningModal.open({
@@ -2042,6 +2051,113 @@ function unsetWordState(lemma: string, status: WordStatus, token: Token): void {
 }
 
 // ---------------------------------------------------------------------------
+// « Expliquer la phrase »
+// ---------------------------------------------------------------------------
+
+let explanationPanel: ExplanationPanel | null = null;
+/** Subtitle the open panel explains; null once it is closed. */
+let explainedInput: SentenceExplanationInput | null = null;
+/** Invalidates an answer arriving after the panel was closed or reopened. */
+let explanationRequest = 0;
+/** Video SubJap paused for the explanation: closing the panel resumes it. */
+let explanationPausedVideo: HTMLVideoElement | null = null;
+let explanationWatchedVideo: HTMLVideoElement | null = null;
+
+function onExplanationVideoPlay(): void {
+  // Playback resumed by the player itself: the explanation no longer matches the scene.
+  explanationPausedVideo = null;
+  closeSentenceExplanation(false);
+}
+
+function displayedJapaneseCues(): SubtitleCue[] {
+  const rendered = lastRenderedCues.map((entry) => entry.cue);
+  return rendered.length > 0 ? rendered : lastCues.filter((cue) => isJapaneseTrack(cue.language));
+}
+
+/** The displayed subtitle, with its neighbours as context for the AI. */
+function sentenceExplanationInput(): SentenceExplanationInput | null {
+  const cues = displayedJapaneseCues();
+  const sentence = subtitleTextForClipboard(cues);
+  if (!sentence) return null;
+  const shown = new Set(cues.map(subtitleCueKey));
+  const firstStart = Math.min(...cues.map((cue) => cue.start));
+  const lastStart = Math.max(...cues.map((cue) => cue.start));
+  let previous: SubtitleCue | null = null;
+  let next: SubtitleCue | null = null;
+  for (const cue of adapter.getNavigationCues?.() ?? []) {
+    if (shown.has(subtitleCueKey(cue)) || !normalizeCueText(cue.text)) continue;
+    if (cue.start < firstStart && (!previous || cue.start > previous.start)) previous = cue;
+    if (cue.start > lastStart && (!next || cue.start < next.start)) next = cue;
+  }
+  return {
+    sentence,
+    previous: previous ? subtitleTextForClipboard([previous]) : "",
+    next: next ? subtitleTextForClipboard([next]) : "",
+  };
+}
+
+async function runSentenceExplanation(input: SentenceExplanationInput, force = false): Promise<void> {
+  const panel = explanationPanel;
+  if (!panel) return;
+  const request = ++explanationRequest;
+  panel.showLoading();
+  try {
+    const explanation = await explainSentence(input, { force });
+    if (request !== explanationRequest) return;
+    panel.showExplanation(explanation);
+  } catch (err) {
+    if (request !== explanationRequest) return;
+    console.warn("[SubJap] Sentence explanation failed:", err);
+    handleRuntimeError(err);
+    panel.showError(err instanceof Error ? err.message : String(err));
+  }
+}
+
+function openSentenceExplanation(): void {
+  if (!AI_CONFIGURED) return;
+  const input = sentenceExplanationInput();
+  if (!input) return;
+  popoverPinned = false;
+  hidePopover();
+  explanationPanel ??= new ExplanationPanel({
+    onClose: () => closeSentenceExplanation(true),
+    onRetry: () => {
+      if (explainedInput) void runSentenceExplanation(explainedInput, true);
+    },
+  });
+  explainedInput = input;
+
+  const video = adapter.getVideoElement();
+  if (video && !video.paused) {
+    explanationPausedVideo = video;
+    video.pause();
+  }
+  if (video) {
+    explanationWatchedVideo = video;
+    video.addEventListener("play", onExplanationVideoPlay);
+  }
+  void runSentenceExplanation(input);
+}
+
+/** Close the panel; `resume` restarts the video when the explanation paused it. */
+function closeSentenceExplanation(resume: boolean): void {
+  if (!explainedInput) return;
+  explainedInput = null;
+  explanationRequest++;
+  explanationPanel?.hide();
+  explanationWatchedVideo?.removeEventListener("play", onExplanationVideoPlay);
+  explanationWatchedVideo = null;
+  const paused = explanationPausedVideo;
+  explanationPausedVideo = null;
+  if (resume && paused?.isConnected && paused.paused) void paused.play().catch(() => undefined);
+}
+
+function toggleSentenceExplanation(): void {
+  if (explainedInput) closeSentenceExplanation(true);
+  else openSentenceExplanation();
+}
+
+// ---------------------------------------------------------------------------
 // 7. Boot
 // ---------------------------------------------------------------------------
 
@@ -2070,10 +2186,23 @@ function installShortcuts(): () => void {
     () => overlay?.revealHiddenSubtitle(),
     () => adapter.getVideoElement() !== null,
   );
+  const removeSentenceExplanationShortcut = AI_CONFIGURED
+    ? installSentenceExplanationShortcut(
+        document,
+        toggleSentenceExplanation,
+        () => adapter.getVideoElement() !== null && !miningModal?.opened,
+      )
+    : () => undefined;
+  const closeExplanationOnEscape = (event: KeyboardEvent): void => {
+    if (event.key === "Escape" && explainedInput) closeSentenceExplanation(true);
+  };
+  document.addEventListener("keydown", closeExplanationOnEscape, true);
   return () => {
     removePlaybackShortcuts();
     removeSubtitleCopyShortcut();
     removeSecondarySubtitleRevealShortcut();
+    removeSentenceExplanationShortcut();
+    document.removeEventListener("keydown", closeExplanationOnEscape, true);
   };
 }
 
@@ -2583,6 +2712,7 @@ function enable(): void {
     onMineLater: (token, entry) => {
       void mineLater(token, entry);
     },
+    onExplainSentence: () => openSentenceExplanation(),
   });
   void isMiningCaptureActive();
   removeShortcuts = installShortcuts();
@@ -2605,6 +2735,9 @@ function disable(): void {
   console.log("[SubJap] disabled");
   removeShortcuts?.();
   removeShortcuts = null;
+  closeSentenceExplanation(false);
+  explanationPanel?.destroy();
+  explanationPanel = null;
   if (ankiSyncTimer !== null) window.clearInterval(ankiSyncTimer);
   ankiSyncTimer = null;
   if (missingJapaneseTimer !== null) window.clearInterval(missingJapaneseTimer);
