@@ -69,39 +69,68 @@ export interface SentenceChunk {
   role: string;
 }
 
+/** A clause of the subtitle, with its 文節; [] when the clause is a single one. */
+export interface SentenceClause extends SentenceChunk {
+  chunks: SentenceChunk[];
+}
+
 export interface SentenceExplanation {
   sentence: string;
-  chunks: SentenceChunk[];
+  clauses: SentenceClause[];
   translation: string;
 }
 
-const MAX_CHUNKS = 8;
+/**
+ * Finest blocks, in order: a clause's 文節, or the clause itself when it has
+ * none. They are what the subtitle underlines.
+ */
+export function explanationBlocks(explanation: SentenceExplanation): SentenceChunk[] {
+  return explanation.clauses.flatMap((clause) => (clause.chunks.length > 0 ? clause.chunks : [clause]));
+}
+
+const MAX_CLAUSES = 6;
+const MAX_CLAUSE_CHUNKS = 8;
 /** Must be one of the Worker's MODELS (worker/src/index.ts). */
 const SENTENCE_MODEL = "gemini-4-hydrogen";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";
 
+const CHUNK_PROPERTIES = {
+  text: { type: "string", maxLength: 60 },
+  meaning: { type: "string", maxLength: 120, description: NO_ROMAJI },
+  role: { type: "string", maxLength: 160, description: NO_ROMAJI },
+};
+
 const RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
-    chunks: {
+    clauses: {
       type: "array",
-      maxItems: MAX_CHUNKS,
+      maxItems: MAX_CLAUSES,
       items: {
         type: "object",
         properties: {
-          text: { type: "string", maxLength: 60 },
-          meaning: { type: "string", maxLength: 120, description: NO_ROMAJI },
-          role: { type: "string", maxLength: 160, description: NO_ROMAJI },
+          ...CHUNK_PROPERTIES,
+          chunks: {
+            type: "array",
+            maxItems: MAX_CLAUSE_CHUNKS,
+            description: "Les 文節 de la proposition ; liste vide si elle n'en a qu'un.",
+            items: {
+              type: "object",
+              properties: CHUNK_PROPERTIES,
+              required: ["text", "meaning", "role"],
+              additionalProperties: false,
+            },
+          },
         },
-        required: ["text", "meaning", "role"],
+        required: ["text", "meaning", "role", "chunks"],
         additionalProperties: false,
       },
     },
     translation: { type: "string", maxLength: 300 },
   },
-  required: ["chunks", "translation"],
+  required: ["clauses", "translation"],
   additionalProperties: false,
 };
 
@@ -134,6 +163,7 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
   const rules = [
     "Règles toujours applicables :",
     "- N'écris jamais de rōmaji : tout mot, verbe, particule ou lecture japonaise s'écrit en kana ou en kanji (いる, et non iru ; なか, et non naka).",
+    "- Deux niveaux : la réplique se découpe en propositions, chaque proposition en sous-blocs d'un 文節 chacun (un verbe composé ou une expression figée reste un seul sous-bloc). Une proposition d'un seul 文節 a une liste de sous-blocs vide.",
   ];
   if (input.readings) {
     rules.push(
@@ -143,7 +173,7 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
   const bunsetsu = proposeBunsetsu(input.tokens);
   if (bunsetsu.length > 1) {
     rules.push(
-      `- Découpage en 文節 proposé par l'analyseur de SubJap : ${bunsetsu.join(" | ")}. Pars de ce découpage : réunis les blocs voisins qui forment une seule unité de sens, ou corrige un bloc mal coupé, mais ne sépare jamais une particule ou un auxiliaire du mot qui le précède.`,
+      `- Découpage en 文節 proposé par l'analyseur de SubJap : ${bunsetsu.join(" | ")}. Pars-en pour les sous-blocs : corrige un 文節 mal coupé, réunis-en deux seulement pour un verbe composé ou une expression figée, mais ne sépare jamais une particule ou un auxiliaire du mot qui le précède.`,
     );
   }
   return `${prompt}\n\n${rules.join("\n")}`;
@@ -158,33 +188,72 @@ export function parseSentenceExplanation(
   const parsed: unknown = JSON.parse(value);
   if (!parsed || typeof parsed !== "object") throw new Error("Réponse IA invalide.");
   const record = parsed as Record<string, unknown>;
-  const rawChunks = Array.isArray(record.chunks) ? record.chunks : [];
+  const rawClauses = Array.isArray(record.clauses) ? record.clauses : [];
   const source = comparable(sentence);
-  const chunks: SentenceChunk[] = [];
-  for (const raw of rawChunks.slice(0, MAX_CHUNKS)) {
-    if (!raw || typeof raw !== "object") continue;
-    const item = raw as Record<string, unknown>;
-    const text = singleLine(item.text, 60);
-    const meaning = singleLine(item.meaning, 120);
-    if (!text || !meaning || !comparable(text) || !source.includes(comparable(text))) continue;
-    chunks.push({ text, meaning, role: singleLine(item.role, 160) });
+  let clauses: SentenceClause[] = [];
+  for (const raw of rawClauses.slice(0, MAX_CLAUSES)) {
+    const clause = parseChunk(raw, source);
+    if (!clause) continue;
+    const rawChunks = Array.isArray((raw as Record<string, unknown>).chunks)
+      ? ((raw as Record<string, unknown>).chunks as unknown[])
+      : [];
+    const chunks = rawChunks
+      .slice(0, MAX_CLAUSE_CHUNKS)
+      .map((item) => parseChunk(item, comparable(clause.text)))
+      .filter((chunk): chunk is SentenceChunk => chunk !== null);
+    clauses.push({ ...clause, chunks });
   }
   const translation = singleLine(record.translation, 300);
-  if (chunks.length === 0 && !translation) {
+  if (clauses.length === 0 && !translation) {
     throw new Error("L’IA n’a pas pu découper cette phrase. Réessaie.");
   }
-  return { sentence, chunks: attachGrammarOnlyChunks(chunks, tokens), translation };
+
+  clauses = attachGrammarOnlyChunks(clauses, tokens, 0, (previous, clause) => {
+    // Its words go on as one more 文節 of the clause before, merged below.
+    if (previous.chunks.length > 0) {
+      const { text, meaning, role } = clause;
+      previous.chunks.push(...(clause.chunks.length > 0 ? clause.chunks : [{ text, meaning, role }]));
+    }
+    return previous.chunks.length > 0;
+  });
+  const tokenText = tokens.map((token) => comparable(token.surface)).join("");
+  let cursor = 0;
+  clauses = clauses.map((clause) => {
+    const at = tokenText.indexOf(comparable(clause.text), cursor);
+    if (at >= 0) cursor = at + comparable(clause.text).length;
+    const chunks = attachGrammarOnlyChunks(clause.chunks, tokens, Math.max(at, 0));
+    // One 文節 spanning the whole clause says nothing more than the clause.
+    if (chunks.length === 1 && comparable(chunks[0]!.text) === comparable(clause.text)) {
+      return { ...clause, role: clause.role || chunks[0]!.role, chunks: [] };
+    }
+    return { ...clause, chunks };
+  });
+  return { sentence, clauses, translation };
+}
+
+/** A block whose characters come from `source`, or null. */
+function parseChunk(raw: unknown, source: string): SentenceChunk | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Record<string, unknown>;
+  const text = singleLine(item.text, 60);
+  const meaning = singleLine(item.meaning, 120);
+  if (!text || !meaning || !comparable(text) || !source.includes(comparable(text))) return null;
+  return { text, meaning, role: singleLine(item.role, 160) };
 }
 
 /**
  * Safety net under the AI's split: a block made only of particles or
  * auxiliaries (は, を, だけど alone) joins the block before it, its
- * explanation added to that block's role.
+ * explanation added to that block's role. `from` is where the blocks start in
+ * the subtitle's characters; `absorb` may take the block in another way, and
+ * returns true when it did.
  */
-export function attachGrammarOnlyChunks(
-  chunks: SentenceChunk[],
+export function attachGrammarOnlyChunks<T extends SentenceChunk>(
+  chunks: T[],
   tokens: readonly ExplanationToken[],
-): SentenceChunk[] {
+  from = 0,
+  absorb?: (previous: T, chunk: T) => boolean,
+): T[] {
   if (tokens.length === 0) return chunks;
   const words: Array<{ token: ExplanationToken; start: number; end: number }> = [];
   let text = "";
@@ -194,8 +263,8 @@ export function attachGrammarOnlyChunks(
     text += characters;
   }
 
-  const result: SentenceChunk[] = [];
-  let cursor = 0;
+  const result: T[] = [];
+  let cursor = from;
   for (const chunk of chunks) {
     const characters = comparable(chunk.text);
     const at = text.indexOf(characters, cursor);
@@ -212,8 +281,10 @@ export function attachGrammarOnlyChunks(
       result.push({ ...chunk });
       continue;
     }
-    const note = `${chunk.text} : ${chunk.role || chunk.meaning}`;
+    const absorbed = absorb?.(previous, chunk) ?? false;
     previous.text += chunk.text;
+    if (absorbed) continue;
+    const note = `${chunk.text} : ${chunk.role || chunk.meaning}`;
     previous.role = previous.role ? `${previous.role} ${note}` : note;
   }
   return result;
@@ -264,14 +335,19 @@ export function findSentenceExplanation(sentence: string): SentenceExplanation |
 export const SENTENCE_EXPLANATION_HEADING = "Explication de la phrase";
 
 /**
- * Plain text lines of the card's Notes field:
- * 「block」 meaning, then « → role », and « Traduction : … ».
+ * Plain text lines of the card's Notes field: 「clause」 meaning, then
+ * « → role », its 文節 as « ・「block」 meaning » with their own role line,
+ * and « Traduction : … ».
  */
 export function formatSentenceExplanation(explanation: SentenceExplanation): string {
   const lines = [SENTENCE_EXPLANATION_HEADING];
-  for (const chunk of explanation.chunks) {
-    lines.push(`「${chunk.text}」 ${chunk.meaning}`);
-    if (chunk.role) lines.push(`→ ${chunk.role}`);
+  for (const clause of explanation.clauses) {
+    lines.push(`「${clause.text}」 ${clause.meaning}`);
+    if (clause.role) lines.push(`→ ${clause.role}`);
+    for (const chunk of clause.chunks) {
+      lines.push(`・「${chunk.text}」 ${chunk.meaning}`);
+      if (chunk.role) lines.push(`→ ${chunk.role}`);
+    }
   }
   if (explanation.translation) lines.push(`Traduction : ${explanation.translation}`);
   return lines.join("\n");

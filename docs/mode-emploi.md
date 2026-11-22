@@ -73,16 +73,19 @@ puis ajouter sa balise realtime au modèle. La procédure détaillée est dans
 
 Quand une réplique résiste, appuyer sur `T` (ou **Expliquer la phrase** dans la
 popover d’un mot) : la vidéo se met en pause et un panneau s’ouvre au-dessus du
-sous-titre. L’IA y découpe la réplique en blocs logiques (un mot avec ses
-particules, ou une proposition qui qualifie un nom), donne le sens de chacun et
-son rôle quand il n’est pas évident, puis une traduction. Les sous-titres
+sous-titre. L’IA y découpe la réplique sur deux niveaux : d’abord ses
+propositions (principale, subordonnée, proposition qui qualifie un nom), avec
+leur sens et leur rôle ; un clic sur une proposition déplie ses 文節 (un mot
+avec ses particules et auxiliaires), chacun avec son sens et sa forme quand
+elle n’est pas évidente. Une traduction suit. Voir la structure avant le
+détail laisse le temps de deviner le rôle d’un bloc avant de le vérifier. Les sous-titres
 voisins lui servent de contexte pour retrouver le sujet sous-entendu. Elle reprend en hiragana les
 lectures que montre la popover (中 lu なか, pas ちゅう). `T`, `Échap` ou × ferment le
 panneau et relancent la vidéo. Reprendre la lecture (espace) le laisse ouvert
 jusqu’au sous-titre suivant, qui le ferme. Redemander la même réplique ne refait pas d’appel.
-Chaque bloc est souligné d’un trait blanc sous le sous-titre ; survoler un bloc
-dans le panneau ou un mot du sous-titre éclaire le bloc correspondant des deux
-côtés. Pendant l’explication, survoler le sous-titre n’ouvre pas de popover ; cliquer sur un mot
+Chaque 文節 est souligné d’un trait blanc sous le sous-titre ; survoler une
+ligne du panneau ou un mot du sous-titre éclaire le bloc correspondant des deux
+côtés (toute la proposition pour une ligne de proposition). Pendant l’explication, survoler le sous-titre n’ouvre pas de popover ; cliquer sur un mot
 remplace le panneau par sa popover, dont **Expliquer la phrase** ramène aussitôt
 l’explication, avec **← Retour au mot** pour revenir à ce mot.
 
@@ -91,6 +94,19 @@ propose **Ajouter l’explication de la phrase**, cochée d’office. Sur la car
 l’explication se déplie sous la scène avec **Voir l’explication de la phrase**
 (après **Configurer les decks Anki** pour mettre le modèle à jour). Ses
 instructions se modifient dans Options > Intelligence artificielle.
+
+### Expliquer un mot
+
+Quand c’est un mot précis qui résiste (souvent une conjugaison ou une
+construction comme 〜きれない), appuyer sur `E` pendant que sa fiche est
+ouverte (ou **Expliquer le mot**). La vidéo se met en pause et l’explication
+s’affiche en tête de la fiche : l’unité expliquée (le mot, ou la construction
+entière dont il fait partie), son sens ici, puis sa décomposition morceau par
+morceau. L’IA reçoit le mot, sa réplique et les sous-titres voisins, et juge
+elle-même ce qui mérite d’être expliqué. Rouvrir la fiche du même mot réaffiche
+l’explication sans nouvel appel. En minant ce mot, **Ajouter l’explication du
+mot** est cochée d’office ; sur la carte, elle se déplie sous les définitions
+avec **Voir l’explication du mot**.
 
 ### Miner plus tard, sans couper la scène
 

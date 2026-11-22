@@ -36,6 +36,7 @@ import {
   formatSentenceExplanation,
   type SentenceExplanation,
 } from "./sentence-explanation";
+import { findWordExplanation, formatWordExplanation, type WordExplanation } from "./word-explanation";
 import {
   escapeAnkiHtml,
   formatMigakuDefinitions,
@@ -101,6 +102,9 @@ interface MiningState {
   /** « Expliquer la phrase » answer for this subtitle, if the learner asked for one. */
   sentenceExplanation: SentenceExplanation | null;
   includeSentenceExplanation: boolean;
+  /** « Expliquer le mot » answer for this word of this subtitle, if the learner asked for one. */
+  wordExplanation: WordExplanation | null;
+  includeWordExplanation: boolean;
   phraseAudioDataUrl: string | null;
   phraseAudioAttempted: boolean;
   phraseAudioStatus: CaptureStatus;
@@ -154,7 +158,9 @@ function combinedNotes(state: MiningState): string {
     state.sentenceExplanation && state.includeSentenceExplanation
       ? formatSentenceExplanation(state.sentenceExplanation)
       : "";
-  return [serializeAiNotes(state.aiParagraphs), explanation, state.notesText.trim()]
+  const wordExplanation =
+    state.wordExplanation && state.includeWordExplanation ? formatWordExplanation(state.wordExplanation) : "";
+  return [serializeAiNotes(state.aiParagraphs), wordExplanation, explanation, state.notesText.trim()]
     .filter((section) => section.length > 0)
     .join("\n\n");
 }
@@ -163,13 +169,24 @@ function combinedNotes(state: MiningState): string {
 function sentenceExplanationToggleHtml(state: MiningState): string {
   const explanation = state.sentenceExplanation;
   if (!explanation) return "";
-  const chunks = explanation.chunks
-    .map((chunk) => `<span lang="ja">${escapeHtml(chunk.text)}</span>`)
+  const chunks = explanation.clauses
+    .map((clause) => `<span lang="ja">${escapeHtml(clause.text)}</span>`)
     .join("");
   return `<label class="subjap-explanation-toggle" data-testid="mining-sentence-explanation">
     <input type="checkbox" data-action="toggle-explanation" ${state.includeSentenceExplanation ? "checked" : ""} />
     <span>Ajouter l’explication de la phrase</span>
     ${chunks ? `<span class="subjap-explanation-chunks">${chunks}</span>` : ""}
+  </label>`;
+}
+
+/** Offered only when the learner asked to explain this word; its heading previews what goes on the card. */
+function wordExplanationToggleHtml(state: MiningState): string {
+  const explanation = state.wordExplanation;
+  if (!explanation) return "";
+  return `<label class="subjap-explanation-toggle" data-testid="mining-word-explanation">
+    <input type="checkbox" data-action="toggle-word-explanation" ${state.includeWordExplanation ? "checked" : ""} />
+    <span>Ajouter l’explication du mot</span>
+    <span class="subjap-explanation-chunks"><span lang="ja">${escapeHtml(explanation.construction)}</span> — ${escapeHtml(explanation.meaning)}</span>
   </label>`;
 }
 
@@ -275,6 +292,10 @@ export class MiningModal {
     // Without stored audio, a line of the video on screen is replayed as usual.
     const audioSettled = media !== undefined && (audio !== null || !media.canRecapture);
     const sentenceExplanation = findSentenceExplanation(normalizeCueText(state.cue.cue.text));
+    const wordExplanation = findWordExplanation(
+      normalizeCueText(state.cue.cue.text),
+      state.targetToken.token.surface.replace(/\n/gu, ""),
+    );
     this.state = {
       cue: state.cue,
       targetToken: state.targetToken,
@@ -296,6 +317,9 @@ export class MiningModal {
       sentenceExplanation,
       // Asked for while watching: the sentence was hard, so it helps in review too.
       includeSentenceExplanation: sentenceExplanation !== null,
+      wordExplanation,
+      // The word that resisted: its explanation helps when the card comes back.
+      includeWordExplanation: wordExplanation !== null,
       phraseAudioDataUrl: audio,
       phraseAudioAttempted: audioSettled,
       phraseAudioStatus: audioSettled ? (audio ? "ready" : "unavailable") : "pending",
@@ -627,6 +651,7 @@ export class MiningModal {
           <span ${editableAttributes("reading", "Lecture", 'data-testid="mining-reading" data-placeholder="Lecture"', "subjap-reading")}>${escapeHtml(state.readingText)}</span>
         </div>
         <div class="subjap-definitions" data-testid="mining-definitions" role="group" aria-label="Définitions"></div>
+        ${wordExplanationToggleHtml(state)}
       </section>
       <section class="subjap-sheet subjap-scene">
         <div class="subjap-scene-image"></div>
@@ -1026,6 +1051,9 @@ export class MiningModal {
         break;
       case "toggle-explanation":
         state.includeSentenceExplanation = (button as HTMLInputElement).checked;
+        break;
+      case "toggle-word-explanation":
+        state.includeWordExplanation = (button as HTMLInputElement).checked;
         break;
       case "toggle-definition": {
         const index = Number(button.dataset.index);

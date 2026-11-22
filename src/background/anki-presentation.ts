@@ -1127,6 +1127,72 @@ ruby rt {
   line-height: 1.45;
 }
 
+.explanation-chunks > li[hidden] {
+  display: none;
+}
+
+/* A clause of several 文節: clicking it unfolds them, set in under it. */
+.explanation-clause > .explanation-ja {
+  cursor: pointer;
+}
+
+.explanation-clause > .explanation-ja::after {
+  content: "▸";
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 160ms ease;
+}
+
+.explanation-clause > .explanation-ja[aria-expanded="true"]::after {
+  transform: rotate(90deg);
+}
+
+.explanation-part > .explanation-ja {
+  padding-left: 14px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.explanation-part > * {
+  border-top-style: dashed;
+}
+
+/* « Expliquer le mot »: folded under the definitions of the word sheet. */
+.word-sheet .word-explanation {
+  grid-column: 1 / -1;
+  margin: 14px 0 0;
+}
+
+.word-explanation-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.word-explanation-points {
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.word-explanation-points > li + li {
+  margin-top: 4px;
+}
+
+.word-explanation-form {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .explanation-translation {
   margin: 6px 0 0;
   padding-top: 10px;
@@ -1395,15 +1461,14 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     if (row.children.length === 0) row.remove();
   });
 
-  // « Expliquer la phrase » adds a block headed « Explication de la phrase » to the Notes:
-  // its blocks and translation fold under the sentence, revealed on demand like the translation.
+  // « Expliquer la phrase » and « Expliquer le mot » add blocks headed « Explication de la
+  // phrase » and « Explication du mot » to the Notes: they fold under the sentence and under
+  // the word, revealed on demand like the translation.
   document.querySelectorAll(".back-card .notes").forEach((notes) => {
     if (notes.dataset.subjapExplanation) return;
     notes.dataset.subjapExplanation = "1";
-    const scene = document.querySelector(".back-card .scene-column");
-    if (!scene || scene.querySelector(".sentence-explanation")) return;
 
-    const lines = [];
+    let lines = [];
     let current = [];
     Array.from(notes.childNodes).forEach((node) => {
       if (node.nodeName === "BR") {
@@ -1415,72 +1480,138 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     });
     lines.push(current);
     const lineText = (line) => line.map((node) => node.textContent).join("").trim();
-    const start = lines.findIndex((line) => lineText(line) === "Explication de la phrase");
-    if (start < 0) return;
-    let end = start + 1;
-    while (end < lines.length && lineText(lines[end]) !== "") end++;
+    let taken = false;
+    // The text lines of the block under this heading, removed from the Notes with a blank line around it.
+    const takeBlock = (heading) => {
+      const start = lines.findIndex((line) => lineText(line) === heading);
+      if (start < 0) return null;
+      let end = start + 1;
+      while (end < lines.length && lineText(lines[end]) !== "") end++;
+      const body = lines.slice(start + 1, end).map(lineText);
+      const before = start > 0 && lineText(lines[start - 1]) === "" ? start - 1 : start;
+      lines = [...lines.slice(0, before), ...lines.slice(before === start && end < lines.length ? end + 1 : end)];
+      taken = true;
+      return body;
+    };
+    const element = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const foldable = (className, label) => {
+      const details = element("details", className);
+      details.appendChild(element("summary", "", label));
+      const content = element("div", "sentence-explanation-content");
+      details.appendChild(content);
+      return { details, content };
+    };
 
-    const chunks = [];
-    let translation = "";
-    lines.slice(start + 1, end).map(lineText).forEach((text) => {
-      const chunk = /^「(.+?)」\\s*(.*)$/u.exec(text);
-      const role = /^→\\s*(.*)$/u.exec(text);
-      const translated = /^Traduction :\\s*(.*)$/u.exec(text);
-      if (chunk) chunks.push({ text: chunk[1], meaning: chunk[2], role: "" });
-      else if (role && chunks.length > 0) chunks[chunks.length - 1].role = role[1];
-      else if (translated) translation = translated[1];
-    });
-    if (chunks.length === 0 && !translation) return;
-
-    const details = document.createElement("details");
-    details.className = "sentence-explanation";
-    const summary = document.createElement("summary");
-    summary.textContent = "Voir l’explication de la phrase";
-    details.appendChild(summary);
-    const content = document.createElement("div");
-    content.className = "sentence-explanation-content";
-    if (chunks.length > 0) {
-      const list = document.createElement("ol");
-      list.className = "explanation-chunks";
-      chunks.forEach((item) => {
-        const entry = document.createElement("li");
-        const japanese = document.createElement("span");
-        japanese.className = "explanation-ja";
-        japanese.textContent = item.text;
-        const gloss = document.createElement("span");
-        gloss.className = "explanation-gloss";
-        const meaning = document.createElement("span");
-        meaning.textContent = item.meaning;
-        gloss.appendChild(meaning);
-        if (item.role) {
-          const role = document.createElement("span");
-          role.className = "explanation-role";
-          role.textContent = item.role;
-          gloss.appendChild(role);
-        }
-        entry.append(japanese, gloss);
-        list.appendChild(entry);
+    const scene = document.querySelector(".back-card .scene-column");
+    const sentence = scene && !scene.querySelector(".sentence-explanation") ? takeBlock("Explication de la phrase") : null;
+    if (sentence) {
+      // Clauses, each with its 文節 on lines starting with « ・ »; « → » gives the role of the line above.
+      const clauses = [];
+      let last = null;
+      let translation = "";
+      sentence.forEach((text) => {
+        const chunk = /^(・)?\\s*「(.+?)」\\s*(.*)$/u.exec(text);
+        const role = /^→\\s*(.*)$/u.exec(text);
+        const translated = /^Traduction :\\s*(.*)$/u.exec(text);
+        if (chunk) {
+          last = { text: chunk[2], meaning: chunk[3], role: "", parts: [] };
+          if (chunk[1] && clauses.length > 0) clauses[clauses.length - 1].parts.push(last);
+          else clauses.push(last);
+        } else if (role && last) last.role = role[1];
+        else if (translated) translation = translated[1];
       });
-      content.appendChild(list);
+      if (clauses.length > 0 || translation) {
+        const { details, content } = foldable("sentence-explanation", "Voir l’explication de la phrase");
+        const row = (item, className) => {
+          const entry = element("li", className);
+          const gloss = element("span", "explanation-gloss");
+          gloss.appendChild(element("span", "", item.meaning));
+          if (item.role) gloss.appendChild(element("span", "explanation-role", item.role));
+          entry.append(element("span", "explanation-ja", item.text), gloss);
+          return entry;
+        };
+        if (clauses.length > 0) {
+          const list = element("ol", "explanation-chunks");
+          clauses.forEach((clause) => {
+            const head = row(clause, clause.parts.length > 0 ? "explanation-clause" : "");
+            list.appendChild(head);
+            if (clause.parts.length === 0) return;
+            // The clause first; its 文節 unfold when it is clicked.
+            const parts = clause.parts.map((part) => {
+              const entry = row(part, "explanation-part");
+              entry.hidden = true;
+              list.appendChild(entry);
+              return entry;
+            });
+            const toggle = head.querySelector(".explanation-ja");
+            toggle.setAttribute("role", "button");
+            toggle.setAttribute("tabindex", "0");
+            toggle.setAttribute("aria-expanded", "false");
+            const flip = () => {
+              const expanded = toggle.getAttribute("aria-expanded") !== "true";
+              toggle.setAttribute("aria-expanded", String(expanded));
+              parts.forEach((entry) => (entry.hidden = !expanded));
+            };
+            toggle.addEventListener("click", flip);
+            toggle.addEventListener("keydown", (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              flip();
+            });
+          });
+          content.appendChild(list);
+        }
+        if (translation) content.appendChild(element("p", "explanation-translation", "« " + translation + " »"));
+        scene.appendChild(details);
+      }
     }
-    if (translation) {
-      const element = document.createElement("p");
-      element.className = "explanation-translation";
-      element.textContent = "« " + translation + " »";
-      content.appendChild(element);
-    }
-    details.appendChild(content);
-    scene.appendChild(details);
 
-    // The rest of the Notes stays in place; a blank line around the block goes with it.
-    const before = start > 0 && lineText(lines[start - 1]) === "" ? start - 1 : start;
-    const kept = [...lines.slice(0, before), ...lines.slice(before === start && end < lines.length ? end + 1 : end)];
+    const sheet = document.querySelector(".back-card .word-sheet");
+    const word = sheet && !sheet.querySelector(".word-explanation") ? takeBlock("Explication du mot") : null;
+    if (word) {
+      // 「construction」 meaning, then one « ・ » line per point, its Japanese piece in 「」.
+      let head = null;
+      const points = [];
+      word.forEach((text) => {
+        const point = /^・\\s*(?:「(.+?)」)?\\s*(.*)$/u.exec(text);
+        const construction = /^「(.+?)」\\s*(.*)$/u.exec(text);
+        if (point) points.push({ form: point[1] || "", explanation: point[2] });
+        else if (construction && !head) head = { text: construction[1], meaning: construction[2] };
+      });
+      if (head || points.length > 0) {
+        const { details, content } = foldable("sentence-explanation word-explanation", "Voir l’explication du mot");
+        if (head) {
+          const title = element("div", "word-explanation-head");
+          title.append(element("span", "explanation-ja", head.text), element("span", "", head.meaning));
+          content.appendChild(title);
+        }
+        if (points.length > 0) {
+          const list = element("ul", "word-explanation-points");
+          points.forEach((point) => {
+            const entry = element("li");
+            if (point.form) entry.append(element("span", "word-explanation-form", point.form), " ");
+            entry.append(point.explanation);
+            list.appendChild(entry);
+          });
+          content.appendChild(list);
+        }
+        sheet.appendChild(details);
+      }
+    }
+
+    if (!taken) return;
+    // The rest of the Notes stays in place.
     notes.replaceChildren();
-    kept.forEach((line, index) => {
+    lines.forEach((line, index) => {
       notes.append(...line);
-      if (index < kept.length - 1) notes.appendChild(document.createElement("br"));
+      if (index < lines.length - 1) notes.appendChild(document.createElement("br"));
     });
-    if (kept.every((line) => lineText(line) === "")) notes.closest(".back-notes")?.remove();
+    if (lines.every((line) => lineText(line) === "")) notes.closest(".back-notes")?.remove();
   });
 
   // Notes are plain text lines: kanji headings and their examples become tiles; the remaining

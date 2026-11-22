@@ -34,7 +34,14 @@ Règles impératives :
 - Présente cette association comme une aide mnémotechnique, jamais comme une étymologie certaine. Si l'association serait trompeuse, retourne une chaîne vide.
 - N'ajoute aucune justification, avertissement ou texte hors du JSON.`;
 
-export const DEFAULT_SENTENCE_PROMPT = `Explique la structure d'une réplique de sous-titre japonais à un apprenant francophone.
+/** Rule of the first sentence prompts: one level of blocks, a whole clause allowed in one. */
+const LEGACY_SENTENCE_SPLIT_RULE =
+  "- Découpe la réplique en blocs logiques, dans l'ordre. Un bloc part d'un 文節 (un mot plein avec ses particules et auxiliaires) ; réunis plusieurs 文節 quand ils forment une seule unité de sens : proposition qui qualifie un nom, verbe composé, expression figée. Entre 1 et 8 blocs.";
+
+const SENTENCE_SPLIT_RULES = `- Découpe la réplique en propositions, dans l'ordre : proposition principale, subordonnée (cause, condition, circonstance…), proposition qui qualifie un nom, interjection ou apostrophe. Entre 1 et 6 propositions.
+- Découpe ensuite chaque proposition en sous-blocs : un sous-bloc est un 文節 (un mot plein avec ses particules et auxiliaires) ; ne réunis deux 文節 que pour un verbe composé ou une expression figée. Une proposition d'un seul 文節 n'a pas de sous-blocs (liste vide).`;
+
+export const DEFAULT_SENTENCE_PROMPT = `Explique la structure d'une réplique de sous-titre japonais à un apprenant francophone, sur deux niveaux : ses propositions, puis les 文節 de chacune.
 
 Réplique à expliquer : {{sentence}}
 Sous-titre précédent (contexte seulement) : {{previous}}
@@ -42,10 +49,11 @@ Sous-titre suivant (contexte seulement) : {{next}}
 Lectures des mots en kanji dans ce contexte : {{readings}}
 
 Règles impératives :
-- Découpe la réplique en blocs logiques, dans l'ordre. Un bloc part d'un 文節 (un mot plein avec ses particules et auxiliaires) ; réunis plusieurs 文節 quand ils forment une seule unité de sens : proposition qui qualifie un nom, verbe composé, expression figée. Entre 1 et 8 blocs.
-- Chaque bloc reprend exactement les caractères de la réplique, sans ponctuation ; mis bout à bout, les blocs redonnent toute la réplique.
-- Pour chaque bloc, donne son sens en français dans ce contexte, en quelques mots.
-- Pour chaque bloc, donne son rôle en une phrase courte seulement s'il aide à comprendre : à quel bloc il se rattache, forme non évidente (conjugaison, contraction familière, particule de fin de phrase), expression figée. Sinon une chaîne vide. Ne commente pas l'évidence.
+${SENTENCE_SPLIT_RULES}
+- Propositions et sous-blocs reprennent exactement les caractères de la réplique, sans ponctuation ; mises bout à bout, les propositions redonnent toute la réplique, et les sous-blocs toute leur proposition.
+- Pour chaque proposition et chaque sous-bloc, donne son sens en français dans ce contexte, en quelques mots.
+- Pour chaque proposition, donne son rôle dans la phrase en une phrase courte (cause, circonstance, qualifie tel nom…), sauf pour une proposition principale évidente.
+- Pour chaque sous-bloc, donne son rôle en une phrase courte seulement s'il aide à comprendre : forme non évidente (conjugaison, auxiliaire, contraction familière, particule de fin de phrase), expression figée, rattachement non évident. Sinon une chaîne vide. Ne commente pas l'évidence.
 - Donne une traduction française naturelle de la réplique ; sers-toi du contexte pour retrouver le sujet sous-entendu.
 - Quand tu cites la lecture d'un mot, écris-la en hiragana et reprends celle des lectures fournies, jamais une autre lecture du kanji. N'écris jamais de rōmaji.
 - N'explique pas les sous-titres de contexte.
@@ -73,6 +81,11 @@ function sanitizeAiSettings(
     if (typeof value === "string" && value.trim().length > 0) {
       result[key] = value.slice(0, MAX_ENRICHMENT_PROMPT_LENGTH);
     }
+  }
+  // Saving the enrichment prompt stores the sentence one too, often the old
+  // default: its one-level split becomes the two levels, other edits kept.
+  if (result.sentencePrompt?.includes(LEGACY_SENTENCE_SPLIT_RULE)) {
+    result.sentencePrompt = result.sentencePrompt.replace(LEGACY_SENTENCE_SPLIT_RULE, SENTENCE_SPLIT_RULES);
   }
   return result;
 }

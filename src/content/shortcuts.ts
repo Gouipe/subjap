@@ -182,9 +182,28 @@ export function installSentenceExplanationShortcut(
   onToggle: () => void,
   isActive: () => boolean = () => true,
 ): () => void {
+  return installPlainLetterShortcut(doc, "t", onToggle, isActive);
+}
+
+/** Install the plain-E « Expliquer le mot », active while a word card is on screen. */
+export function installWordExplanationShortcut(
+  doc: Document,
+  onExplain: () => void,
+  isActive: () => boolean,
+): () => void {
+  return installPlainLetterShortcut(doc, "e", onExplain, isActive);
+}
+
+/** A letter without modifier, taken from the page only while `isActive`. */
+function installPlainLetterShortcut(
+  doc: Document,
+  letter: string,
+  onPress: () => void,
+  isActive: () => boolean,
+): () => void {
   const onKeydown = (event: KeyboardEvent): void => {
     if (
-      event.key.toLowerCase() !== "t" ||
+      event.key.toLowerCase() !== letter ||
       event.repeat ||
       event.altKey ||
       event.ctrlKey ||
@@ -199,7 +218,7 @@ export function installSentenceExplanationShortcut(
     event.preventDefault();
     // YouTube binds T to theater mode; one key must perform one action.
     event.stopImmediatePropagation();
-    onToggle();
+    onPress();
   };
 
   keyTarget(doc).addEventListener("keydown", onKeydown, true);

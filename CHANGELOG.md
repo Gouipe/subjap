@@ -10,6 +10,8 @@ elle serait annoncée à nouveau.
 ### Fonctionnalités
 
 - Touche T ou « Expliquer la phrase » : l’IA découpe la réplique en blocs logiques expliqués et la traduit ; l’explication peut s’ajouter à la carte Anki.
+- « Expliquer la phrase » montre d’abord les propositions de la réplique ; un clic sur l’une d’elles déplie ses mots, chacun expliqué.
+- Touche E ou « Expliquer le mot » dans la fiche d’un mot : l’IA explique sa forme dans la phrase (conjugaison, construction grammaticale) ; l’explication peut s’ajouter à la carte Anki.
 
 ### Corrections
 

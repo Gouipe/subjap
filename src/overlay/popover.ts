@@ -13,6 +13,7 @@ import {
 import { toHiragana } from "@/core/kana";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import { dictionaryReadingForToken } from "@/dictionary/match";
+import type { WordExplanation } from "@/mining/word-explanation";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -54,6 +55,22 @@ export interface PopoverCallbacks {
   onMineLater?: (token: Token, entry: DictionaryEntry | null) => void;
   /** Called when the user asks the AI to explain the whole subtitle. */
   onExplainSentence?: (token: Token) => void;
+  /** Called when the user asks the AI to explain this word in its subtitle; `retry` after an error. */
+  onExplainWord?: (token: Token, retry: boolean) => void;
+}
+
+/** « Expliquer le mot » as the card shows it. */
+export type WordExplanationState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "done"; explanation: WordExplanation };
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;");
 }
 // ── Class ─────────────────────────────────────────────────────────────────
 
@@ -104,6 +121,7 @@ export class WordPopover {
     this.currentAnkiYoung = params.ankiYoung === true;
     this.currentMinedLater = params.minedLater === true;
 
+    if (token !== this.currentToken) this.resetWordExplanation();
     this.currentToken = token;
     this.currentEntry = entry ?? null;
     this.currentLemma = tokenCanonicalKey(token);
@@ -169,6 +187,54 @@ export class WordPopover {
     laterBtn.title = this.miningUnreadyHint ?? LATER_TITLE;
   }
 
+  /** Word of the card on screen, null when it is hidden. */
+  getVisibleToken(): Token | null {
+    return this.visible ? this.currentToken : null;
+  }
+
+  /**
+   * Show « Expliquer le mot » for `token`, at the top of the card's content:
+   * ignored when the card has moved on to another word.
+   */
+  setWordExplanation(token: Token, state: WordExplanationState): void {
+    if (token !== this.currentToken) return;
+    const section = this.el.querySelector<HTMLElement>(".subjap-popover__word-explanation")!;
+    const button = this.el.querySelector<HTMLButtonElement>(".subjap-btn--explain-word");
+    if (button) button.disabled = state.status !== "error";
+    section.hidden = false;
+    if (state.status === "loading") {
+      section.innerHTML = '<p class="subjap-popover__we-status">Explication en cours…</p>';
+    } else if (state.status === "error") {
+      section.innerHTML = `<p class="subjap-popover__we-error">${escapeHtml(state.message)}</p>
+        <button type="button" class="subjap-btn subjap-btn--we-retry">Réessayer</button>`;
+    } else {
+      const { construction, meaning, points } = state.explanation;
+      const items = points
+        .map((point) => {
+          const form = point.form
+            ? `<span class="subjap-popover__we-form" lang="ja">${escapeHtml(point.form)}</span> `
+            : "";
+          return `<li>${form}${escapeHtml(point.explanation)}</li>`;
+        })
+        .join("");
+      section.innerHTML = `
+        <div class="subjap-popover__we-head">
+          <span class="subjap-popover__we-construction" lang="ja">${escapeHtml(construction)}</span>
+          ${meaning ? `<span class="subjap-popover__we-meaning">${escapeHtml(meaning)}</span>` : ""}
+        </div>
+        ${items ? `<ul class="subjap-popover__we-points">${items}</ul>` : ""}`;
+    }
+    this.el.querySelector(".subjap-popover__content")!.scrollTop = 0;
+  }
+
+  private resetWordExplanation(): void {
+    const section = this.el.querySelector<HTMLElement>(".subjap-popover__word-explanation")!;
+    section.hidden = true;
+    section.replaceChildren();
+    const button = this.el.querySelector<HTMLButtonElement>(".subjap-btn--explain-word");
+    if (button) button.disabled = false;
+  }
+
   /** Returns the root element (for mounting). */
   getElement(): HTMLDivElement {
     return this.el;
@@ -188,11 +254,11 @@ export class WordPopover {
         <div class="subjap-popover__reading"></div>
         <div class="subjap-popover__pos"></div>
         <div class="subjap-popover__grammar"></div>
-        <div class="subjap-popover__freq"></div>
+        <div class="subjap-popover__freq"><span class="subjap-popover__rank"></span><span class="subjap-popover__mined"></span></div>
       </div>
       <div class="subjap-popover__content">
+        <div class="subjap-popover__word-explanation" aria-live="polite" hidden></div>
         <div class="subjap-popover__defs"></div>
-        <div class="subjap-popover__anki"></div>
         <div class="subjap-popover__pitch"></div>
       </div>
       <div class="subjap-popover__actions">
@@ -200,7 +266,7 @@ export class WordPopover {
         <button class="subjap-btn subjap-btn--later" title="${LATER_TITLE}">Plus tard</button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-known" aria-pressed="false"></button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-ignored" aria-pressed="false"></button>
-        ${AI_CONFIGURED ? '<button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button>' : ""}
+        ${AI_CONFIGURED ? '<button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot</button><button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button>' : ""}
       </div>
     `;
 
@@ -215,6 +281,10 @@ export class WordPopover {
         this.handleMine();
       } else if (target.classList.contains("subjap-btn--later")) {
         this.handleMineLater();
+      } else if (target.classList.contains("subjap-btn--explain-word")) {
+        this.handleExplainWord(false);
+      } else if (target.classList.contains("subjap-btn--we-retry")) {
+        this.handleExplainWord(true);
       } else if (target.classList.contains("subjap-btn--explain")) {
         this.handleExplainSentence();
       }
@@ -324,11 +394,12 @@ export class WordPopover {
         color: #b2b6bf;
         margin-top: 6px;
       }
-      .subjap-popover__anki {
-        font-size: 12px;
+      /* Same line as the rank, where the mining decision is read; told
+         apart by brightness, not a new hue: orange means "act", green and
+         blue mean "mine this". */
+      .subjap-popover__mined {
         font-weight: 600;
-        color: #d3a0ff;
-        margin-top: 6px;
+        color: #f4f1ea;
       }
       .subjap-popover__pitch {
         font-size: 12px;
@@ -371,15 +442,78 @@ export class WordPopover {
       .subjap-btn--later {
         flex: 1 1 calc(50% - 4px);
       }
-      /* Sentence-level help: quiet, under the word's own actions. */
+      /* AI help, word then sentence: quiet, under the word's own actions. */
       .subjap-btn--explain {
-        flex: 1 1 100%;
+        flex: 1 1 calc(50% - 4px);
         background: transparent;
         color: #b2b6bf;
       }
       .subjap-btn--explain:hover {
         background: #1b1e24;
         color: #f4f1ea;
+      }
+      .subjap-btn--explain:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      .subjap-btn--explain:disabled:hover {
+        background: transparent;
+        color: #b2b6bf;
+      }
+      /* « Expliquer le mot »: first in the content, the learner asked for it. */
+      .subjap-popover__word-explanation {
+        margin-top: 8px;
+        padding: 8px 10px;
+        border: 1px solid #343842;
+        border-radius: 8px;
+        background: #1b1e24;
+      }
+      .subjap-popover__word-explanation[hidden] {
+        display: none;
+      }
+      .subjap-popover__word-explanation:not([hidden]) + .subjap-popover__defs {
+        border-top: 0;
+      }
+      .subjap-popover__we-head {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+      .subjap-popover__we-construction {
+        font-size: 16px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+      .subjap-popover__we-meaning {
+        font-size: 13px;
+        color: #f4f1ea;
+      }
+      .subjap-popover__we-points {
+        margin: 6px 0 0;
+        padding: 6px 0 0;
+        border-top: 1px solid #343842;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: #b2b6bf;
+      }
+      .subjap-popover__we-form {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: #f4f1ea;
+      }
+      .subjap-popover__we-status {
+        margin: 0;
+        color: #b2b6bf;
+        animation: subjap-we-wait 1.4s ease-in-out infinite alternate;
+      }
+      @keyframes subjap-we-wait { from { opacity: 1; } to { opacity: 0.55; } }
+      .subjap-popover__we-error {
+        margin: 0 0 6px;
+        color: #ff8490;
       }
       .subjap-btn--later[hidden] {
         display: none;
@@ -418,6 +552,9 @@ export class WordPopover {
       @media (prefers-reduced-motion: reduce) {
         .subjap-popover {
           transition: none;
+        }
+        .subjap-popover__we-status {
+          animation: none;
         }
       }
     `;
@@ -488,18 +625,11 @@ export class WordPopover {
     }
 
     // Frequency
-    const freqEl = this.el.querySelector(".subjap-popover__freq")!;
-    freqEl.textContent = frequencyRank != null ? frequencyRankLabel(frequencyRank) : "";
-
-    const ankiEl = this.el.querySelector<HTMLElement>(".subjap-popover__anki");
-    if (ankiEl) {
-      ankiEl.textContent =
-        ankiNoteCount > 0
-          ? `Déjà dans Anki · ${ankiNoteCount} carte${ankiNoteCount === 1 ? "" : "s"}${
-              this.currentAnkiYoung && wordStatus === "known" ? " · en cours" : ""
-            }`
-          : "";
-    }
+    const rankEl = this.el.querySelector(".subjap-popover__rank")!;
+    rankEl.textContent = frequencyRank != null ? frequencyRankLabel(frequencyRank) : "";
+    const minedEl = this.el.querySelector(".subjap-popover__mined")!;
+    const mined = minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
+    minedEl.textContent = mined && frequencyRank != null ? ` · ${mined}` : mined;
 
     // Pitch accent
     const pitchEl = this.el.querySelector(".subjap-popover__pitch")!;
@@ -624,6 +754,16 @@ export class WordPopover {
     this.callbacks.onMineLater?.(this.currentToken, this.currentEntry);
   }
 
+  /** Also the E shortcut, while the card is on screen. */
+  explainWord(): void {
+    this.handleExplainWord(false);
+  }
+
+  private handleExplainWord(retry: boolean): void {
+    if (!this.currentToken || !this.visible) return;
+    this.callbacks.onExplainWord?.(this.currentToken, retry);
+  }
+
   private handleExplainSentence(): void {
     if (!this.currentToken) return;
     this.hide({ immediate: true });
@@ -666,6 +806,21 @@ export function showPopover(params: Parameters<WordPopover["show"]>[0]): void {
   singleton.show(params);
 }
 
+/** See {@link WordPopover.setWordExplanation}. */
+export function setPopoverWordExplanation(token: Token, state: WordExplanationState): void {
+  singleton?.setWordExplanation(token, state);
+}
+
+/** Word of the card on screen, null when none. */
+export function visiblePopoverToken(): Token | null {
+  return singleton?.getVisibleToken() ?? null;
+}
+
+/** « Expliquer le mot » for the card on screen (E). */
+export function explainPopoverWord(): void {
+  singleton?.explainWord();
+}
+
 /** See {@link WordPopover.setMiningUnready}. */
 export function setPopoverMiningUnready(hint: string | null): void {
   singleton?.setMiningUnready(hint);
@@ -686,7 +841,24 @@ export function destroyPopover(): void {
 }
 
 /** Frequency rank in words: 1 is the most frequent word of the subtitles. */
-export function frequencyRankLabel(rank: number): string {
+export /**
+ * Whether the word already has a card, and how far its study went: a card
+ * not studied yet is a cue to start it while the scene is fresh. The count
+ * only shows for duplicates, the one case that changes the decision.
+ */
+function minedLabel(
+  ankiNoteCount: number,
+  wordStatus: WordStatus | null | undefined,
+  young: boolean,
+): string {
+  if (ankiNoteCount <= 0) return "";
+  const label = ankiNoteCount > 1 ? `Déjà miné ×${ankiNoteCount}` : "Déjà miné";
+  if (wordStatus === "known") return young ? `${label} · en cours` : label;
+  if (wordStatus === "ignored") return label;
+  return `${label} · pas encore étudié`;
+}
+
+function frequencyRankLabel(rank: number): string {
   return rank <= 1 ? "Le mot le plus fréquent" : `${rank.toLocaleString("fr-FR")}ᵉ mot le plus fréquent`;
 }
 

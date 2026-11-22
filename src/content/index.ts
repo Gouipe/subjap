@@ -37,16 +37,27 @@ import {
 import { MiningModal, VideoAudioCapture } from "@/mining";
 import { captureCleanFrame } from "@/mining/capture";
 import { PlaybackClock } from "@/mining/playback-clock";
-import { OverlayRenderer, getPopover, showPopover, hidePopover, setPopoverMiningUnready } from "@/overlay";
+import {
+  OverlayRenderer,
+  getPopover,
+  showPopover,
+  hidePopover,
+  setPopoverMiningUnready,
+  setPopoverWordExplanation,
+  visiblePopoverToken,
+  explainPopoverWord,
+} from "@/overlay";
 import { ExplanationPanel } from "@/overlay/explanation-panel";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import { toHiragana } from "@/core/kana";
 import {
   comparable as comparableExplanationText,
+  explanationBlocks,
   explainSentence,
   type SentenceExplanation,
   type SentenceExplanationInput,
 } from "@/mining/sentence-explanation";
+import { cachedWordExplanation, explainWord, type WordExplanationInput } from "@/mining/word-explanation";
 import {
   markParentheticalTokens,
   normalizeCueText,
@@ -89,6 +100,7 @@ import {
   installPlaybackShortcuts,
   installSecondarySubtitleRevealShortcut,
   installSentenceExplanationShortcut,
+  installWordExplanationShortcut,
   installSubtitleCopyShortcut,
   subtitleTextForClipboard,
 } from "./shortcuts";
@@ -1275,7 +1287,7 @@ function onOverlayMouseOver(event: MouseEvent): void {
   // It lights the word's block in the panel instead.
   if (explainedInput) {
     const group = span.dataset.explanationGroup;
-    highlightExplanationGroup(group === undefined ? null : Number(group));
+    highlightExplanationGroups(group === undefined ? null : [Number(group)]);
     return;
   }
 
@@ -1313,7 +1325,7 @@ function onOverlayMouseOut(event: MouseEvent): void {
   const leavingPopover = target?.closest?.("#subjap-popover");
   if (!leavingToken && !leavingPopover) return;
   if (leavingToken && explainedInput && !(related instanceof Element && related.closest(".subjap-token"))) {
-    highlightExplanationGroup(null);
+    highlightExplanationGroups(null);
   }
 
   // Pointer moved onto another token or onto the popover: keep it open.
@@ -1371,6 +1383,10 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
     ankiYoung: wordState?.young === true,
     minedLater: minedLaterByLemma.get(tokenCanonicalKey(token)) === true,
   });
+  // Coming back to a word already explained shows the answer again, without a request.
+  const explanationInput = AI_CONFIGURED ? wordExplanationInput(token) : null;
+  const explained = explanationInput ? cachedWordExplanation(explanationInput) : null;
+  if (explained) setPopoverWordExplanation(token, { status: "done", explanation: explained });
   // The capture may have stopped since: correct « Miner » while it shows.
   void isMiningCaptureActive();
 }
@@ -2121,7 +2137,7 @@ function markExplanationGroups(): void {
 
   const blocks: Array<{ group: number; start: number; end: number }> = [];
   let cursor = 0;
-  shownExplanation.chunks.forEach((chunk, group) => {
+  explanationBlocks(shownExplanation).forEach((chunk, group) => {
     const characters = comparableExplanationText(chunk.text);
     const at = characters ? text.indexOf(characters, cursor) : -1;
     if (at < 0) return;
@@ -2145,18 +2161,19 @@ function markExplanationGroups(): void {
   });
 }
 
-/** Light one block in the subtitle and in the panel; null clears both. */
-function highlightExplanationGroup(group: number | null): void {
+/** Light blocks (a whole clause, or one 文節) in the subtitle and in the panel; null clears both. */
+function highlightExplanationGroups(groups: number[] | null): void {
+  const lit = new Set((groups ?? []).map(String));
   document
     .querySelectorAll<HTMLElement>("#subjap-overlay-container .subjap-token--grouped")
     .forEach((span) => {
-      span.classList.toggle("subjap-token--group-active", group !== null && span.dataset.explanationGroup === String(group));
+      span.classList.toggle("subjap-token--group-active", lit.has(span.dataset.explanationGroup ?? ""));
     });
   // Dim the rest of the subtitle only when the hovered word belongs to a block.
   const focused =
-    group !== null && document.querySelector("#subjap-overlay-container .subjap-token--group-active") !== null;
+    lit.size > 0 && document.querySelector("#subjap-overlay-container .subjap-token--group-active") !== null;
   document.getElementById("subjap-overlay-container")?.classList.toggle("subjap-overlay--group-focus", focused);
-  explanationPanel?.highlightGroup(group);
+  explanationPanel?.highlightGroups(groups);
 }
 
 function onExplanationVideoPlay(): void {
@@ -2249,7 +2266,7 @@ function openSentenceExplanation(origin: Token | null = null): void {
       if (explainedInput) void runSentenceExplanation(explainedInput, true);
     },
     onBack: returnToExplainedWord,
-    onHoverGroup: highlightExplanationGroup,
+    onHoverGroups: highlightExplanationGroups,
   });
   explainedInput = input;
   explanationOrigin = origin;
@@ -2273,7 +2290,7 @@ function closeSentenceExplanation(resume: boolean): void {
   explainedInput = null;
   explanationOrigin = null;
   shownExplanation = null;
-  highlightExplanationGroup(null);
+  highlightExplanationGroups(null);
   markExplanationGroups();
   explanationRequest++;
   explanationPanel?.hide();
@@ -2287,6 +2304,58 @@ function closeSentenceExplanation(resume: boolean): void {
 function toggleSentenceExplanation(): void {
   if (explainedInput) closeSentenceExplanation(true);
   else openSentenceExplanation();
+}
+
+// ---------------------------------------------------------------------------
+// « Expliquer le mot »
+// ---------------------------------------------------------------------------
+
+/** Invalidates an answer arriving after another word was asked about. */
+let wordExplanationRequest = 0;
+
+/** The word in its displayed subtitle, with the same context as « Expliquer la phrase ». */
+function wordExplanationInput(token: Token): WordExplanationInput | null {
+  const context = sentenceExplanationInput();
+  if (!context) return null;
+  const word = token.surface.replace(/\n/gu, "");
+  const dictionaryForm = tokenDictionaryForm(token);
+  return {
+    word,
+    dictionaryForm: dictionaryForm === word ? "" : dictionaryForm,
+    sentence: context.sentence,
+    previous: context.previous,
+    next: context.next,
+    readings: context.readings,
+  };
+}
+
+/**
+ * Explain the card's word in place. The video pauses: the next subtitle
+ * would close the card before the answer is read.
+ */
+async function explainWordInPopover(token: Token, force: boolean): Promise<void> {
+  if (!AI_CONFIGURED) return;
+  const input = wordExplanationInput(token);
+  if (!input) return;
+  popoverPinned = true;
+  clearHideTimer();
+  clearHoverTimer();
+  hoveredToken = null;
+  const video = adapter.getVideoElement();
+  if (video && !video.paused) video.pause();
+
+  const request = ++wordExplanationRequest;
+  setPopoverWordExplanation(token, { status: "loading" });
+  try {
+    const explanation = await explainWord(input, { force });
+    if (request !== wordExplanationRequest) return;
+    setPopoverWordExplanation(token, { status: "done", explanation });
+  } catch (err) {
+    if (request !== wordExplanationRequest) return;
+    console.warn("[SubJap] Word explanation failed:", err);
+    handleRuntimeError(err);
+    setPopoverWordExplanation(token, { status: "error", message: err instanceof Error ? err.message : String(err) });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2325,6 +2394,13 @@ function installShortcuts(): () => void {
         () => adapter.getVideoElement() !== null && !miningModal?.opened,
       )
     : () => undefined;
+  const removeWordExplanationShortcut = AI_CONFIGURED
+    ? installWordExplanationShortcut(
+        document,
+        explainPopoverWord,
+        () => visiblePopoverToken() !== null && !miningModal?.opened,
+      )
+    : () => undefined;
   const closeExplanationOnEscape = (event: KeyboardEvent): void => {
     if (event.key === "Escape" && explainedInput) closeSentenceExplanation(true);
   };
@@ -2334,6 +2410,7 @@ function installShortcuts(): () => void {
     removeSubtitleCopyShortcut();
     removeSecondarySubtitleRevealShortcut();
     removeSentenceExplanationShortcut();
+    removeWordExplanationShortcut();
     document.removeEventListener("keydown", closeExplanationOnEscape, true);
   };
 }
@@ -2845,6 +2922,7 @@ function enable(): void {
       void mineLater(token, entry);
     },
     onExplainSentence: (token) => openSentenceExplanation(token),
+    onExplainWord: (token, retry) => void explainWordInPopover(token, retry),
   });
   void isMiningCaptureActive();
   removeShortcuts = installShortcuts();

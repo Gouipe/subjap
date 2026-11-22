@@ -10,4 +10,7 @@ export {
   hidePopover,
   destroyPopover,
   setPopoverMiningUnready,
+  setPopoverWordExplanation,
+  visiblePopoverToken,
+  explainPopoverWord,
 } from "./popover";

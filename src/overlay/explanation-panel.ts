@@ -2,7 +2,7 @@
 // SubJap — « Expliquer la phrase » panel, above the subtitles (vanilla DOM)
 // ---------------------------------------------------------------------------
 
-import type { SentenceExplanation } from "@/mining/sentence-explanation";
+import type { SentenceChunk, SentenceExplanation } from "@/mining/sentence-explanation";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 const PANEL_ID = "subjap-explanation";
@@ -17,8 +17,8 @@ export interface ExplanationPanelCallbacks {
   onRetry: () => void;
   /** Reopen the word card the panel was opened from. */
   onBack: () => void;
-  /** A block's row is hovered (its index), or left (null). */
-  onHoverGroup: (group: number | null) => void;
+  /** A row is hovered (the finest blocks it covers, see explanationBlocks), or left (null). */
+  onHoverGroups: (groups: number[] | null) => void;
 }
 
 function escapeHtml(value: string): string {
@@ -27,6 +27,24 @@ function escapeHtml(value: string): string {
     .replace(/</gu, "&lt;")
     .replace(/>/gu, "&gt;")
     .replace(/"/gu, "&quot;");
+}
+
+function rowGroups(row: HTMLElement): number[] {
+  return (row.dataset.groups ?? "").split(" ").filter(Boolean).map(Number);
+}
+
+function glossHtml(chunk: SentenceChunk): string {
+  return `<span class="subjap-explanation__gloss">
+            <span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>
+            ${chunk.role ? `<span class="subjap-explanation__role">${escapeHtml(chunk.role)}</span>` : ""}
+          </span>`;
+}
+
+function chunkRow(chunk: SentenceChunk, groups: number[], className: string, attributes = ""): string {
+  return `<li class="${className}" data-groups="${groups.join(" ")}" ${attributes}>
+          <span class="subjap-explanation__ja" lang="ja">${escapeHtml(chunk.text)}</span>
+          ${glossHtml(chunk)}
+        </li>`;
 }
 
 export class ExplanationPanel {
@@ -52,15 +70,16 @@ export class ExplanationPanel {
     this.body = this.el.querySelector(".subjap-explanation__body")!;
     this.el.addEventListener("click", (event) => {
       const action = (event.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
-      if (action === "close") this.callbacks.onClose();
+      if (action === "toggle") this.toggleClause(event.target as HTMLElement);
+      else if (action === "close") this.callbacks.onClose();
       else if (action === "retry") this.callbacks.onRetry();
       else if (action === "back") this.callbacks.onBack();
     });
     this.el.addEventListener("mouseover", (event) => {
-      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-group]");
-      this.callbacks.onHoverGroup(row ? Number(row.dataset.group) : null);
+      const row = (event.target as HTMLElement).closest<HTMLElement>("[data-groups]");
+      this.callbacks.onHoverGroups(row ? rowGroups(row) : null);
     });
-    this.el.addEventListener("mouseleave", () => this.callbacks.onHoverGroup(null));
+    this.el.addEventListener("mouseleave", () => this.callbacks.onHoverGroups(null));
     mountVideoSurface(this.el);
   }
 
@@ -68,12 +87,13 @@ export class ExplanationPanel {
     return this.visible;
   }
 
-  /** Light the row of a block hovered in the subtitle; null clears it. */
-  highlightGroup(group: number | null): void {
-    this.body.querySelectorAll<HTMLElement>("[data-group]").forEach((row) => {
-      row.classList.toggle("subjap-explanation__chunk--active", Number(row.dataset.group) === group);
+  /** Light the rows covering these blocks (a word hovered in the subtitle); null clears them. */
+  highlightGroups(groups: number[] | null): void {
+    const lit = new Set(groups ?? []);
+    this.body.querySelectorAll<HTMLElement>("[data-groups]").forEach((row) => {
+      row.classList.toggle("subjap-explanation__chunk--active", rowGroups(row).some((group) => lit.has(group)));
     });
-    this.body.classList.toggle("subjap-explanation__body--focus", group !== null);
+    this.body.classList.toggle("subjap-explanation__body--focus", lit.size > 0);
   }
 
   /** « ← Retour au mot » only makes sense when a word card opened the panel. */
@@ -93,22 +113,45 @@ export class ExplanationPanel {
     this.show();
   }
 
+  /**
+   * Clauses first, each with its meaning and role; a clause made of several
+   * 文節 unfolds them on click, so the learner reads the structure before the
+   * detail and can guess a block's role before checking it.
+   */
   showExplanation(explanation: SentenceExplanation): void {
-    const rows = explanation.chunks
-      .map(
-        (chunk, index) => `<li class="subjap-explanation__chunk" data-group="${index}">
-          <span class="subjap-explanation__ja" lang="ja">${escapeHtml(chunk.text)}</span>
-          <span class="subjap-explanation__gloss">
-            <span class="subjap-explanation__meaning">${escapeHtml(chunk.meaning)}</span>
-            ${chunk.role ? `<span class="subjap-explanation__role">${escapeHtml(chunk.role)}</span>` : ""}
-          </span>
-        </li>`,
-      )
+    let group = 0;
+    const rows = explanation.clauses
+      .map((clause, index) => {
+        if (clause.chunks.length === 0) {
+          return chunkRow(clause, [group++], "subjap-explanation__chunk");
+        }
+        const groups = clause.chunks.map(() => group++);
+        const head = `<li class="subjap-explanation__chunk subjap-explanation__clause" data-groups="${groups.join(" ")}">
+          <button type="button" class="subjap-explanation__ja subjap-explanation__toggle" data-action="toggle" data-clause="${index}" aria-expanded="false" lang="ja" title="Détailler la proposition">${escapeHtml(clause.text)}</button>
+          ${glossHtml(clause)}
+        </li>`;
+        const parts = clause.chunks
+          .map((chunk, part) =>
+            chunkRow(chunk, [groups[part]!], "subjap-explanation__chunk subjap-explanation__part", `data-part-of="${index}" hidden`),
+          )
+          .join("");
+        return head + parts;
+      })
       .join("");
     this.body.innerHTML = `
-      ${rows ? `<ol class="subjap-explanation__chunks" aria-label="Blocs de la phrase">${rows}</ol>` : ""}
+      ${rows ? `<ol class="subjap-explanation__chunks" aria-label="Propositions de la phrase">${rows}</ol>` : ""}
       ${explanation.translation ? `<p class="subjap-explanation__translation">« ${escapeHtml(explanation.translation)} »</p>` : ""}`;
     this.show();
+  }
+
+  private toggleClause(target: HTMLElement): void {
+    const button = target.closest<HTMLButtonElement>("[data-clause]");
+    if (!button) return;
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    this.body
+      .querySelectorAll<HTMLElement>(`[data-part-of="${button.dataset.clause}"]`)
+      .forEach((row) => (row.hidden = !expanded));
   }
 
   hide(): void {
@@ -251,6 +294,41 @@ export class ExplanationPanel {
         line-height: 1.4;
         color: #ffffff;
       }
+      #${PANEL_ID} .subjap-explanation__chunk[hidden] { display: none; }
+      /* A clause of several 文節: the text itself unfolds them. */
+      #${PANEL_ID} .subjap-explanation__toggle {
+        display: block;
+        margin: 0;
+        border: 0;
+        border-top: 1px solid #343842;
+        border-radius: 0;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      #${PANEL_ID} .subjap-explanation__chunk:first-child > .subjap-explanation__toggle { border-top: 0; }
+      #${PANEL_ID} .subjap-explanation__toggle::after {
+        content: "▸";
+        margin-left: 6px;
+        font-size: 12px;
+        color: #b2b6bf;
+        display: inline-block;
+        transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #${PANEL_ID} .subjap-explanation__toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+      #${PANEL_ID} .subjap-explanation__toggle:hover::after { color: #f4f1ea; }
+      /* Its 文節, set in under the clause. */
+      #${PANEL_ID} .subjap-explanation__part > .subjap-explanation__ja {
+        padding-left: 14px;
+        font-size: 16px;
+        font-weight: 500;
+        color: #f4f1ea;
+      }
+      #${PANEL_ID} .subjap-explanation__part > * {
+        border-top-style: dashed;
+      }
+      #${PANEL_ID} .subjap-explanation__part .subjap-explanation__meaning { font-size: 13.5px; }
       #${PANEL_ID} .subjap-explanation__gloss {
         display: flex;
         flex-direction: column;
