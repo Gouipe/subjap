@@ -9,14 +9,14 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Touche T ou « Expliquer la phrase » dans la popover : l’IA découpe la réplique en blocs logiques, avec le sens et le rôle de chacun, puis la traduit ; l’explication peut s’ajouter à la carte Anki.
+- Touche T ou « Expliquer la phrase » : l’IA découpe la réplique en blocs logiques expliqués et la traduit ; l’explication peut s’ajouter à la carte Anki.
 
 ### Corrections
 
 - Un verbe au souhait négatif (出たくない, 行きたくなかった) forme un seul mot cliquable.
-- La décomposition d’un mot conjugué montre sa terminaison d’un bloc avec son sens (行か + なかった — négation, passé) au lieu de morceaux sans sens propre comme なかっ ; le passif et le causatif restent un bloc à part.
+- La décomposition d’un mot conjugué montre sa terminaison d’un seul bloc avec son sens (行か + なかった : négation, passé).
 - Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.
-- Sur Re:ANIME, espace met toujours la vidéo en pause ou la relance après un clic sur un mot, la popover ou la fenêtre de création de carte, sans devoir cliquer d’abord sur la vidéo.
+- Sur Re:ANIME, espace met en pause ou relance la vidéo même après un clic dans SubJap.
 
 ## 2026-11-20
 
