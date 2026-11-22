@@ -258,8 +258,13 @@ export class WordPopover {
         scrollbar-color: #4a4f5a transparent !important;
         scrollbar-width: thin !important;
       }
-      /* The list of senses: a slim bar without arrows (the standard
-         scrollbar-* properties would bring Windows' arrows back). */
+      /* The list of senses: a slim bar without arrows. Chrome ignores the
+         ::-webkit-scrollbar rules below while scrollbar-color or
+         scrollbar-width is set, which hosts do (Re:ANIME, on every element). */
+      #${POPOVER_ID} .subjap-popover__content {
+        scrollbar-color: auto !important;
+        scrollbar-width: auto !important;
+      }
       #${POPOVER_ID} .subjap-popover__content::-webkit-scrollbar {
         width: 6px;
         background: transparent;
@@ -415,7 +420,7 @@ export class WordPopover {
         margin-top: 10px;
       }
       /* Lighter than the decision buttons: no frame, a faint fill, smaller. */
-      .subjap-btn--explain {
+      .subjap-btn.subjap-btn--explain {
         flex: 1 1 0;
         padding: 4px 8px;
         border-color: transparent;
@@ -427,7 +432,7 @@ export class WordPopover {
         content: "✦ ";
         color: #8a8f99;
       }
-      .subjap-btn--explain:hover {
+      .subjap-btn.subjap-btn--explain:hover {
         background: rgba(255,255,255,0.09);
         color: #f4f1ea;
       }
