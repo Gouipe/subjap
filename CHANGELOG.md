@@ -10,15 +10,15 @@ elle serait annoncée à nouveau.
 ### Fonctionnalités
 
 - Touche T ou « Expliquer la phrase » : l’IA découpe la réplique en blocs logiques expliqués et la traduit ; l’explication peut s’ajouter à la carte Anki.
-- « Expliquer la phrase » montre d’abord les propositions de la réplique ; « Détailler » déplie les mots de l’une d’elles, chacun expliqué.
-- Touche E ou « Expliquer le mot » dans la fiche d’un mot : l’IA explique sa forme dans la phrase (conjugaison, construction grammaticale) ; l’explication peut s’ajouter à la carte Anki.
+- « Expliquer la phrase » découpe d’abord la réplique en propositions, à détailler une par une.
+- Touche E ou « Expliquer le mot » : l’IA explique la forme du mot dans la phrase.
 
 ### Corrections
 
-- La fiche d’un mot indique dans son en-tête s’il est déjà miné et où en est sa carte (pas encore étudiée, en cours).
-- La fiche d’un mot est plus lisible : un sens numéroté par ligne, et sa hauteur s’adapte au nombre de sens.
-- Un mot écrit seulement en kana n’affiche plus sa lecture en double sous le titre.
-- « Miner » reste orange même quand l’audio de l’onglet est désactivé ; un clic rappelle le raccourci pour l’activer.
+- La fiche d’un mot indique s’il est déjà miné.
+- La fiche d’un mot est plus lisible.
+- Un mot en kana n’affiche plus sa lecture en double.
+- « Miner » reste orange quand l’audio de l’onglet est coupé.
 - Un verbe au souhait négatif (出たくない, 行きたくなかった) forme un seul mot cliquable.
 - La décomposition d’un mot conjugué montre sa terminaison d’un seul bloc avec son sens (行か + なかった : négation, passé).
 - Sur Re:ANIME, la touche C copie le sous-titre japonais au lieu de masquer les sous-titres du lecteur.
