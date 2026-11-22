@@ -76,6 +76,8 @@ export interface SentenceExplanation {
 }
 
 const MAX_CHUNKS = 8;
+/** Must be one of the Worker's MODELS (worker/src/index.ts). */
+const SENTENCE_MODEL = "gemini-4-hydrogen";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";
@@ -234,6 +236,8 @@ export async function explainSentence(
   const response = await sendMessage("ai:generateEnrichment", {
     prompt: buildPrompt(input, template),
     responseSchema: RESPONSE_SCHEMA,
+    // Understanding the line matters more here than for the enrichment.
+    model: SENTENCE_MODEL,
   });
   const explanation = parseSentenceExplanation(response.text, input.sentence, input.tokens);
   cache.set(key, explanation);

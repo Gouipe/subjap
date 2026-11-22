@@ -1,8 +1,13 @@
 # Endpoint Gemini de SubJap
 
-Ce Worker relaie uniquement les demandes d’enrichissement vers
-`gemini-3.5-flash-lite`. La clé Gemini reste dans le secret Cloudflare et n’est
-jamais incluse dans l’extension.
+Ce Worker relaie les demandes IA de SubJap vers Gemini. Le modèle est choisi
+dans une liste fermée (`MODELS` dans `src/index.ts`) : `gemini-3.5-flash-lite`
+par défaut, pour l’enrichissement, et `gemini-4-hydrogen` (réflexion `low`),
+que l’extension demande pour « Expliquer la phrase ». Une requête sans modèle,
+comme celles d’une version plus ancienne de SubJap, reçoit le modèle par
+défaut : un seul Worker peut servir plusieurs installations, à jour ou non. La
+clé Gemini reste dans le secret Cloudflare et n’est jamais incluse dans
+l’extension.
 
 ## Déploiement
 

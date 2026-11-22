@@ -165,7 +165,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 const ANKI_CONNECT_URL = "http://127.0.0.1:8765";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_ENDPOINT = import.meta.env.VITE_SUBJAP_AI_ENDPOINT?.trim() ?? "";
-const GEMINI_TIMEOUT_MS = 15_000;
+/** Slightly above the Worker's own limit, so its clearer timeout answer arrives first. */
+const GEMINI_TIMEOUT_MS = 27_000;
 
 interface AnkiRequest {
   action: string;
@@ -634,7 +635,7 @@ interface GeminiEndpointResponse {
   error?: string | { message?: string };
 }
 
-onMessage("ai:generateEnrichment", async ({ prompt, responseSchema }) => {
+onMessage("ai:generateEnrichment", async ({ prompt, responseSchema, model }) => {
   if (!GEMINI_ENDPOINT) {
     throw new Error(
       "Endpoint Gemini non configuré. Définis VITE_SUBJAP_AI_ENDPOINT puis reconstruis l’extension.",
@@ -647,7 +648,8 @@ onMessage("ai:generateEnrichment", async ({ prompt, responseSchema }) => {
     const response = await fetch(GEMINI_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, responseSchema }),
+      // A Worker deployed before models could be chosen ignores `model`.
+      body: JSON.stringify({ prompt, responseSchema, model }),
       signal: controller.signal,
     });
 

@@ -1,8 +1,20 @@
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+/**
+ * Models the extension may ask for, with their generation settings. A request
+ * without a model (or from an older SubJap) gets the default: one Worker
+ * serves every installed copy, updated or not.
+ */
+const MODELS = {
+  // Kanji, synonyms and association: tightly framed, the cheap model suffices.
+  "gemini-3.5-flash-lite": { maxOutputTokens: 900, temperature: 0.2 },
+  // « Expliquer la phrase » needs to understand the line. Its thinking counts
+  // in maxOutputTokens; it ignores temperature, which Google says to drop.
+  "gemini-4-hydrogen": { maxOutputTokens: 8192, thinkingLevel: "low" },
+} satisfies Record<string, { maxOutputTokens: number; temperature?: number; thinkingLevel?: string }>;
+type GeminiModel = keyof typeof MODELS;
+const DEFAULT_MODEL: GeminiModel = "gemini-3.5-flash-lite";
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_SCHEMA_LENGTH = 20_000;
-const GEMINI_TIMEOUT_MS = 15_000;
+const GEMINI_TIMEOUT_MS = 25_000;
 /** SubJap's extension ID is pinned by the key of its manifest. */
 const DEFAULT_ALLOWED_ORIGINS = "chrome-extension://cahpadjckhokgbglcanpijmloignnecd";
 
@@ -14,12 +26,19 @@ interface Env {
 interface EnrichmentRequest {
   prompt: string;
   responseSchema: Record<string, unknown>;
+  /** One of MODELS; the default when absent. */
+  model?: string;
+}
+
+function isModel(value: unknown): value is GeminiModel {
+  return typeof value === "string" && Object.hasOwn(MODELS, value);
 }
 
 interface GeminiResponse {
   candidates?: Array<{
     content?: {
-      parts?: Array<{ text?: string }>;
+      /** `thought` marks a thought summary, never part of the answer. */
+      parts?: Array<{ text?: string; thought?: boolean }>;
     };
   }>;
   error?: { message?: string };
@@ -63,7 +82,8 @@ function isRequest(value: unknown): value is EnrichmentRequest {
     request.prompt.length <= MAX_PROMPT_LENGTH &&
     typeof request.responseSchema === "object" &&
     request.responseSchema !== null &&
-    JSON.stringify(request.responseSchema).length <= MAX_SCHEMA_LENGTH
+    JSON.stringify(request.responseSchema).length <= MAX_SCHEMA_LENGTH &&
+    (request.model === undefined || isModel(request.model))
   );
 }
 
@@ -85,10 +105,12 @@ async function generate(
   request: EnrichmentRequest,
   env: Env,
 ): Promise<{ text: string; model: string }> {
+  const model = isModel(request.model) ? request.model : DEFAULT_MODEL;
+  const settings: { maxOutputTokens: number; temperature?: number; thinkingLevel?: string } = MODELS[model];
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-  try {
-    const response = await fetch(GEMINI_API_URL, {
+  const call = (withThinking: boolean): Promise<Response> =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -99,22 +121,34 @@ async function generate(
         generationConfig: {
           responseMimeType: "application/json",
           responseSchema: toGeminiSchema(request.responseSchema),
-          maxOutputTokens: 900,
-          temperature: 0.2,
+          maxOutputTokens: settings.maxOutputTokens,
+          ...(settings.temperature === undefined ? {} : { temperature: settings.temperature }),
+          ...(withThinking && settings.thinkingLevel
+            ? { thinkingConfig: { thinkingLevel: settings.thinkingLevel } }
+            : {}),
         },
       }),
       signal: controller.signal,
     });
-    const data = (await response.json()) as GeminiResponse;
+  try {
+    let response = await call(true);
+    let data = (await response.json()) as GeminiResponse;
+    // Google documents the thinking level for its Interactions API only: should
+    // generateContent refuse the field, answer at the model's default level.
+    if (response.status === 400 && settings.thinkingLevel && /thinking/iu.test(data.error?.message ?? "")) {
+      response = await call(false);
+      data = (await response.json()) as GeminiResponse;
+    }
     if (!response.ok) {
       throw new Error(data.error?.message ?? `Gemini HTTP ${response.status}.`);
     }
     const text = data.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? "")
+      ?.filter((part) => !part.thought)
+      .map((part) => part.text ?? "")
       .join("")
       .trim();
     if (!text) throw new Error("Gemini n’a renvoyé aucun texte.");
-    return { text, model: GEMINI_MODEL };
+    return { text, model };
   } finally {
     clearTimeout(timeout);
   }
@@ -150,7 +184,7 @@ export default {
       return json(request, env, await generate(payload, env));
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        return json(request, env, { error: "Gemini a dépassé 15 secondes." }, 504);
+        return json(request, env, { error: `Gemini a dépassé ${GEMINI_TIMEOUT_MS / 1000} secondes.` }, 504);
       }
       console.error("Gemini enrichment failed", error);
       return json(

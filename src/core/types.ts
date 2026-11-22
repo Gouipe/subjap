@@ -438,6 +438,8 @@ export interface MessageMap {
   "ai:generateEnrichment": {
     prompt: string;
     responseSchema: Record<string, unknown>;
+    /** Model the Worker should use; its default (Flash-Lite) when absent. */
+    model?: string;
   };
   "ai:generateEnrichmentResult": { text: string; model: string };
   /** URL of the sender's tab, for players embedded in a frame. */
