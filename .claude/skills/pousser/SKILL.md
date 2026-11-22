@@ -42,11 +42,16 @@ corrigent librement, voir `AGENTS.md` › Journal des nouveautés) :
   `### Refonte`, courte, en français, écrite pour l'utilisatrice.
 - **Les lignes décrivent l'état final** : pas de ligne pour un essai annulé,
   pas deux lignes pour le même changement retouché.
-- **Les lignes sont condensées** : une phrase courte par changement, qui dit
-  ce que l'utilisatrice gagne. Retirer les détails (cas particuliers comme le
-  plein écran, marche à suivre, précisions pour les installations
+- **Les lignes sont très condensées** : une phrase courte par changement, qui
+  dit ce que l'utilisatrice gagne, en une dizaine de mots au plus. Retirer
+  les détails (cas particuliers comme le plein écran, marche à suivre,
+  exemples, listes de ce qui a changé, précisions pour les installations
   existantes) : la popup et l'interface les donnent déjà. Condenser sans
-  demander, avant la confirmation.
+  demander, avant la confirmation. Exemples du niveau attendu :
+  - « La fiche d'un mot est plus lisible. »
+  - « Touche E ou « Expliquer le mot » : l'IA explique la forme du mot dans
+    la phrase. »
+  - « « Miner » reste orange quand l'audio de l'onglet est coupé. »
 - **Aucune ligne nouvelle** (que des commits `[sans changelog]`) : la mise à
   jour ne sera pas annoncée dans la popup. Le dire.
 
