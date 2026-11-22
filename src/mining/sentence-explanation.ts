@@ -37,6 +37,9 @@ export interface SentenceExplanation {
 
 const MAX_CHUNKS = 8;
 
+const NO_ROMAJI =
+  "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";
+
 const RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
@@ -47,8 +50,8 @@ const RESPONSE_SCHEMA: Record<string, unknown> = {
         type: "object",
         properties: {
           text: { type: "string", maxLength: 60 },
-          meaning: { type: "string", maxLength: 120 },
-          role: { type: "string", maxLength: 160 },
+          meaning: { type: "string", maxLength: 120, description: NO_ROMAJI },
+          role: { type: "string", maxLength: 160, description: NO_ROMAJI },
         },
         required: ["text", "meaning", "role"],
         additionalProperties: false,
@@ -82,14 +85,21 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
     next: input.next || "aucun",
     readings: input.readings || "inconnues",
   };
-  // Instructions saved before readings existed still get them: the card's reading must win.
-  const withReadings =
-    input.readings && !template.includes("{{readings}}")
-      ? `${template}\n\nLectures des mots en kanji dans ce contexte, à reprendre telles quelles en hiragana : {{readings}}`
-      : template;
-  return withReadings.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
+  const prompt = template.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
     values[key] ?? placeholder,
   );
+  // Appended whatever the editable instructions say, including ones saved
+  // before these rules existed: the word card's readings win, never romaji.
+  const rules = [
+    "Règles toujours applicables :",
+    "- N'écris jamais de rōmaji : tout mot, verbe, particule ou lecture japonaise s'écrit en kana ou en kanji (いる, et non iru ; なか, et non naka).",
+  ];
+  if (input.readings) {
+    rules.push(
+      `- Lectures des mots en kanji dans ce contexte : ${input.readings}. Quand tu cites une lecture, reprends celle-ci en hiragana, jamais une autre lecture du kanji.`,
+    );
+  }
+  return `${prompt}\n\n${rules.join("\n")}`;
 }
 
 /**
