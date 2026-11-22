@@ -6,7 +6,6 @@ import {
   tokenCanonicalKey,
   tokenDictionaryForm,
   type DictionaryEntry,
-  type PitchAccent,
   type Token,
   type WordStatus,
 } from "@/core/types";
@@ -92,7 +91,6 @@ export class WordPopover {
     anchor: HTMLElement;
     token: Token;
     entry?: DictionaryEntry | null;
-    pitchAccent?: PitchAccent | null;
     wordStatus?: WordStatus | null;
     /** Rank from the subtitle frequency list, shown whenever it exists. */
     frequencyRank?: number;
@@ -103,7 +101,7 @@ export class WordPopover {
     /** Already set aside with « Plus tard ». */
     minedLater?: boolean;
   }): void {
-    const { anchor, token, entry, pitchAccent, wordStatus, frequencyRank, ankiNoteCount } = params;
+    const { anchor, token, entry, wordStatus, frequencyRank, ankiNoteCount } = params;
     this.currentAnkiYoung = params.ankiYoung === true;
     this.currentMinedLater = params.minedLater === true;
 
@@ -117,7 +115,6 @@ export class WordPopover {
     this.populateContent(
       token,
       entry,
-      pitchAccent,
       wordStatus,
       frequencyRank,
       this.currentAnkiNoteCount,
@@ -194,26 +191,26 @@ export class WordPopover {
       <div class="subjap-popover__header">
         <div class="subjap-popover__surface"></div>
         <div class="subjap-popover__reading"></div>
-        <div class="subjap-popover__pos"></div>
+        <div class="subjap-popover__meta"><span class="subjap-popover__pos"></span><span class="subjap-popover__rank"></span></div>
+        <div class="subjap-popover__mined"></div>
         <div class="subjap-popover__grammar"></div>
-        <div class="subjap-popover__freq"><span class="subjap-popover__rank"></span><span class="subjap-popover__mined"></span></div>
       </div>
       <div class="subjap-popover__content">
         <div class="subjap-popover__defs"></div>
-        <div class="subjap-popover__pitch"></div>
       </div>
+      ${AI_CONFIGURED ? `<div class="subjap-popover__ai">Expliquer avec l’IA : <button class="subjap-popover__ai-link subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">le mot <kbd>E</kbd></button> · <button class="subjap-popover__ai-link subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">la phrase <kbd>T</kbd></button></div>` : ""}
       <div class="subjap-popover__actions">
         <button class="subjap-btn subjap-btn--mine">Miner</button>
         <button class="subjap-btn subjap-btn--later" title="${LATER_TITLE}">Plus tard</button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-known" aria-pressed="false"></button>
         <button class="subjap-btn subjap-btn--state subjap-btn--toggle-ignored" aria-pressed="false"></button>
-        ${AI_CONFIGURED ? '<button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot</button><button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button>' : ""}
       </div>
     `;
 
-    // Event delegation on the actions area
+    // Event delegation on the buttons (a click may land on a <kbd> inside one)
     el.addEventListener("click", (e) => {
-      const target = e.target as HTMLElement;
+      const target = (e.target as HTMLElement).closest("button");
+      if (!target) return;
       if (target.classList.contains("subjap-btn--toggle-known")) {
         this.handleToggleKnown();
       } else if (target.classList.contains("subjap-btn--toggle-ignored")) {
@@ -300,10 +297,17 @@ export class WordPopover {
       .subjap-popover__reading:empty {
         display: none;
       }
-      .subjap-popover__pos {
-        font-size: 11px;
+      /* Part of speech and frequency rank: one line of context for the decision. */
+      .subjap-popover__meta {
+        font-size: 12px;
         color: #b2b6bf;
         margin-top: 4px;
+      }
+      .subjap-popover__meta:has(.subjap-popover__pos:empty):has(.subjap-popover__rank:empty) {
+        display: none;
+      }
+      .subjap-popover__pos:not(:empty) + .subjap-popover__rank:not(:empty)::before {
+        content: " · ";
       }
       .subjap-popover__grammar {
         font-size: 12px;
@@ -315,42 +319,91 @@ export class WordPopover {
       .subjap-popover__grammar:empty {
         display: none;
       }
+      /* One numbered line per sense: a few meanings, not a column of words. */
       .subjap-popover__defs {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 8px;
+        row-gap: 4px;
+        align-items: baseline;
         margin-top: 8px;
         padding-top: 8px;
         border-top: 1px solid #343842;
       }
+      .subjap-popover__sense-num {
+        font-size: 11px;
+        font-weight: 600;
+        color: #8a8f99;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
       .subjap-popover__def {
+        grid-column: 2;
         font-size: 13px;
         color: #f4f1ea;
       }
-      .subjap-popover__def + .subjap-popover__def {
-        margin-top: 2px;
+      .subjap-popover__def--alone {
+        grid-column: 1 / -1;
       }
-      .subjap-popover__freq {
-        font-size: 13px;
-        font-weight: 500;
-        color: #b2b6bf;
-        margin-top: 6px;
-      }
-      /* Same line as the rank, where the mining decision is read; told
+      /* « Déjà miné »: a pill, since it changes the mining decision; told
          apart by brightness, not a new hue: orange means "act", green and
          blue mean "mine this". */
       .subjap-popover__mined {
+        display: table;
+        margin-top: 6px;
+        padding: 1px 8px;
+        border: 1px solid #4a4f5a;
+        border-radius: 999px;
+        background: #252932;
+        font-size: 11px;
         font-weight: 600;
         color: #f4f1ea;
       }
-      .subjap-popover__pitch {
+      .subjap-popover__mined:empty {
+        display: none;
+      }
+      /* AI help: after the dictionary, quiet, outside the scrolling list. */
+      .subjap-popover__ai {
+        flex: none;
+        margin-top: 8px;
         font-size: 12px;
+        color: #8a8f99;
+      }
+      .subjap-popover__ai-link {
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
         color: #b2b6bf;
-        margin-top: 4px;
+        text-decoration: underline;
+        text-decoration-color: #4a4f5a;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .subjap-popover__ai-link:hover {
+        color: #f4f1ea;
+        text-decoration-color: currentColor;
+      }
+      .subjap-popover__ai-link:focus-visible {
+        outline: 2px solid #ff624d;
+        outline-offset: 2px;
+      }
+      .subjap-popover__ai-link kbd {
+        display: inline-block;
+        margin-left: 2px;
+        padding: 0 4px;
+        border: 1px solid #343842;
+        border-radius: 3px;
+        font: 600 10px/1.4 ui-monospace, Consolas, monospace;
+        color: #8a8f99;
+        text-decoration: none;
       }
       .subjap-popover__actions {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-        margin-top: 10px;
-        padding-top: 8px;
+        margin-top: 8px;
+        padding-top: 10px;
         border-top: 1px solid #343842;
       }
       .subjap-btn {
@@ -380,16 +433,6 @@ export class WordPopover {
       .subjap-btn--mine,
       .subjap-btn--later {
         flex: 1 1 calc(50% - 4px);
-      }
-      /* AI help, word then sentence: quiet, under the word's own actions. */
-      .subjap-btn--explain {
-        flex: 1 1 calc(50% - 4px);
-        background: transparent;
-        color: #b2b6bf;
-      }
-      .subjap-btn--explain:hover {
-        background: #1b1e24;
-        color: #f4f1ea;
       }
       .subjap-btn--later[hidden] {
         display: none;
@@ -439,7 +482,6 @@ export class WordPopover {
   private populateContent(
     token: Token,
     entry: DictionaryEntry | null | undefined,
-    pitchAccent: PitchAccent | null | undefined,
     wordStatus: WordStatus | null | undefined,
     frequencyRank: number | undefined,
     ankiNoteCount: number,
@@ -482,35 +524,32 @@ export class WordPopover {
     // Definitions
     const defsContainer = this.el.querySelector(".subjap-popover__defs")!;
     defsContainer.replaceChildren();
-    const glosses = entry?.senses.flatMap((sense) => sense.glosses) ?? [];
-    if (glosses.length > 0) {
-      for (const gloss of glosses) {
+    const senses = (entry?.senses ?? [])
+      .map((sense) => sense.glosses.filter(Boolean).join(", "))
+      .filter(Boolean);
+    if (senses.length > 1) {
+      senses.forEach((sense, index) => {
+        const numSpan = document.createElement("span");
+        numSpan.className = "subjap-popover__sense-num";
+        numSpan.textContent = String(index + 1);
         const defDiv = document.createElement("div");
         defDiv.className = "subjap-popover__def";
-        defDiv.textContent = gloss;
-        defsContainer.appendChild(defDiv);
-      }
+        defDiv.textContent = sense;
+        defsContainer.append(numSpan, defDiv);
+      });
     } else {
+      // A single sense needs no number.
       const defDiv = document.createElement("div");
-      defDiv.className = "subjap-popover__def";
-      defDiv.textContent = "Aucune définition dans le dictionnaire";
+      defDiv.className = "subjap-popover__def subjap-popover__def--alone";
+      defDiv.textContent = senses[0] ?? "Aucune définition dans le dictionnaire";
       defsContainer.appendChild(defDiv);
     }
 
-    // Frequency
+    // Frequency, and whether a card already exists
     const rankEl = this.el.querySelector(".subjap-popover__rank")!;
     rankEl.textContent = frequencyRank != null ? frequencyRankLabel(frequencyRank) : "";
     const minedEl = this.el.querySelector(".subjap-popover__mined")!;
-    const mined = minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
-    minedEl.textContent = mined && frequencyRank != null ? ` · ${mined}` : mined;
-
-    // Pitch accent
-    const pitchEl = this.el.querySelector(".subjap-popover__pitch")!;
-    if (pitchAccent) {
-      pitchEl.textContent = pitchAccentLabel(pitchAccent);
-    } else {
-      pitchEl.textContent = "";
-    }
+    minedEl.textContent = minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
 
     this.renderMineButton();
 
@@ -589,7 +628,6 @@ export class WordPopover {
     this.populateContent(
       this.currentToken!,
       this.currentEntry,
-      null,
       this.currentStatus,
       this.currentFrequencyRank,
       this.currentAnkiNoteCount,
@@ -604,7 +642,6 @@ export class WordPopover {
     this.populateContent(
       this.currentToken!,
       this.currentEntry,
-      null,
       this.currentStatus,
       this.currentFrequencyRank,
       this.currentAnkiNoteCount,
@@ -731,22 +768,4 @@ function minedLabel(
 
 function frequencyRankLabel(rank: number): string {
   return rank <= 1 ? "Le mot le plus fréquent" : `${rank.toLocaleString("fr-FR")}ᵉ mot le plus fréquent`;
-}
-
-/** Pitch accent named by its pattern, with the downstep number learners look up. */
-function pitchAccentLabel(pitchAccent: PitchAccent): string {
-  const downstep = Number(pitchAccent.pattern);
-  const name = !Number.isFinite(downstep)
-    ? null
-    : downstep === 0
-      ? "plat"
-      : downstep === 1
-        ? "haut en tête"
-        : downstep >= pitchAccent.moraCount
-          ? "haut jusqu’à la fin"
-          : "haut au milieu";
-  const mora = `${pitchAccent.moraCount} more${pitchAccent.moraCount > 1 ? "s" : ""}`;
-  return name
-    ? `Accent : ${name} [${pitchAccent.pattern}], ${mora}`
-    : `Accent : ${pitchAccent.pattern}, ${mora}`;
 }
