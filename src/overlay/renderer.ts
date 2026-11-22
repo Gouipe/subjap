@@ -251,7 +251,7 @@ function injectStyles(opts: OverlayOptions): HTMLStyleElement {
       border-bottom: max(2px, 0.08em) solid transparent;
       /* Square bottom corners keep vocabulary underlines straight. */
       border-radius: 0.16em 0.16em 0 0;
-      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     #${CONTAINER_ID} .subjap-token:not(.subjap-token--parenthetical):hover {
       background-color: rgba(244, 241, 234, 0.14);
@@ -309,6 +309,10 @@ function injectStyles(opts: OverlayOptions): HTMLStyleElement {
     }
     #${CONTAINER_ID} .subjap-token--group-active {
       background-color: rgba(244, 241, 234, 0.14);
+    }
+    /* Opacity, not grey: grey already means "unknown word". */
+    #${CONTAINER_ID}.subjap-overlay--group-focus .subjap-cue-line .subjap-token:not(.subjap-token--group-active) {
+      opacity: 0.4;
     }
     #${CONTAINER_ID} .subjap-token--group-active::before {
       background: #fff;

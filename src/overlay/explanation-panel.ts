@@ -73,6 +73,7 @@ export class ExplanationPanel {
     this.body.querySelectorAll<HTMLElement>("[data-group]").forEach((row) => {
       row.classList.toggle("subjap-explanation__chunk--active", Number(row.dataset.group) === group);
     });
+    this.body.classList.toggle("subjap-explanation__body--focus", group !== null);
   }
 
   /** « ← Retour au mot » only makes sense when a word card opened the panel. */
@@ -227,6 +228,13 @@ export class ExplanationPanel {
       #${PANEL_ID} .subjap-explanation__gloss {
         padding: 7px 0;
         border-top: 1px solid #343842;
+      }
+      #${PANEL_ID} .subjap-explanation__ja,
+      #${PANEL_ID} .subjap-explanation__gloss {
+        transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #${PANEL_ID} .subjap-explanation__body--focus .subjap-explanation__chunk:not(.subjap-explanation__chunk--active) > * {
+        opacity: 0.4;
       }
       #${PANEL_ID} .subjap-explanation__chunk--active > .subjap-explanation__ja {
         text-decoration: underline;

@@ -2098,6 +2098,7 @@ function markExplanationGroups(): void {
   const container = document.getElementById("subjap-overlay-container");
   if (!container) return;
   const spans = Array.from(container.querySelectorAll<HTMLElement>(".subjap-cue-line .subjap-token[data-index]"));
+  container.classList.remove("subjap-overlay--group-focus");
   for (const span of spans) {
     span.classList.remove(...GROUP_CLASSES);
     delete span.dataset.explanationGroup;
@@ -2151,6 +2152,10 @@ function highlightExplanationGroup(group: number | null): void {
     .forEach((span) => {
       span.classList.toggle("subjap-token--group-active", group !== null && span.dataset.explanationGroup === String(group));
     });
+  // Dim the rest of the subtitle only when the hovered word belongs to a block.
+  const focused =
+    group !== null && document.querySelector("#subjap-overlay-container .subjap-token--group-active") !== null;
+  document.getElementById("subjap-overlay-container")?.classList.toggle("subjap-overlay--group-focus", focused);
   explanationPanel?.highlightGroup(group);
 }
 
@@ -2264,6 +2269,7 @@ function closeSentenceExplanation(resume: boolean): void {
   explainedInput = null;
   explanationOrigin = null;
   shownExplanation = null;
+  highlightExplanationGroup(null);
   markExplanationGroups();
   explanationRequest++;
   explanationPanel?.hide();
