@@ -79,8 +79,8 @@ son rôle quand il n’est pas évident, puis une traduction. Les sous-titres
 voisins lui servent de contexte pour retrouver le sujet sous-entendu ; elle
 signale une phrase coupée sur deux sous-titres. Elle reprend en hiragana les
 lectures que montre la popover (中 lu なか, pas ちゅう). `T`, `Échap` ou × ferment le
-panneau et relancent la vidéo ; reprendre la lecture ou changer de sous-titre
-le ferme aussi. Redemander la même réplique ne refait pas d’appel.
+panneau et relancent la vidéo. Reprendre la lecture (espace) le laisse ouvert
+jusqu’au sous-titre suivant, qui le ferme. Redemander la même réplique ne refait pas d’appel.
 Chaque bloc est souligné d’un trait blanc sous le sous-titre ; survoler un bloc
 dans le panneau ou un mot du sous-titre éclaire le bloc correspondant des deux
 côtés. Pendant l’explication, survoler le sous-titre n’ouvre pas de popover ; cliquer sur un mot

@@ -2160,9 +2160,10 @@ function highlightExplanationGroup(group: number | null): void {
 }
 
 function onExplanationVideoPlay(): void {
-  // Playback resumed by the player itself: the explanation no longer matches the scene.
+  // Playback resumed by the learner: the panel stays while its subtitle is on
+  // screen (handleCues closes it on the next one), and closing it must not
+  // restart a video they may have paused again themselves.
   explanationPausedVideo = null;
-  closeSentenceExplanation(false);
 }
 
 function displayedJapaneseCues(): SubtitleCue[] {
