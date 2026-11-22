@@ -1235,6 +1235,9 @@ function onOverlayClick(event: Event): void {
   const entry = spanRegistry.get(Number(indexStr));
   if (!entry) return;
 
+  // The word card replaces the sentence explanation: never two panels at once.
+  // « Expliquer la phrase » in that card brings the explanation back from cache.
+  closeSentenceExplanation(false);
   // A click pins the popover open (hover hides it automatically otherwise).
   popoverPinned = true;
   void showPopoverForToken(span, entry.token);
@@ -1262,6 +1265,8 @@ function onOverlayMouseOver(event: MouseEvent): void {
     return;
   }
   if (span.dataset.parenthetical === "true") return;
+  // Reading the explanation: passing over the subtitle must not cover it; a click opens the word.
+  if (explainedInput) return;
 
   clearHoverTimer();
   clearHideTimer();

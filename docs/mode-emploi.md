@@ -81,6 +81,9 @@ signale une phrase coupée sur deux sous-titres. Elle reprend en hiragana les
 lectures que montre la popover (中 lu なか, pas ちゅう). `T`, `Échap` ou × ferment le
 panneau et relancent la vidéo ; reprendre la lecture ou changer de sous-titre
 le ferme aussi. Redemander la même réplique ne refait pas d’appel.
+Pendant l’explication, survoler le sous-titre n’ouvre rien ; cliquer sur un mot
+remplace le panneau par sa popover, dont **Expliquer la phrase** ramène aussitôt
+l’explication, avec **← Retour au mot** pour revenir à ce mot.
 
 En minant ensuite un mot de cette réplique, la fenêtre « Créer une carte »
 propose **Ajouter l’explication de la phrase**, cochée d’office. Sur la carte,
