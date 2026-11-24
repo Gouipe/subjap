@@ -503,7 +503,7 @@ vignette de l’image, phrase surlignée, audio et traduction, puis Notes. Le mo
 peut :
 
 - enrichir manuellement `Notes` avec Gemini 3.5 Flash-Lite via un endpoint
-  Cloudflare Worker ; la clé Gemini reste dans le secret du Worker ;
+  Cloudflare Worker ; sa clé reste dans le secret du Worker ;
 - découper l’audio réel du lecteur dans `AudioPhrase` quand le navigateur
   expose le flux audio ; la relecture couvre 300 ms avant le début de la cue et
   300 ms après sa fin, sans republier les transitions DOM provoquées par ses
@@ -552,6 +552,13 @@ kanji et lignes libellées) que le modal édite sans exposer le format de ligne 
 il est resérialisé dans ce format, celui que le script de la carte transforme en
 tuiles, et placé avant les Notes personnelles seulement lors de la sauvegarde. Une
 seconde génération remplace uniquement ce texte IA.
+
+« Expliquer la phrase » et « Expliquer le mot » passent aussi par le Worker,
+avec GPT‑6.2 Sol en effort `medium` et une sortie JSON contrainte. Le Worker
+conserve Gemini pour l’enrichissement des cartes ; ses secrets `OPENAI_API_KEY`
+et `GEMINI_API_KEY` ne sont jamais envoyés à l’extension. L’ancien identifiant
+`gemini-4-hydrogen` reste accepté comme alias pour que les extensions déjà
+installées bénéficient du changement dès le déploiement du Worker.
 
 La carte locale, y compris ses Notes combinées, reste la source de vérité : une
 indisponibilité d’Anki ne fait pas perdre le mining. Le modal conserve alors la

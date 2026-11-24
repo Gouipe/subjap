@@ -39,7 +39,7 @@ export interface WordExplanation {
 
 const MAX_POINTS = 5;
 /** Must be one of the Worker's MODELS (worker/src/index.ts). */
-const WORD_MODEL = "gemini-4-hydrogen";
+const WORD_MODEL = "gpt-6.2-sol";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";
@@ -86,6 +86,7 @@ function buildPrompt(input: WordExplanationInput): string {
     "- Dans construction, recopie exactement les caractères de la réplique qui forment l'unité expliquée : le mot seul, ou la construction entière quand le mot en fait partie.",
     "- Dans meaning, donne en quelques mots le sens de cette unité dans ce contexte.",
     "- Dans points, décompose l'unité en ses morceaux utiles, dans l'ordre (radical, auxiliaire, terminaison, particule…) : form est le morceau tel qu'écrit dans la réplique, suivi de sa forme de base entre parenthèses quand elle diffère (きれ（きる）) ; explanation dit son rôle en une phrase. Ajoute si utile un dernier point, avec form vide, sur l'emploi : nuance, registre, rattachement au reste de la phrase. Au plus 5 points.",
+    "- Pour une formation non évidente, montre explicitement la base et l'ajout ou la terminaison qui produit la forme, avec le rôle de chaque morceau. Par exemple, うまそう vient de うまい → うま + そう : い disparaît devant そう, qui exprime l'apparence.",
     "- Pour un mot simple sans forme ni construction à expliquer, ne redonne pas sa définition : un seul point, avec form vide, sur son emploi ici suffit.",
     "- Quand tu cites la lecture d'un mot, écris-la en hiragana et reprends celle des lectures fournies, jamais une autre lecture du kanji. N'écris jamais de rōmaji.",
     "- N'ajoute aucun texte hors du JSON.",

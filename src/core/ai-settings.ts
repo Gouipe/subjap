@@ -8,9 +8,9 @@ export const MAX_ENRICHMENT_PROMPT_LENGTH = 20_000;
 /** Built with a Worker address: the AI features are offered only then. */
 export const AI_CONFIGURED = String(import.meta.env.VITE_SUBJAP_AI_ENDPOINT ?? "").trim() !== "";
 
-/** Shown when Gemini times out: the service is at fault, not the user's setup. */
+/** Shown when the AI service times out: this is not a local setup problem. */
 export const AI_UNAVAILABLE_MESSAGE =
-  "Gemini ne répond pas pour le moment (service lent ou indisponible). Réessaie dans quelques minutes.";
+  "Le service IA ne répond pas pour le moment (service lent ou indisponible). Réessaie dans quelques minutes.";
 
 export const DEFAULT_ENRICHMENT_PROMPT = `Crée une note pédagogique très concise pour un apprenant francophone de japonais.
 

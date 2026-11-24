@@ -113,7 +113,7 @@ export function explanationBlocks(explanation: SentenceExplanation): SentenceChu
 const MAX_CLAUSES = 6;
 const MAX_CLAUSE_CHUNKS = 8;
 /** Must be one of the Worker's MODELS (worker/src/index.ts). */
-const SENTENCE_MODEL = "gemini-4-hydrogen";
+const SENTENCE_MODEL = "gpt-6.2-sol";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";
@@ -188,6 +188,7 @@ function buildPrompt(input: SentenceExplanationInput, template: string): string 
     "- Deux niveaux : la réplique se découpe en propositions, chaque proposition en sous-blocs d'un 文節 chacun (un verbe composé ou une expression figée reste un seul sous-bloc). Une proposition d'un seul 文節 a une liste de sous-blocs vide.",
     "- Une proposition s'arrête après une forme qui la relie à la suite : 〜て／〜で, 〜ば, 〜たら, 〜なら, 〜から, 〜ので, 〜けど／〜が, 〜のに, 〜ながら, 〜まま（で）, 〜ように, 〜ために, 〜と (condition)… Une réplique qui en contient une a donc au moins deux propositions ; ne fais une seule proposition que pour une réplique vraiment simple.",
     "- Un sous-bloc ne coupe jamais un verbe de son auxiliaire ni un nom de son する : 理解しきれない, 勉強している, 食べてしまった restent entiers.",
+    "- Quand une forme non évidente porte le sens, explique brièvement sa formation et le rôle de ses éléments (base + auxiliaire ou suffixe), par exemple うまい → うま + そう : la terminaison い disparaît et そう marque l'apparence.",
   ];
   if (input.readings) {
     rules.push(

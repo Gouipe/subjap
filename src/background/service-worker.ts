@@ -163,10 +163,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // ---------------------------------------------------------------------------
 
 const ANKI_CONNECT_URL = "http://127.0.0.1:8765";
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_ENDPOINT = import.meta.env.VITE_SUBJAP_AI_ENDPOINT?.trim() ?? "";
+const DEFAULT_AI_MODEL = "gemini-3.5-flash-lite";
+const AI_ENDPOINT = import.meta.env.VITE_SUBJAP_AI_ENDPOINT?.trim() ?? "";
 /** Slightly above the Worker's own limit, so its clearer timeout answer arrives first. */
-const GEMINI_TIMEOUT_MS = 27_000;
+const AI_TIMEOUT_MS = 27_000;
 
 interface AnkiRequest {
   action: string;
@@ -629,23 +629,23 @@ onMessage("ai:prepareEnrichment", async ({ targetWord }) => ({
   kanji: await prepareAiEnrichmentCandidates(targetWord),
 }));
 
-interface GeminiEndpointResponse {
+interface AiEndpointResponse {
   text?: string;
   model?: string;
   error?: string | { message?: string };
 }
 
 onMessage("ai:generateEnrichment", async ({ prompt, responseSchema, model }) => {
-  if (!GEMINI_ENDPOINT) {
+  if (!AI_ENDPOINT) {
     throw new Error(
-      "Endpoint Gemini non configuré. Définis VITE_SUBJAP_AI_ENDPOINT puis reconstruis l’extension.",
+      "Endpoint IA non configuré. Définis VITE_SUBJAP_AI_ENDPOINT puis reconstruis l’extension.",
     );
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   try {
-    const response = await fetch(GEMINI_ENDPOINT, {
+    const response = await fetch(AI_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // A Worker deployed before models could be chosen ignores `model`.
@@ -653,16 +653,16 @@ onMessage("ai:generateEnrichment", async ({ prompt, responseSchema, model }) => 
       signal: controller.signal,
     });
 
-    // The Worker answers 504 when its own call to Gemini timed out.
+    // The Worker answers 504 when its own call to the model provider timed out.
     if (response.status === 504) throw new Error(AI_UNAVAILABLE_MESSAGE);
-    const data = (await response.json()) as GeminiEndpointResponse;
+    const data = (await response.json()) as AiEndpointResponse;
     if (!response.ok) {
       const errorMessage = typeof data.error === "string" ? data.error : data.error?.message;
-      throw new Error(errorMessage ?? `Endpoint Gemini HTTP ${response.status}.`);
+      throw new Error(errorMessage ?? `Endpoint IA HTTP ${response.status}.`);
     }
 
-    if (!data.text) throw new Error("Gemini n’a renvoyé aucun enrichissement.");
-    return { text: data.text, model: data.model ?? GEMINI_MODEL };
+    if (!data.text) throw new Error("Le service IA n’a renvoyé aucun enrichissement.");
+    return { text: data.text, model: data.model ?? DEFAULT_AI_MODEL };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error(AI_UNAVAILABLE_MESSAGE);

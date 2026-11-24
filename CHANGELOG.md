@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-11-24
+
+### Fonctionnalités
+
+- « Expliquer la phrase » et « Expliquer le mot » utilisent GPT‑6.2 Sol et détaillent les formations grammaticales utiles, comme うまい → うま + そう.
+
 ## 2026-11-22
 
 ### Fonctionnalités

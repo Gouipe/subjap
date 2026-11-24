@@ -1,26 +1,51 @@
+type GeminiSettings = {
+  provider: "gemini";
+  apiModel: string;
+  maxOutputTokens: number;
+  temperature?: number;
+};
+type OpenAISettings = {
+  provider: "openai";
+  apiModel: string;
+  maxOutputTokens: number;
+  reasoningEffort: "medium";
+};
+type ModelSettings = GeminiSettings | OpenAISettings;
+
+const SOL_SETTINGS: OpenAISettings = {
+  provider: "openai",
+  apiModel: "gpt-6.2-sol",
+  maxOutputTokens: 16_384,
+  reasoningEffort: "medium",
+};
+
 /**
- * Models the extension may ask for, with their generation settings. A request
- * without a model (or from an older SubJap) gets the default: one Worker
- * serves every installed copy, updated or not.
+ * Models the extension may ask for. Keep the old Hydrogen name as an alias so
+ * already-installed SubJap copies switch providers when this Worker is deployed.
  */
 const MODELS = {
   // Kanji, synonyms and association: tightly framed, the cheap model suffices.
-  "gemini-3.5-flash-lite": { maxOutputTokens: 900, temperature: 0.2 },
-  // « Expliquer la phrase / le mot » need to understand the line: at "low" the
-  // split skipped words (ままで) and cut words (偉 | そうな). Its thinking counts
-  // in maxOutputTokens; it ignores temperature, which Google says to drop.
-  "gemini-4-hydrogen": { maxOutputTokens: 16384, thinkingLevel: "medium" },
-} satisfies Record<string, { maxOutputTokens: number; temperature?: number; thinkingLevel?: string }>;
-type GeminiModel = keyof typeof MODELS;
-const DEFAULT_MODEL: GeminiModel = "gemini-3.5-flash-lite";
+  "gemini-3.5-flash-lite": {
+    provider: "gemini",
+    apiModel: "gemini-3.5-flash-lite",
+    maxOutputTokens: 900,
+    temperature: 0.2,
+  },
+  "gemini-4-hydrogen": SOL_SETTINGS,
+  "gpt-6.2-sol": SOL_SETTINGS,
+} satisfies Record<string, ModelSettings>;
+type AiModel = keyof typeof MODELS;
+const DEFAULT_MODEL: AiModel = "gemini-3.5-flash-lite";
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_SCHEMA_LENGTH = 20_000;
 const GEMINI_TIMEOUT_MS = 25_000;
+const OPENAI_TIMEOUT_MS = 25_000;
 /** SubJap's extension ID is pinned by the key of its manifest. */
 const DEFAULT_ALLOWED_ORIGINS = "chrome-extension://cahpadjckhokgbglcanpijmloignnecd";
 
 interface Env {
-  GEMINI_API_KEY: string;
+  GEMINI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
   ALLOWED_ORIGINS?: string;
 }
 
@@ -31,7 +56,7 @@ interface EnrichmentRequest {
   model?: string;
 }
 
-function isModel(value: unknown): value is GeminiModel {
+function isModel(value: unknown): value is AiModel {
   return typeof value === "string" && Object.hasOwn(MODELS, value);
 }
 
@@ -102,20 +127,98 @@ function toGeminiSchema(value: unknown): unknown {
   return result;
 }
 
+function toOpenAISchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toOpenAISchema);
+  if (!value || typeof value !== "object") return value;
+
+  const result: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    // The browser validates string lengths after parsing; omitting this keeps
+    // provider-specific schema constraints out of the upstream contract.
+    if (key === "maxLength") continue;
+    result[key] = toOpenAISchema(child);
+  }
+  return result;
+}
+
+interface OpenAIResponse {
+  output?: Array<{
+    content?: Array<{ type?: string; text?: string; refusal?: string }>;
+  }>;
+  status?: string;
+  incomplete_details?: { reason?: string };
+  error?: { message?: string };
+}
+
+async function generateOpenAI(
+  request: EnrichmentRequest,
+  settings: OpenAISettings,
+  env: Env,
+): Promise<{ text: string; model: string }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: settings.apiModel,
+        input: request.prompt,
+        reasoning: { effort: settings.reasoningEffort },
+        max_output_tokens: settings.maxOutputTokens,
+        store: false,
+        text: {
+          format: {
+            type: "json_schema",
+            name: "subjap_explanation",
+            strict: true,
+            schema: toOpenAISchema(request.responseSchema),
+          },
+        },
+      }),
+      signal: controller.signal,
+    });
+    const data = (await response.json()) as OpenAIResponse;
+    if (!response.ok) {
+      throw new Error(data.error?.message ?? `OpenAI HTTP ${response.status}.`);
+    }
+    const content = data.output?.flatMap((item) => item.content ?? []) ?? [];
+    const refusal = content.find((part) => part.type === "refusal")?.refusal;
+    if (refusal) throw new Error(`OpenAI a refusé la demande : ${refusal}`);
+    if (data.status === "incomplete") {
+      throw new Error(`Réponse OpenAI incomplète (${data.incomplete_details?.reason ?? "raison inconnue"}).`);
+    }
+    const text = content
+      .filter((part) => part.type === "output_text")
+      .map((part) => part.text ?? "")
+      .join("")
+      .trim();
+    if (!text) throw new Error("OpenAI n’a renvoyé aucun texte.");
+    return { text, model: settings.apiModel };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function generate(
   request: EnrichmentRequest,
   env: Env,
 ): Promise<{ text: string; model: string }> {
   const model = isModel(request.model) ? request.model : DEFAULT_MODEL;
-  const settings: { maxOutputTokens: number; temperature?: number; thinkingLevel?: string } = MODELS[model];
+  const settings = MODELS[model];
+  if (settings.provider === "openai") return generateOpenAI(request, settings, env);
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
-  const call = (withThinking: boolean): Promise<Response> =>
-    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const call = (): Promise<Response> =>
+    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${settings.apiModel}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-goog-api-key": env.GEMINI_API_KEY,
+        "x-goog-api-key": env.GEMINI_API_KEY!,
       },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: request.prompt }] }],
@@ -124,22 +227,13 @@ async function generate(
           responseSchema: toGeminiSchema(request.responseSchema),
           maxOutputTokens: settings.maxOutputTokens,
           ...(settings.temperature === undefined ? {} : { temperature: settings.temperature }),
-          ...(withThinking && settings.thinkingLevel
-            ? { thinkingConfig: { thinkingLevel: settings.thinkingLevel } }
-            : {}),
         },
       }),
       signal: controller.signal,
     });
   try {
-    let response = await call(true);
+    const response = await call();
     let data = (await response.json()) as GeminiResponse;
-    // Google documents the thinking level for its Interactions API only: should
-    // generateContent refuse the field, answer at the model's default level.
-    if (response.status === 400 && settings.thinkingLevel && /thinking/iu.test(data.error?.message ?? "")) {
-      response = await call(false);
-      data = (await response.json()) as GeminiResponse;
-    }
     if (!response.ok) {
       throw new Error(data.error?.message ?? `Gemini HTTP ${response.status}.`);
     }
@@ -149,7 +243,7 @@ async function generate(
       .join("")
       .trim();
     if (!text) throw new Error("Gemini n’a renvoyé aucun texte.");
-    return { text, model };
+    return { text, model: settings.apiModel };
   } finally {
     clearTimeout(timeout);
   }
@@ -158,7 +252,7 @@ async function generate(
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // Without this, any site or script that knows the address spends the
-    // Gemini quota. A browser cannot forge Origin; a script outside one can:
+    // model API budget. A browser cannot forge Origin; a script outside one can:
     // this is not authentication, a Cloudflare rate limit bounds the rest.
     if (!allowedOrigin(request, env)) {
       return json(request, env, { error: "Origine non autorisée." }, 403);
@@ -167,10 +261,6 @@ export default {
     if (request.method !== "POST") {
       return json(request, env, { error: "Méthode non autorisée." }, 405);
     }
-    if (!env.GEMINI_API_KEY) {
-      return json(request, env, { error: "GEMINI_API_KEY est absent du Worker." }, 500);
-    }
-
     let payload: unknown;
     try {
       payload = await request.json();
@@ -181,17 +271,28 @@ export default {
       return json(request, env, { error: "Requête d’enrichissement invalide." }, 400);
     }
 
+    const model = isModel(payload.model) ? payload.model : DEFAULT_MODEL;
+    const settings = MODELS[model];
+    if (settings.provider === "openai" && !env.OPENAI_API_KEY) {
+      return json(request, env, { error: "OPENAI_API_KEY est absent du Worker." }, 500);
+    }
+    if (settings.provider === "gemini" && !env.GEMINI_API_KEY) {
+      return json(request, env, { error: "GEMINI_API_KEY est absent du Worker." }, 500);
+    }
+
     try {
       return json(request, env, await generate(payload, env));
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
-        return json(request, env, { error: `Gemini a dépassé ${GEMINI_TIMEOUT_MS / 1000} secondes.` }, 504);
+        const timeoutMs = settings.provider === "openai" ? OPENAI_TIMEOUT_MS : GEMINI_TIMEOUT_MS;
+        const provider = settings.provider === "openai" ? "OpenAI" : "Gemini";
+        return json(request, env, { error: `${provider} a dépassé ${timeoutMs / 1000} secondes.` }, 504);
       }
-      console.error("Gemini enrichment failed", error);
+      console.error(`${settings.provider} enrichment failed`, error);
       return json(
         request,
         env,
-        { error: error instanceof Error ? error.message : "Erreur Gemini." },
+        { error: error instanceof Error ? error.message : "Erreur IA." },
         502,
       );
     }
