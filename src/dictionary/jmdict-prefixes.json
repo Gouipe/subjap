@@ -1,0 +1,95 @@
+{
+  "version": "3.6.2+20260817122448",
+  "entries": [
+    {
+      "headword": "お出で",
+      "reading": "おいで",
+      "spellings": [
+        "お出で",
+        "御出で"
+      ],
+      "readings": [
+        "おいで"
+      ],
+      "aliases": [
+        "御出で"
+      ],
+      "partOfSpeech": [
+        "n",
+        "exp"
+      ],
+      "senses": [
+        {
+          "glosses": [
+            "coming",
+            "going",
+            "being (somewhere)"
+          ],
+          "tags": [
+            "hon",
+            "uk"
+          ]
+        },
+        {
+          "glosses": [
+            "(please) come",
+            "go",
+            "stay"
+          ],
+          "tags": [
+            "fam",
+            "abbr",
+            "uk"
+          ]
+        }
+      ],
+      "common": false
+    },
+    {
+      "headword": "お決まり",
+      "reading": "おきまり",
+      "spellings": [
+        "お決まり",
+        "お決り",
+        "御決まり",
+        "御決り"
+      ],
+      "readings": [
+        "おきまり"
+      ],
+      "aliases": [
+        "お決り",
+        "御決まり",
+        "御決り"
+      ],
+      "partOfSpeech": [
+        "n",
+        "adj-no",
+        "exp"
+      ],
+      "senses": [
+        {
+          "glosses": [
+            "standard",
+            "set",
+            "routine",
+            "regular",
+            "usual",
+            "conventional",
+            "stereotyped",
+            "same old"
+          ]
+        },
+        {
+          "glosses": [
+            "decided"
+          ],
+          "tags": [
+            "pol"
+          ]
+        }
+      ],
+      "common": false
+    }
+  ]
+}

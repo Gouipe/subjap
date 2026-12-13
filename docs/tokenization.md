@@ -27,6 +27,32 @@ affiché que si ses composants complets permettent de lui attribuer une lecture 
 la lecture du mot reste consultable dans la popover. La phrase Anki conserve les
 retours via des `<br>` et le surlignage de toute la cible.
 
+## Sélection lexicale avant les regroupements
+
+Avant de rattacher les auxiliaires, [le sélecteur](../src/tokenizer/lexical-candidate.ts)
+compare une analyse locale d’UniDic à un [extrait de JMdict](../src/dictionary/jmdict-prefixes.json).
+`npm.cmd run expressions:update` régénère cet extrait avec les définitions.
+Il retient les entrées classées à la fois comme nom et expression (`n` et `exp`) dont
+UniDic découpe au moins une forme en préfixe et radical verbal. La lecture
+en お ou ご doit être unique dans JMdict, sans restriction de graphie ni de
+sens. Le content script dispose de cet index dès la tokenisation synchrone.
+Le service worker ajoute les mêmes entrées aux expressions consultables avec
+les deux packs et sans pack.
+
+La graphie et la lecture doivent toutes deux correspondre. Pour un impératif
+en よ, le sélecteur essaie de détacher la particule des deux formes.
+Dans 遊びにおいでよ, la cible devient おいで et よ reste séparé. Les graphies
+おいで, お出で et 御出で partagent la clé お出で, même quand UniDic fournit
+déjà un seul nom. Le rang Anime dépend toujours de la graphie. Le mot
+reste la cible devant なさい et ください. La passe des expressions peut
+ensuite reconnaître おいでになる, y compris au passé.
+
+Devant un verbe ou に suivi d’un verbe, seul un sens honorifique explicite
+(`hon`) autorise la réanalyse du radical. Ainsi お決まり peut former un mot
+isolé, tandis que お決まりになりましたか conserve le verbe 決まる.
+Sans candidat compatible, les règles habituelles reçoivent les morphèmes
+intacts, notamment pour 出でよ sans préfixe.
+
 ## Regroupements et grammaire
 
 `非自立可能` désigne une possibilité d'emploi auxiliaire, pas un rôle syntaxique

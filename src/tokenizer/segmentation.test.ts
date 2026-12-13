@@ -8,8 +8,12 @@
 // an installed JMdict pack.
 
 import { describe, expect, it } from "vitest";
-import { tokenCanonicalKey } from "@/core/types";
+import { tokenCanonicalKey, tokenStateLookupTerms, type Token } from "@/core/types";
+import { frequencyTerm } from "@/core/frequency-term";
+import { formatMigakuSentence } from "@/mining/migaku";
 import { describeUnits, readCorpus, segment } from "./corpus-pipeline";
+import { tokenizeCue } from "./cue";
+import { lexicalCandidateAt } from "./lexical-candidate";
 import corpus from "./segmentation-corpus.txt?raw";
 
 describe("subtitle segmentation", () => {
@@ -20,4 +24,67 @@ describe("subtitle segmentation", () => {
       expect(describeUnits(segment(text), expected, tokenCanonicalKey)).toBe(expected);
     },
   );
+});
+
+describe("lexical candidates before verb grouping", () => {
+  const prefix: Token = { surface: "お", reading: "お", lemma: "御", partOfSpeech: ["接頭辞"] };
+  const verb: Token = {
+    surface: "いでよ", reading: "いでよ", lemma: "出でる", dictionaryForm: "いでる",
+    partOfSpeech: ["動詞"], conjugationForm: "命令形", lookupTerms: ["いでる", "出でる", "いでよ"],
+  };
+
+  it("keeps the original analysis unless spelling, reading and morphology agree", () => {
+    for (const tokens of [
+      [], [prefix], [verb], [prefix, { ...verb, reading: "" }],
+      [prefix, { ...verb, reading: "いてよ" }],
+      [prefix, { ...verb, surface: "井出よ" }],
+      [prefix, { ...verb, conjugationForm: "終止形" }],
+      [prefix, { ...verb, partOfSpeech: ["名詞"] }],
+      [prefix, { surface: " ", lemma: " ", reading: "", partOfSpeech: ["空白"] }, verb],
+    ]) {
+      expect(lexicalCandidateAt(tokens, 0)).toBeNull();
+    }
+  });
+
+  it("does not mutate cached morphemes or count the detached particle twice", () => {
+    const cached = [prefix, verb];
+    const original = structuredClone(cached);
+    const tokenizer = { tokenize: () => cached };
+    expect(lexicalCandidateAt(cached, 0)).toMatchObject({
+      start: 0, end: 2, reason: "detached-particle",
+    });
+    for (const text of ["おい\nでよ", "おいでよ", "お\nいでよ"]) {
+      const tokens = tokenizeCue(text, tokenizer);
+      expect(tokens.map((token) => token.surface).join("")).toBe(text);
+      expect(tokens[0]?.components?.map((part) => part.surface.replaceAll("\n", ""))).toEqual([
+        "お", "いで",
+      ]);
+      expect(tokens[1]).toMatchObject({
+        surface: "よ", startOffset: text.length - 1, endOffset: text.length, partOfSpeech: ["助詞"],
+      });
+    }
+    expect(cached).toEqual(original);
+  });
+
+  it("preserves UTF-16 offsets, the mining target and the noun's independent keys", () => {
+    const text = "🍵遊びにおい\nでよ";
+    const tokens = segment(text);
+    const spans = tokens.map((token, index) => ({ index, token, wordState: null }));
+    const selected = spans.find((span) => span.token.canonicalKey === "お出で");
+    if (!selected) throw new Error("Missing invitation in the cue");
+    const target = selected.token;
+    expect(target).toMatchObject({
+      surface: "おい\nで", startOffset: 5, endOffset: 9, dictionaryForm: "おいで",
+      reading: "おいで", dictionaryReading: "おいで",
+      components: [
+        { surface: "お", startOffset: 5, endOffset: 6 },
+        { surface: "い\nで", startOffset: 6, endOffset: 9, reading: "いで" },
+      ],
+    });
+    expect(tokenStateLookupTerms(target)).toEqual(["お出で", "おいで"]);
+    expect(frequencyTerm(target)).toBe("おいで\tおいで\tお出で\t名詞");
+    const html = formatMigakuSentence({ cue: { id: "1", text, start: 0, end: 1 }, spans }, selected);
+    expect(html).toContain('<span class="target">おい<br>で</span><span>よ</span>');
+    expect(html.replace("<br>", "\n").replace(/<[^>]+>/gu, "")).toBe(text);
+  });
 });

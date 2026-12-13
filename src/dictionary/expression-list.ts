@@ -10,6 +10,7 @@
 import type { DictionaryEntry } from "@/core/types";
 import { toHiragana } from "@/core/kana";
 import { entryReadings, entrySpellings } from "./match";
+import prefixes from "./jmdict-prefixes.json";
 
 export const EXPRESSION_LIST_PATH = "expressions/jmdict-expressions.json";
 
@@ -40,7 +41,9 @@ export function buildExpressionIndex(entries: DictionaryEntry[]): ExpressionInde
     if (!matches.includes(entry)) matches.push(entry);
     index.set(key, matches);
   };
-  for (const entry of entries) {
+  // The synchronous tokenizer and the worker share the same small JMdict
+  // subset, including definitions unavailable in the common pack.
+  for (const entry of [...entries, ...prefixes.entries]) {
     for (const spelling of entrySpellings(entry)) add(bySpelling, spelling, entry);
     for (const reading of entryReadings(entry)) add(byReading, normalizeReading(reading), entry);
   }

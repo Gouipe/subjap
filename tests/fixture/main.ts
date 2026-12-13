@@ -10,7 +10,9 @@ import {
 } from "../../src/content/shortcuts";
 import { MiningModal } from "../../src/mining/modal";
 import { groupTokens } from "../../src/tokenizer/group";
+import { tokenizeCue } from "../../src/tokenizer/cue";
 import { createTokenizer } from "../../src/tokenizer";
+import { lookupExpressionSpellings } from "../../src/dictionary/expression-list";
 import { markParentheticalTokens, normalizeCueText } from "../../src/subtitles";
 import { tokenCanonicalKey, tokenLookupTerms } from "../../src/core/types";
 import type {
@@ -64,6 +66,7 @@ const ranksByLemma = new Map<string, FrequencyRanks>([
   ["やばい", { anime: 4 }],
   ["会話", { anime: 450, conversation: 1_200 }],
   ["発表", { anime: 32, conversation: 1 }],
+  ["お出で", { anime: 1_360 }],
 ]);
 const ankiNoteCounts = new Map<string, number>([["勉強", 2]]);
 let hoverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -439,7 +442,7 @@ async function renderUniDic(sentence: string, scenario: string): Promise<void> {
   try {
     unidicTokenizerPromise ??= createTokenizer();
     unidicTokenizer = await unidicTokenizerPromise;
-    activeTokens = groupTokens(unidicTokenizer.tokenize(sentence));
+    activeTokens = tokenizeCue(sentence, unidicTokenizer);
     const cue: SubtitleCue = {
       id: `unidic-${scenario}`,
       start: 12,
@@ -808,6 +811,13 @@ document.querySelector<HTMLButtonElement>("#unidic")!.addEventListener("click", 
 
 document.querySelector<HTMLButtonElement>("#unidic-variants")!.addEventListener("click", () => {
   void renderUniDic("どいつらとコイツらしい彼ら生徒達", "unidic-variants");
+});
+
+document.querySelector<HTMLButtonElement>("#invitation")!.addEventListener("click", async () => {
+  for (const entry of await lookupExpressionSpellings(["お出で"])) {
+    dictionaryEntries.set(entry.headword, entry);
+  }
+  await renderUniDic("遊びにおい\nでよ", "invitation");
 });
 
 function renderRubyCue(): void {

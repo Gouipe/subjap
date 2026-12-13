@@ -8,6 +8,7 @@
 
 import { tokenCanonicalKey, tokenDictionaryForm, type Token } from "@/core/types";
 import { toHiragana } from "@/core/kana";
+import { lexicalCandidateAt } from "./lexical-candidate";
 
 interface SplitWord {
   /** JMdict headword: the identity shared by every spelling. */
@@ -218,6 +219,13 @@ function findNaiWord(tokens: Token[], start: number): { token: Token; length: nu
 export function mergeSplitWords(tokens: Token[]): Token[] {
   const result: Token[] = [];
   for (let start = 0; start < tokens.length;) {
+    const candidate = lexicalCandidateAt(tokens, start);
+    if (candidate) {
+      result.push(candidate.token);
+      if (candidate.particle) result.push(candidate.particle);
+      start = candidate.end;
+      continue;
+    }
     const found = findParticleWord(tokens, start) ?? findNaiWord(tokens, start);
     if (found) {
       result.push(found.token);

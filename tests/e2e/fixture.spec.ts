@@ -659,6 +659,30 @@ test.describe("SubJap UX fixture", () => {
     await expect(page.locator(".subjap-popover .subjap-token")).toHaveCount(0);
   });
 
+  test("reconnaît おいで sur deux lignes et laisse よ hors de la cible", async ({ page }) => {
+    await page.getByTestId("invitation-cue").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-scenario", "invitation", {
+      timeout: 10_000,
+    });
+    const tokens = page.locator("#subjap-overlay-container .subjap-token");
+    const target = tokens.and(page.locator('[data-lemma="お出で"]'));
+    await expect(tokens).toHaveCount(5);
+    await expect(target).toHaveText(["おい", "で"]);
+    await expect(target.first()).toHaveAttribute("data-index", "2");
+    await expect(target.last()).toHaveAttribute("data-index", "2");
+    await expect(tokens.last()).toHaveAttribute("data-pos", "助詞");
+    await expect(tokens.last()).toHaveText("よ");
+    await page.getByTestId("video-stage").scrollIntoViewIfNeeded();
+    await target.last().click();
+    await expect(page.locator(".subjap-popover__surface")).toHaveText("おいで");
+    await expect(page.locator(".subjap-popover__defs")).toContainText("(please) come");
+    await expect(page.locator(".subjap-popover__rank")).toHaveText("Anime 1 360ᵉ · Conversation —");
+    await page.locator(".subjap-btn--toggle-known").click();
+    await expect(target.first()).toHaveClass(/subjap-known/);
+    await expect(target.last()).toHaveClass(/subjap-known/);
+    await expect(tokens.last()).not.toHaveClass(/subjap-known/);
+  });
+
   test("garde les variantes UniDic séparées quand elles ne sont pas des pluriels", async ({
     page,
   }) => {

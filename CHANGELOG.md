@@ -7,6 +7,10 @@ elle serait annoncée à nouveau.
 
 ## 2026-12-13
 
+### Corrections
+
+- Dans おいでよ, la fiche d’invitation porte sur おいで seul.
+
 ### Fonctionnalités
 
 - Comparez les fréquences Anime et Conversation et ajustez la sélectivité du mining.
