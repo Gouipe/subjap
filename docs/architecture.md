@@ -296,17 +296,17 @@ Le chemin principal est le suivant :
    tête lexicale (`grammarOnly` : `じゃないです`, `なんだ`), sans état
    enregistré ni carte Anki sont ignorés par défaut au rendu ; cet état dérivé n'est jamais persisté et un choix
    manuel (Connu, Ignorer, ou leur retrait) le remplace.
-8. Le content script récupère le nombre de mots connus et un rang pratique par
-   lemme. Ce rang vient de la liste de fréquence JPDB v2.2, classée par forme
-   du dictionnaire sur un large corpus de médias japonais (anime, dramas,
-   romans, visual novels) ; les particules et auxiliaires isolés (の, だ) n’en
-   reçoivent pas. Une graphie en kanji est classée sous la lecture que lui
-   donne UniDic (中 : 75ᵉ lu なか, 303ᵉ lu ちゅう). La liste compacte est
-   livrée avec SubJap et les couples lemme/rang, avec les rangs par lecture,
-   sont conservés dans IndexedDB. Le renderer construit des
-   spans par token, ajoute éventuellement le furigana ; les mots connus restent
-   blancs, les inconnus jusqu’au rang connu sont verts et les 300 rangs suivants
-   sont bleus.
+8. Le content script demande le nombre de mots connus et les deux rangs
+   de chaque unité par lot. La clé de [`frequencyTerm`](../src/core/frequency-term.ts)
+   réunit forme du dictionnaire, lecture de base, lexème et catégorie
+   grammaticale principale. Les particules et auxiliaires isolés sont exclus.
+   Le renderer calcule les couleurs une fois par phrase. Seul l’unique inconnu
+   peut être souligné. Avec le réglage **Équilibrée**, le seuil vert est de
+   1 000 plus le nombre de mots connus. **Stricte** applique 70 % de ce seuil,
+   **Souple** 150 %, arrondis à l’entier inférieur. Si les deux rangs sont
+   dans le seuil inclus, le mot est vert. Sinon il est bleu si au moins un
+   rang est dans la première moitié du seuil. Un rang manquant ne satisfait
+   aucun critère. Ces choix ne changent jamais les rangs affichés.
 
 L’affichage donne la priorité à la cue la plus récente. Si la cue contient des
 suites nominales candidates, le content script demande leurs entrées exactes en
@@ -412,14 +412,16 @@ actuelles sont :
 - `pendingMines` : mots mis de côté avec **Plus tard**, avec la phrase
   tokenisée, l’image et l’audio, jusqu’à la création de leur carte ;
 - `dictionaryEntries` : entrées JMdict converties ;
-- `settings` : espace de réglages persistants côté IndexedDB.
+- `frequencyEntries` conserve JPDB v2.2 pour le tri des mots connus, le
+  compteur et les exemples de l’enrichissement IA.
+- `settings` conserve notamment le curseur du tri et la table CEJC locale.
 
 Les handlers enregistrés dans le bus couvrent :
 
 - `dict:status`, `dict:download` et `dict:lookup` ;
 - `word:get`, `word:getBatch`, `word:set`, `word:unset` et `word:batch` ; `word:unset`
   retire une décision manuelle pour que le mot suive de nouveau Anki ;
-- `mine:create` et `stats:get` ;
+- `mine:create`, `stats:get`, `frequency:batch` et `frequency:install` ;
 - `mineLater:add`, `mineLater:setAudio`, `mineLater:list`, `mineLater:get`
   et `mineLater:remove` ; le badge de l’action compte les mots en attente ;
 - `data:reset` ;
@@ -431,6 +433,33 @@ Les handlers enregistrés dans le bus couvrent :
 Les erreurs asynchrones des handlers sont encapsulées par le marqueur
 `__subjapError` afin que `sendMessage()` rejette réellement la promesse au
 lieu de renvoyer `undefined`.
+
+### Classements de fréquence
+
+[`video-frequency.ts`](../src/background/video-frequency.ts) indexe séparément
+les deux [sources](../public/frequency/README.md) une fois par vie du worker.
+`frequency:batch` répond par clé avec les champs facultatifs `anime` et
+`conversation`. Jiten Anime est livré en TSV jusqu’au rang 20 000. La graphie
+et la lecture de la forme de base priment sur les variantes. Le CEJC suit
+le lexème UniDic, sa lecture et sa catégorie, ce qui peut réunir des graphies
+distinctes. Les rangs d’origine et les ex æquo sont conservés.
+
+Le worker restaure la table CEJC à l’installation, au démarrage ou au premier
+usage. Si elle manque, il télécharge directement auprès du NINJAL la seule
+entrée utile du ZIP 2022.09 par plage HTTP. [`conversation-data.ts`](../src/background/conversation-data.ts)
+vérifie la réponse 206, les tailles et le SHA-256 avant compactage. Le TSV
+versionné reste dans IndexedDB sur ce PC. Aucun mot ni sous-titre n’est
+envoyé aux fournisseurs. La vidéo continue avec Anime pendant le téléchargement.
+`chrome.storage.local.subjap_conversation_status` signale `loading`, `ready`
+ou `error`. En cas d’échec ou d’interruption, la popup propose une relance
+explicite par `frequency:install`, réservé aux pages de l’extension. Lors du
+passage à l’état prêt ou de sa perte, le content script vide le cache des
+rangs, absences incluses, et relance la phrase à l’écran. La révision de la cue
+écarte les réponses obsolètes, y compris celles du préchargement.
+
+Pour `stats:get`, une paire kana/kanji du tri compte une seule fois si les
+deux clés sont connues et si la lecture correspond au rang principal JPDB
+des deux graphies. Le calcul laisse les états enregistrés et le curseur intacts.
 
 ### Format des messages et blobs
 
@@ -609,7 +638,7 @@ ne comptent pas comme présence, seuls leurs tags fixent l’état) ou marqué
 ou bleu selon sa fréquence) que s’il est le seul mot non blanc de sa phrase,
 c’est-à-dire le mot à miner : un mot grisé, y compris `LEARNING` ou déjà dans
 Anki, empêche la coloration ; tout autre inconnu est seulement grisé. La
-popover affiche le rang dès qu’il existe et précise `Déjà dans Anki · N cartes`.
+popover conserve les rangs disponibles dans tous les états et précise `Déjà miné` pour une carte existante.
 
 SubJap laisse `AudioMot` vide lors de l’envoi à Anki ; la prononciation du mot
 peut être fournie par HyperTTS depuis le champ `Lecture`. Si la capture du flux

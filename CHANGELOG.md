@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-13
+
+### Fonctionnalités
+
+- Comparez les fréquences Anime et Conversation et ajustez la sélectivité du mining.
+
 ## 2026-11-24
 
 ### Fonctionnalités

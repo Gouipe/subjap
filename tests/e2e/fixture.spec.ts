@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const fixturePort = process.env.SUBJAP_FIXTURE_PORT ?? "4173";
 
 /**
- * In the small fixture stage the fixed-height popover can cover the subtitle
+ * In the small fixture stage the popover can cover the subtitle
  * line: close it first (Escape) before hovering another word.
  */
 async function hoverAnotherToken(page: Page, token: Locator): Promise<void> {
@@ -206,7 +206,8 @@ test.describe("SubJap UX fixture", () => {
     // Anki but not acquired yet (LEARNING); KNOWN is white.
     await expect(tokens.nth(0)).toHaveClass(/subjap-known/);
     await expect(tokens.nth(0)).not.toHaveClass(/subjap-unknown--/);
-    await expect(tokens.nth(1)).toHaveClass(/subjap-unknown--near/);
+    await expect(tokens.nth(1)).toHaveClass(/subjap-unknown/);
+    await expect(tokens.nth(1)).not.toHaveClass(/subjap-unknown--/);
     await expect(tokens.nth(2)).toHaveClass(/subjap-learning/);
     await expect(tokens.nth(3)).toHaveClass(/subjap-learning/);
     await expect(tokens.nth(4)).toHaveClass(/subjap-unknown/);
@@ -216,7 +217,7 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.nth(4)).toHaveCSS("color", "rgb(156, 161, 170)");
     await expect(tokens.nth(3)).toHaveCSS("color", "rgb(156, 161, 170)");
     await expect(tokens.nth(3)).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
-    await expect(tokens.locator(".subjap-token--mine-candidate")).toHaveCount(0);
+    await expect(page.locator(".subjap-token--mine-candidate")).toHaveCount(0);
   });
 
   test("colore en bleu le seul mot inconnu de la phrase", async ({ page }) => {
@@ -231,7 +232,30 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.nth(1)).toHaveCSS("color", "rgb(85, 184, 255)");
   });
 
-  test("colore en vert un mot vert entouré de mots blancs", async ({ page }) => {
+  test("applique la sélectivité à la phrase visible sans modifier les deux rangs", async ({ page }) => {
+    const selectivity = page.getByTestId("mining-selectivity");
+    const candidate = page.locator('[data-surface="会話"]');
+    const ranks = page.locator(".subjap-popover__rank");
+    await selectivity.selectOption("strict");
+    await page.getByTestId("candidate-cue").click();
+    await expect(candidate).toHaveCSS("color", "rgb(156, 161, 170)");
+    await expect(candidate).not.toHaveClass(/subjap-token--mine-candidate/);
+    await candidate.click();
+    await expect(ranks).toHaveText("Anime 450ᵉ · Conversation 1 200ᵉ");
+    await page.keyboard.press("Escape");
+
+    await selectivity.selectOption("balanced");
+    await expect(candidate).toHaveCSS("color", "rgb(85, 184, 255)");
+    await selectivity.selectOption("relaxed");
+    await expect(candidate).toHaveCSS("color", "rgb(120, 214, 163)");
+    await candidate.click();
+    await expect(ranks).toHaveText("Anime 450ᵉ · Conversation 1 200ᵉ");
+    await page.locator(".subjap-btn--toggle-known").click();
+    await expect(candidate).toHaveClass(/subjap-known/);
+    await expect(ranks).toHaveText("Anime 450ᵉ · Conversation 1 200ᵉ");
+  });
+
+  test("colore en vert le seul inconnu et retire le vert dès le deuxième inconnu", async ({ page }) => {
     await page.getByTestId("green-white-cue").click();
 
     const candidate = page.locator('[data-surface="発表"]');
@@ -242,6 +266,11 @@ test.describe("SubJap UX fixture", () => {
     await expect(page.locator('[data-surface="日本語"]')).not.toHaveClass(
       /subjap-token--mine-candidate/,
     );
+    await page.locator('[data-surface="日本語"]').click();
+    await page.locator(".subjap-btn--toggle-known").click();
+    await expect(page.locator(".subjap-unknown--relevant")).toHaveCount(2);
+    await expect(page.locator(".subjap-token--mine-candidate")).toHaveCount(0);
+    await expect(candidate).toHaveCSS("color", "rgb(156, 161, 170)");
   });
 
   test("ignore un espace invisible dans la détection du candidat", async ({ page }) => {
@@ -293,7 +322,7 @@ test.describe("SubJap UX fixture", () => {
       .toContain("to carry out");
   });
 
-  test("garde une longue définition défilable dans une taille fixe", async ({ page }) => {
+  test("garde une longue définition défilable au-dessus des sous-titres", async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 800 });
     await page.getByTestId("long-definition-cue").click();
     await page.getByTestId("video-stage").scrollIntoViewIfNeeded();
@@ -309,7 +338,6 @@ test.describe("SubJap UX fixture", () => {
     await expect(header).toContainText("する");
     await expect(actions).toBeVisible();
     await expect(popover).toHaveCSS("width", "306px");
-    await expect(popover).toHaveCSS("height", "422px");
 
     const layout = await popover.evaluate((element) => {
       const popoverRect = element.getBoundingClientRect();
@@ -342,6 +370,10 @@ test.describe("SubJap UX fixture", () => {
 
     expect(layout.popoverTop).toBeGreaterThanOrEqual(7);
     expect(layout.popoverBottom).toBeLessThanOrEqual(layout.viewportHeight - 7);
+    // The card fills the available room above the subtitles, capped at 60vh.
+    const availableHeight = Math.min(layout.viewportHeight * 0.6, layout.subtitleTop - 8 - 12);
+    expect(layout.popoverBottom - layout.popoverTop).toBe(Math.round(availableHeight));
+    expect(layout.popoverBottom).toBeLessThanOrEqual(layout.subtitleTop - 11);
     expect(layout.headerTop).toBeGreaterThanOrEqual(layout.popoverTop);
     expect(layout.actionsBottom).toBeLessThanOrEqual(layout.popoverBottom);
     expect(layout.contentScrollHeight).toBeGreaterThan(layout.contentClientHeight);
@@ -386,7 +418,10 @@ test.describe("SubJap UX fixture", () => {
     await tokens.first().hover();
     await expect(page.locator("#subjap-popover")).toBeVisible({ timeout: 1_000 });
     await expect(page.locator(".subjap-popover__surface")).toHaveText("やばい");
-    await expect(page.locator(".subjap-popover__reading")).toHaveText("やばい");
+    await expect(page.locator(".subjap-popover__reading")).toBeEmpty();
+    await expect(page.locator(".subjap-popover__reading")).toBeHidden();
+    await expect(page.locator(".subjap-popover__rank")).toHaveText("Anime 4ᵉ · Conversation —");
+    await expect(tokens.first()).toHaveClass(/subjap-token--mine-candidate--near/);
     await expect(page.locator(".subjap-popover__dictionary")).toHaveCount(0);
     await expect(page.locator(".subjap-popover__pos")).toContainText("Adjectif en -i");
     await expect(page.locator(".subjap-popover__defs")).toHaveText(
@@ -398,45 +433,44 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.first()).toHaveClass(/subjap-known/);
   });
 
-  test("affiche le rang de fréquence pour toutes les couleurs", async ({ page }) => {
+  test("affiche les rangs disponibles pour les mots connus, minés et en apprentissage", async ({ page }) => {
     await page.getByTestId("next-cue").click();
     const tokens = page.locator("#subjap-overlay-container .subjap-token");
-    const frequency = page.locator(".subjap-popover__freq");
-
-    // The fixture provides deterministic ranks for each token. Known/Anki/
-    // UNKNOWN colours do not hide the frequency rank.
+    const frequency = page.locator(".subjap-popover__header .subjap-popover__rank");
     await tokens.nth(0).hover();
     await expect(page.locator("#subjap-popover")).toBeVisible({ timeout: 1_000 });
-    await expect(frequency).toHaveText("Le mot le plus fréquent");
-    const infoOrder = await page.locator(".subjap-popover__freq").evaluate((frequency) => {
-      const header = frequency.closest(".subjap-popover__header");
-      const content = frequency.closest(".subjap-popover__content");
-      return Boolean(header && !content);
-    });
-    expect(infoOrder).toBe(true);
-    await expect(page.locator(".subjap-popover__reading")).toHaveCSS("font-size", "17px");
-    await expect(frequency).toHaveCSS("font-size", "13px");
+    await expect(frequency).toHaveText("Anime 1ᵉʳ · Conversation 8ᵉ");
+    await expect(page.locator(".subjap-popover__reading")).toHaveText("にほんご");
+    await expect(page.locator(".subjap-popover__reading")).toHaveCSS("font-size", "16px");
+    await expect(frequency).toHaveCSS("font-size", "12px");
 
     await hoverAnotherToken(page, tokens.nth(2));
-    await expect(frequency).toHaveText("Le mot le plus fréquent");
-
-    await hoverAnotherToken(page, tokens.nth(1));
-    await expect(frequency).toHaveText("2ᵉ mot le plus fréquent");
+    await expect(frequency).toHaveText("Anime 12 345ᵉ · Conversation 15 678ᵉ");
+    await expect(page.locator(".subjap-popover__pos")).toHaveText("Nom");
+    await expect(page.locator(".subjap-popover__mined")).toBeVisible();
+    await expect(page.locator(".subjap-popover__actions")).toBeVisible();
+    expect(await page.locator(".subjap-popover__header").evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    )).toBe(true);
 
     await hoverAnotherToken(page, tokens.nth(3));
-    await expect(frequency).toHaveText("3ᵉ mot le plus fréquent");
+    await expect(frequency).toHaveText("Anime — · Conversation 3ᵉ");
 
-    await hoverAnotherToken(page, tokens.nth(4));
-    await expect(frequency).toHaveText("500ᵉ mot le plus fréquent");
+    for (const index of [1, 4]) {
+      await hoverAnotherToken(page, tokens.nth(index));
+      await expect(page.locator(".subjap-popover__surface")).toHaveText(index === 1 ? "を" : "ます");
+      await expect(frequency).toBeEmpty();
+      await expect(frequency).toBeHidden();
+    }
   });
 
   test("avertit dans la popover quand des cartes existent déjà dans Anki", async ({ page }) => {
     await page.getByTestId("next-cue").click();
-    const existingCardNotice = page.locator(".subjap-popover__anki");
+    const existingCardNotice = page.locator(".subjap-popover__mined");
 
     await page.locator(".subjap-token").nth(2).hover();
     await expect(page.locator("#subjap-popover")).toBeVisible({ timeout: 1_000 });
-    await expect(existingCardNotice).toHaveText("Déjà dans Anki · 2 cartes");
+    await expect(existingCardNotice).toHaveText("Déjà miné ×2 · pas encore étudié");
 
     await hoverAnotherToken(page, page.locator(".subjap-token").nth(1));
     await expect(existingCardNotice).toHaveText("");
@@ -618,7 +652,8 @@ test.describe("SubJap UX fixture", () => {
     await tokens.first().hover();
     await expect(page.locator("#subjap-popover")).toBeVisible({ timeout: 1_000 });
     await expect(page.locator(".subjap-popover__surface")).toHaveText("こいつ");
-    await expect(page.locator(".subjap-popover__reading")).toHaveText("こいつ");
+    await expect(page.locator(".subjap-popover__reading")).toBeEmpty();
+    await expect(page.locator(".subjap-popover__reading")).toBeHidden();
     await expect(page.locator(".subjap-popover__dictionary")).toHaveCount(0);
     await expect(page.locator(".subjap-popover__grammar")).toHaveText("ら — suffixe pluriel");
     await expect(page.locator(".subjap-popover .subjap-token")).toHaveCount(0);
@@ -957,6 +992,7 @@ test.describe("SubJap UX fixture", () => {
       body.style.userSelect = "none";
     });
     await page.getByTestId("next-cue").click();
+    await expect(page.getByTestId("status")).toHaveAttribute("data-cue", "日本語を勉強します。");
     await page.getByTestId("mine-cue").click();
 
     const modal = page.locator("#subjap-mining-modal");

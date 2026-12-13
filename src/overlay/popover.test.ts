@@ -67,6 +67,43 @@ describe("WordPopover", () => {
     popover.destroy();
   });
 
+  it("preserves both ranks across state changes and clears stale ranks on reopening", () => {
+    const popover = new WordPopover({
+      onToggleKnown: () => undefined,
+      onToggleIgnored: () => undefined,
+      onMine: () => undefined,
+    });
+    const anchor = popover.getElement();
+    document.body.appendChild(anchor);
+    const ranks = () => anchor.querySelector(".subjap-popover__rank")?.textContent;
+    popover.show({
+      anchor, token, wordStatus: "known", ankiNoteCount: 2, ankiYoung: true,
+      frequencyRanks: { anime: 1, conversation: 12_345 },
+    });
+    const expected = "Anime 1ᵉʳ · Conversation 12\u202f345ᵉ";
+    expect(ranks()).toBe(expected);
+    expect(anchor.querySelector(".subjap-popover__mined")?.textContent).toBe("Déjà miné ×2 · en cours");
+    for (const [selector, pressed] of [
+      [".subjap-btn--toggle-known", "false"],
+      [".subjap-btn--toggle-ignored", "true"],
+    ] as const) {
+      const button = anchor.querySelector<HTMLButtonElement>(selector);
+      button?.click();
+      expect(button?.getAttribute("aria-pressed")).toBe(pressed);
+      expect(ranks()).toBe(expected);
+    }
+    popover.hide();
+    popover.show({ anchor, token, frequencyRanks: { conversation: 25 } });
+    expect(ranks()).toBe("Anime — · Conversation 25ᵉ");
+    popover.show({ anchor, token, frequencyRanks: { anime: 2, conversation: 0 } });
+    expect(ranks()).toBe("Anime 2ᵉ · Conversation —");
+    popover.show({ anchor, token, frequencyRanks: { anime: NaN, conversation: -1 } });
+    expect(ranks()).toBe("");
+    popover.show({ anchor, token });
+    expect(ranks()).toBe("");
+    popover.destroy();
+  });
+
   it("hides immediately before the mining callback starts", () => {
     let callbackPopover: WordPopover | null = null;
     const popover = new WordPopover({

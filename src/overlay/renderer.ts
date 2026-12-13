@@ -13,6 +13,7 @@ import type {
 import { DEFAULT_OPTIONS, subtitleFontSize } from "@/core/options";
 import { containsKanjiOrKatakana, toHiragana } from "@/core/kana";
 import {
+  frequencyThresholds,
   getFrequencyHighlight,
   isAllKnownOrIgnored,
   isNonLexicalToken,
@@ -31,7 +32,6 @@ const CONTAINER_ID = "subjap-overlay-container";
 const STYLE_ID = "subjap-overlay-styles";
 const SUBTITLE_FONT =
   "'IBM Plex Sans JP', 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif";
-type MiningCandidateHighlight = "relevant" | "near";
 
 // ── CSS ───────────────────────────────────────────────────────────────────
 
@@ -644,9 +644,14 @@ export class OverlayRenderer {
   private buildCueLine(rc: RenderedCue): HTMLDivElement {
     const line = document.createElement("div");
     line.className = "subjap-cue-line";
-    const candidateHighlights = this.getMiningCandidateHighlights(rc);
+    const thresholds = frequencyThresholds(this.knownWordCount, this.options.miningSelectivity);
+    const highlights = rc.spans.map((st) =>
+      st.isParenthetical || this.isNonWord(st) ? null : getFrequencyHighlight(st, thresholds),
+    );
+    const canMine = !this.runtimeUnavailable && !rc.spans.some((st) => st.isPending)
+      && isSingleMiningCandidate(highlights);
 
-    for (const st of rc.spans) {
+    for (const [index, st] of rc.spans.entries()) {
       const fragments = st.token.surface.split("\n");
       let fragmentOffset = st.token.startOffset ?? 0;
       fragments.forEach((fragment, fragmentIndex) => {
@@ -669,7 +674,7 @@ export class OverlayRenderer {
           const reading = fragments.length === 1 ? st.token.reading :
             components.map((component) => component.surface).join("") === fragment
               ? components.map((component) => component.reading).join("") : "";
-          const span = this.buildTokenSpan(st, candidateHighlights.get(st.index), fragment, reading);
+          const span = this.buildTokenSpan(st, highlights[index] ?? null, canMine, fragment, reading);
           if (fragmentIndex > 0) span.removeAttribute("tabindex");
           line.appendChild(span);
         }
@@ -702,7 +707,8 @@ export class OverlayRenderer {
 
   private buildTokenSpan(
     st: SpanToken,
-    candidateHighlight: MiningCandidateHighlight | undefined = undefined,
+    highlight: FrequencyHighlight | null,
+    canMine: boolean,
     surface = st.token.surface,
     surfaceReading = st.token.reading,
   ): HTMLSpanElement {
@@ -729,9 +735,9 @@ export class OverlayRenderer {
       span.setAttribute("role", "button");
       span.setAttribute("aria-label", `${st.token.surface} — ouvrir les détails`);
     }
-    if (candidateHighlight) {
+    if (canMine && (highlight === "relevant" || highlight === "near")) {
       span.classList.add("subjap-token--mine-candidate");
-      span.classList.add(`subjap-token--mine-candidate--${candidateHighlight}`);
+      span.classList.add(`subjap-token--mine-candidate--${highlight}`);
     }
 
     if (this.runtimeUnavailable) {
@@ -742,13 +748,6 @@ export class OverlayRenderer {
     if (isNonWord || interactionUnavailable || st.isParenthetical) {
       span.classList.add("subjap-neutral");
     } else {
-      const highlight = getFrequencyHighlight(
-        st.wordState,
-        st.frequencyRank,
-        this.knownWordCount,
-        // A word set aside is grey like a mined one until its card exists.
-        (st.ankiNoteCount ?? 0) + (st.minedLater ? 1 : 0),
-      );
       if (highlight === "known" || highlight === "ignored") {
         span.classList.add("subjap-known");
         if (highlight === "known" && st.wordState?.young && this.options.markYoungWords) {
@@ -783,35 +782,6 @@ export class OverlayRenderer {
     }
 
     return span;
-  }
-
-  private getMiningCandidateHighlights(
-    rc: RenderedCue,
-  ): Map<number, MiningCandidateHighlight> {
-    if (this.runtimeUnavailable || rc.spans.some((span) => span.isPending)) {
-      return new Map();
-    }
-    const highlights: Array<FrequencyHighlight | null> = rc.spans.map((st) => {
-      if (st.isParenthetical || this.isNonWord(st)) return null;
-      return getFrequencyHighlight(
-        st.wordState,
-        st.frequencyRank,
-        this.knownWordCount,
-        // A word set aside is grey like a mined one until its card exists.
-        (st.ankiNoteCount ?? 0) + (st.minedLater ? 1 : 0),
-      );
-    });
-    if (!isSingleMiningCandidate(highlights)) return new Map();
-
-    return new Map(
-      rc.spans
-        .flatMap((st, index) => {
-          const highlight = highlights[index];
-          return highlight === "relevant" || highlight === "near"
-            ? [[st.index, highlight]]
-            : [];
-        })
-    );
   }
 
   private isNonWord(st: SpanToken): boolean {

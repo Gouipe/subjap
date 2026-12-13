@@ -12,8 +12,8 @@
    en deux groupes. **Configuration** (1–4) : dictionnaire, Anki, affichage,
    mots déjà connus. **Découverte** (5–9), avec **← Précédent** sur les
    slides 6 à 9 : la page **Les couleurs des mots** donne la
-   légende des sous-titres : gris (inconnu), vert et bleu (à miner, selon le rang de
-   fréquence, seulement si c’est le seul inconnu de la phrase), blanc pointillé
+   légende des sous-titres : gris (inconnu), vert et bleu (à miner, selon les deux
+   classements, seulement si c’est le seul inconnu de la phrase), blanc pointillé
    (en cours) et blanc (connu). Si Anki n’est pas connecté, un encadré rappelle que
    **Miner** ne crée alors pas de carte à réviser. Le slide **Miner un mot**
    montre le survol d’un mot du sous-titre puis le bouton **Miner**, et
@@ -142,17 +142,47 @@ acquis. Les choix manuels dans SubJap et les mots ignorés restent prioritaires.
 La synchronisation a lieu à l’ouverture de Netflix, au retour sur l’onglet et
 toutes les deux minutes, avec Anki ouvert. La popup seule ne la déclenche pas.
 
+### Choisir les mots à miner
+
+Survolez un mot pour comparer **Anime** (sous-titres japonais de Jiten)
+et **Conversation** (conversations quotidiennes du CEJC du NINJAL).
+Le rang 1 désigne le mot le plus fréquent de chaque liste. Un tiret signifie
+que le rang est indisponible. Si les deux manquent, la ligne disparaît.
+Les classements sont les mêmes sur tous les lecteurs, même pour les mots connus.
+Certains mots proches partagent une entrée dans le CEJC, tandis que Jiten peut
+distinguer leurs graphies.
+
+SubJap souligne le seul mot inconnu de la phrase en **vert** s’il est
+fréquent dans les deux listes. Sinon, il le souligne en **bleu** s’il est
+très fréquent dans au moins une liste. Les autres inconnus restent gris.
+
+Dans la fenêtre SubJap, ouvrez **Affichage → Sélectivité du mining**.
+**Équilibrée** est le réglage initial. Choisissez **Stricte** pour moins
+de suggestions ou **Souple** pour davantage. Les seuils augmentent avec votre
+nombre de mots connus. Par exemple, avec 2 000 mots connus en mode équilibré,
+le vert demande deux rangs dans les 3 000 premiers. À défaut, un seul rang
+dans les 1 500 premiers suffit pour le bleu. Changer de réglage laisse les
+rangs et les cartes Anki intacts.
+
+Anime est fourni avec l’extension. SubJap télécharge la liste Conversation
+directement auprès du NINJAL une fois par profil sur chaque PC, puis la
+réutilise hors ligne. Pendant le téléchargement ou en cas d’échec, Anime
+peut déjà donner du bleu. Cliquez sur **Réessayer** dans la fenêtre SubJap
+si les fréquences de conversation sont indisponibles. Retrouvez les sources
+dans **Options → Données**.
+
 ### Indiquer les mots déjà connus
 
 Pour ne pas partir de zéro, la dernière étape de l’assistant et la section
 **Mots déjà connus** des Options (bouton **Trier les mots fréquents**)
-proposent les mots les plus fréquents des sous-titres par lots de 20, un par
+proposent les mots de la liste de fréquence JPDB par lots de 20, un par
 ligne, tous cochés. Décocher ceux qu’on ne connaît pas (le sens apparaît au
 survol), puis **Valider et passer au lot suivant** : les mots cochés deviennent connus
 comme avec **Connu**, les décochés restent à miner et ne sont plus
 proposés. Particules, auxiliaires et interjections ne sont pas proposés. Les mots qui ont déjà un état ou une
 carte Anki sont sautés, après une synchronisation Anki si Anki est ouvert.
-SubJap reprend là où on s’était arrêté. Tant que
+SubJap reprend là où on s’était arrêté. Les graphies kana et kanji proposées
+ensemble comptent pour un seul mot connu. Tant que
 le compteur est sous 100 mots connus, la popup affiche un lien vers cette
 section.
 
@@ -162,11 +192,10 @@ de raccourcis, sous-titres natifs inchangés. L’effet est immédiat dans les
 onglets ouverts, sans rechargement, et l’icône affiche **OFF** jusqu’à la
 réactivation.
 
-Chaque profil de navigateur possède sa propre base locale : SubJap peut être
-utilisé dans plusieurs navigateurs ou profils, mais leurs états de vocabulaire
-ne se synchronisent pas entre eux. Les décisions manuelles ne sont donc pas
-partagées. Les états provenant d’Anki peuvent être réimportés dans chaque profil
-lors d’une synchronisation, si AnkiConnect y est accessible.
+Chaque profil de navigateur possède sa propre base locale. Pour garder des
+vocabulaires distincts, utilisez des comptes de synchronisation différents
+ou désactivez la synchronisation des extensions. Les états provenant d’Anki
+dépendent de la collection accessible depuis chaque profil.
 
 Le réglage **Phrases connues** (popup et Options) agit sur les phrases dont
 tous les mots sont connus ou ignorés :
@@ -372,9 +401,7 @@ de révision (Chrome doit être ouvert avec l’extension). Cliquer sur le paren
 `日本語::Vocabulaire` pour une session commune, ou sur `Production` seule
 lorsqu’il est possible de répondre à voix haute.
 
-Couleurs : un mot n’est coloré que s’il est à miner, c’est-à-dire le seul mot
-non blanc de sa phrase — vert s’il est très fréquent, bleu s’il l’est un peu
-moins, souligné d’un trait continu de sa couleur. Un mot `LEARNING` ou déjà
+Un mot mis de côté, marqué `LEARNING` ou déjà
 présent dans Anki mais pas encore acquis compte comme inconnu : il empêche la
 coloration. Les autres inconnus sont seulement grisés, si bien que le blanc se
 lit comme « compris » ; `KNOWN` et `IGNORED` sont blancs sans trait. Un mot
@@ -384,8 +411,8 @@ fin pointillé, pour le remarquer en contexte ; il compte comme connu et
 n’empêche pas la coloration. Le pointillé disparaît quand la carte devient
 mûre, si le mot est tagué `KNOWN` ou marqué **Connu** dans SubJap. Il se
 désactive dans les Options, **Affichage des sous-titres** → **Pointiller les
-mots en cours**. La popover affiche toujours le rang disponible et le nombre
-de cartes Anki existantes, suivi de « en cours » le cas échéant.
+mots en cours**. La fiche du mot conserve les rangs disponibles et signale les
+cartes existantes par « Déjà miné », avec leur nombre en cas de doublon.
 
 ### Utiliser SubJap sur plusieurs PC
 

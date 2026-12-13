@@ -30,7 +30,7 @@ function renderedCue(): RenderedCue {
           partOfSpeech: ["助詞"],
         },
         wordState: null,
-        frequencyRank: 1,
+        frequencyRanks: { anime: 1, conversation: 1 },
       },
     ],
   };
@@ -82,8 +82,8 @@ describe("OverlayRenderer", () => {
     );
 
     const cue = renderedCue();
-    cue.spans[0]!.frequencyRank = 1;
-    cue.spans[1]!.frequencyRank = 1;
+    cue.spans[0]!.frequencyRanks = { anime: 1, conversation: 1 };
+    cue.spans[1]!.frequencyRanks = { anime: 1, conversation: 1 };
     const overlay = new OverlayRenderer(video);
     overlay.setKnownWordCount(2);
     overlay.updateCues([cue]);
@@ -101,14 +101,14 @@ describe("OverlayRenderer", () => {
     overlay.destroy();
   });
 
-  it("encadre le seul mot vert ou bleu quand la phrase n’a aucun orange", () => {
+  it("souligne le candidat seulement s’il est le seul inconnu", () => {
     vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
 
     const video = document.createElement("video");
     document.body.appendChild(video);
     const cue = renderedCue();
-    cue.spans[1]!.frequencyRank = 1;
+    cue.spans[1]!.frequencyRanks = { anime: 1, conversation: 1 };
     const overlay = new OverlayRenderer(video);
     overlay.setKnownWordCount(1);
     overlay.updateCues([cue]);
@@ -132,7 +132,7 @@ describe("OverlayRenderer", () => {
         surface: "遠い",
         lemma: "遠い",
       },
-      frequencyRank: 999,
+      frequencyRanks: { anime: 9_999 },
     });
     overlay.updateCues([cue]);
     tokens = document.querySelectorAll(".subjap-token--mine-candidate");
@@ -159,7 +159,7 @@ describe("OverlayRenderer", () => {
           reading: "はっぴょう",
         },
         wordState: null,
-        frequencyRank: 1,
+        frequencyRanks: { anime: 1, conversation: 1 },
       },
       {
         ...cue.spans[1]!,
@@ -172,7 +172,7 @@ describe("OverlayRenderer", () => {
           partOfSpeech: ["記号"],
         },
         wordState: null,
-        frequencyRank: undefined,
+        frequencyRanks: undefined,
       },
     ];
     const overlay = new OverlayRenderer(video);
@@ -193,7 +193,33 @@ describe("OverlayRenderer", () => {
     overlay.destroy();
   });
 
-  it("affiche les états Anki explicites en violet, orange et blanc", () => {
+  it("réévalue le seul inconnu si la sélectivité, le compteur ou la carte change", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+    const video = document.createElement("video");
+    document.body.appendChild(video);
+    const cue = renderedCue();
+    const [known, candidate] = cue.spans;
+    if (!known || !candidate) throw new Error("Expected fixture spans");
+    known.wordState = { key: "日本語", status: "known", source: "import", young: true };
+    candidate.frequencyRanks = { anime: 450, conversation: 1_200 };
+    cue.spans.push({ ...candidate, index: 2, isParenthetical: true });
+    const overlay = new OverlayRenderer(video, { miningSelectivity: "strict" });
+    overlay.updateCues([cue]);
+    const count = (selector: string) => document.querySelectorAll(selector).length;
+    expect(count(".subjap-token--mine-candidate")).toBe(0);
+    overlay.setOptions({ miningSelectivity: "balanced" });
+    expect(count(".subjap-token--mine-candidate--near")).toBe(1);
+    expect(count(".subjap-young")).toBe(1);
+    overlay.setKnownWordCount(200);
+    expect(count(".subjap-token--mine-candidate--relevant")).toBe(1);
+    candidate.minedLater = true;
+    overlay.updateCues([cue]);
+    expect(count(".subjap-token--mine-candidate")).toBe(0);
+    expect(count(".subjap-learning")).toBe(1);
+    overlay.destroy();
+  });
+
+  it("affiche les états Anki explicites", () => {
     vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     const video = document.createElement("video");

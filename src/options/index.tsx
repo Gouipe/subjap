@@ -608,12 +608,12 @@ function KnownWordsTriage(props: {
             </div>
           )}
           {items.length === 0 ? (
-            <p style={s.muted}>Toute la liste de fréquence a été triée.</p>
+            <p style={s.muted}>Toute la liste de fréquence JPDB a été triée.</p>
           ) : (
             <>
               <div style={s.triageHeader}>
                 <span style={s.triageProgress}>
-                  Les {items.length} mots les plus fréquents pas encore marqués comme connus
+                  Liste de fréquence JPDB · {items.length} mot{items.length > 1 ? "s" : ""} à trier
                 </span>
                 <button
                   type="button"
@@ -1145,9 +1145,9 @@ function OnboardingWizard(props: {
               単語
             </span>
             <div>
-              <div style={s.lifecycleTitle}>À miner, très fréquent</div>
+              <div style={s.lifecycleTitle}>À miner en priorité</div>
               <div style={s.legendText}>
-                Son rang de fréquence est inférieur à votre nombre de mots connus.
+                Mot fréquent dans les anime et en conversation.
               </div>
             </div>
 
@@ -1157,9 +1157,9 @@ function OnboardingWizard(props: {
               単語
             </span>
             <div>
-              <div style={s.lifecycleTitle}>À miner, un peu moins fréquent</div>
+              <div style={s.lifecycleTitle}>À miner selon vos envies</div>
               <div style={s.legendText}>
-                Il fait partie des 300 mots suivants de la liste de fréquence.
+                Mot très fréquent dans une seule des deux listes.
               </div>
             </div>
 
@@ -1187,6 +1187,7 @@ function OnboardingWizard(props: {
 
           <p style={s.mutedSmall}>
             Le vert et le bleu n’apparaissent que si c’est le seul mot inconnu de la phrase.
+            Ajustez la sélectivité du mining dans la fenêtre SubJap pour voir plus ou moins de suggestions.
           </p>
 
           {!anki?.connected && (
@@ -2023,6 +2024,23 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
           </Section>
 
           <Section title="Données" id="donnees">
+            <Row
+              label="Fréquences des mots"
+              hint="Anime utilise les 20 000 premiers rangs de Jiten, convertis en TSV. Conversation utilise le CEJC du NINJAL, téléchargé une fois sur ce PC."
+            >
+              <div>
+                <a href="https://jiten.moe/frequency-dictionaries" target="_blank" rel="noreferrer" style={s.link}>
+                  Jiten Anime
+                </a>{" · "}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style={s.link}>
+                  CC BY-SA 4.0
+                </a>
+                <br />
+                <a href="https://www2.ninjal.ac.jp/conversation/cejc/cejc-wc.html" target="_blank" rel="noreferrer" style={s.link}>
+                  NINJAL · CEJC 2022.09
+                </a>
+              </div>
+            </Row>
             <Row
               label="Synchronisation entre PC"
               hint="Connu, Ignorer, le tri des mots fréquents et l’affichage suivent votre compte Google. Chrome doit y être connecté, avec la synchronisation des extensions activée."

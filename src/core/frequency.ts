@@ -1,6 +1,6 @@
-import type { SpanToken, Token, WordState } from "./types";
+import type { FrequencyRanks, MiningSelectivity, SpanToken, Token, WordState } from "./types";
 
-export const NEAR_FREQUENCY_WINDOW = 300;
+export const CONVERSATION_STATUS_KEY = "subjap_conversation_status";
 
 export type FrequencyHighlight =
   | "known"
@@ -24,79 +24,6 @@ export function isNonLexicalToken(
     token.partOfSpeech.includes("補助記号") ||
     NON_LEXICAL_SURFACE.test(token.surface)
   );
-}
-
-/** Separates a kanji spelling from its reading in a `frequency:batch` term. */
-export const FREQUENCY_READING_SEPARATOR = "\t";
-
-const HAS_KANJI = /\p{Script=Han}/u;
-
-/**
- * Spellings whose UniDic reading is a fixed guess, not read from context:
- * 私 always comes out わたくし (3050th), though mostly heard わたし (32nd).
- */
-const CONTEXT_FREE_READINGS = new Set(["私"]);
-
-/** A kanji spelling is ranked under its reading: 未だ read いまだ is not まだ. */
-function withReading(form: string, reading: string): string {
-  return reading && HAS_KANJI.test(form) && !CONTEXT_FREE_READINGS.has(form)
-    ? `${form}${FREQUENCY_READING_SEPARATOR}${reading}`
-    : form;
-}
-
-/** ずる verb → its じる form (信ずる → 信じる, しんずる → しんじる). */
-function jiruForm(form: string): string | null {
-  return form.length > 2 && form.endsWith("ずる") ? `${form.slice(0, -2)}じる` : null;
-}
-
-type FrequencyToken = Pick<
-  Token,
-  "surface" | "reading" | "dictionaryReading" | "dictionaryForm" | "canonicalKey" | "lemma"
->;
-
-/**
- * The terms a token's rank is looked up under. Lexical terms: its lexeme and
- * its written dictionary form, the latter with its reading, plus the じる form
- * of a ずる verb (UniDic gives 信ずる for 信じられない, the list ranks 信じる).
- * The reading belongs to the written form, so the lexeme goes without it
- * (UniDic files なれる under 成る). The surface form only stands in when no
- * lexical term is ranked.
- */
-export function frequencyLookupTerms(token: FrequencyToken): {
-  lexical: string[];
-  surface: string;
-} {
-  const lexeme = token.canonicalKey ?? token.lemma;
-  const dictionaryForm = token.dictionaryForm ?? token.lemma;
-  // An uninflected word keeps the reading heard in the subtitle: UniDic's
-  // dictionary reading of 私 is わたくし (3050th), not わたし (32nd).
-  const reading =
-    (token.surface === dictionaryForm ? token.reading : "") || token.dictionaryReading || "";
-  const formTerm = withReading(dictionaryForm, reading);
-  const lexical = lexeme === dictionaryForm ? [formTerm] : [lexeme, formTerm];
-  for (const form of [lexeme, dictionaryForm]) {
-    const jiru = jiruForm(form);
-    if (jiru) lexical.push(withReading(jiru, jiruForm(reading) ?? reading));
-  }
-  return {
-    lexical: [...new Set(lexical)],
-    surface: withReading(token.surface, token.reading ?? ""),
-  };
-}
-
-/**
- * A token's rank: the best of its lexical terms, since UniDic files a kana word
- * under kanji (いい → 良い: 139th, いい: 33rd), else its surface form's.
- */
-export function bestFrequencyRank(
-  ranks: Readonly<Record<string, number>>,
-  token: FrequencyToken,
-): number | undefined {
-  const { lexical, surface } = frequencyLookupTerms(token);
-  const found = lexical
-    .map((term) => ranks[term])
-    .filter((rank): rank is number => typeof rank === "number");
-  return found.length > 0 ? Math.min(...found) : ranks[surface];
 }
 
 /**
@@ -184,34 +111,48 @@ export function isSingleMiningCandidate(
   return candidateCount === 1;
 }
 
-/**
- * Classify a token for the subtitle overlay.
- *
- * Known words intentionally stay neutral/white: frequency colours are only
- * learning hints for words the learner has not marked as known. Existing
- * cards are highlighted separately so that a word already in Anki is never
- * mistaken for a high-priority word that still needs a card.
- */
-export function getFrequencyHighlight(
-  wordState: WordState | null,
-  frequencyRank: number | undefined,
+export interface FrequencyThresholds {
+  both: number;
+  either: number;
+}
+
+const SELECTIVITY_PERCENT = { strict: 70, balanced: 100, relaxed: 150 };
+
+/** A starter vocabulary gives useful hints even before the first triage. */
+export function frequencyThresholds(
   knownWordCount: number,
-  ankiNoteCount = 0,
-): FrequencyHighlight {
-  if (wordState?.status === "known") return "known";
-  if (wordState?.status === "ignored") return "ignored";
-  if (wordState?.status === "learning") return "learning";
-  if (ankiNoteCount > 0) return "learning";
-  if (
-    frequencyRank == null ||
-    !Number.isFinite(frequencyRank) ||
-    frequencyRank < 1 ||
-    !Number.isFinite(knownWordCount) ||
-    knownWordCount < 0
-  ) {
-    return "unknown";
+  selectivity: MiningSelectivity,
+): FrequencyThresholds {
+  if (!Number.isSafeInteger(knownWordCount) || knownWordCount < 0) {
+    return { both: 0, either: 0 };
   }
-  if (frequencyRank <= knownWordCount) return "relevant";
-  if (frequencyRank <= knownWordCount + NEAR_FREQUENCY_WINDOW) return "near";
+  const both = Math.floor(((1_000 + knownWordCount) * SELECTIVITY_PERCENT[selectivity]) / 100);
+  return { both, either: Math.floor(both / 2) };
+}
+
+export function isFrequencyRank(rank: number | undefined): rank is number {
+  return rank !== undefined && Number.isSafeInteger(rank) && rank >= 1;
+}
+
+/** An unranked word in one list can still be very common in the other. */
+function rankHighlight(
+  ranks: FrequencyRanks | undefined,
+  { both, either }: FrequencyThresholds,
+): FrequencyHighlight {
+  const anime = isFrequencyRank(ranks?.anime) ? ranks.anime : Infinity;
+  const conversation = isFrequencyRank(ranks?.conversation) ? ranks.conversation : Infinity;
+  if (anime <= both && conversation <= both) return "relevant";
+  if (anime <= either || conversation <= either) return "near";
   return "unknown";
+}
+
+/** Known and ignored stay white. An existing or pending card blocks mining. */
+export function getFrequencyHighlight(
+  span: Pick<SpanToken, "wordState" | "frequencyRanks" | "ankiNoteCount" | "minedLater">,
+  thresholds: FrequencyThresholds,
+): FrequencyHighlight {
+  const status = span.wordState?.status;
+  if (status === "known" || status === "ignored") return status;
+  if (status === "learning" || (span.ankiNoteCount ?? 0) > 0 || span.minedLater) return "learning";
+  return rankHighlight(span.frequencyRanks, thresholds);
 }

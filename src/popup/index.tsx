@@ -15,8 +15,10 @@ import {
   SUBTITLE_SCALE_MIN,
 } from "@/core/options";
 import { isSubJapEnabled, setSubJapEnabled } from "@/core/enabled";
+import { CONVERSATION_STATUS_KEY } from "@/core/frequency";
 import type {
   KnownSentenceSubtitles,
+  MiningSelectivity,
   OverlayOptions,
   SecondarySubtitleLanguage,
 } from "@/core/types";
@@ -76,7 +78,7 @@ interface DictStatus {
   installed: boolean;
 }
 
-type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana">;
+type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana" | "miningSelectivity">;
 
 const SUBTITLE_SCALE_STEP = 10;
 /** Below this many known words, the popup points to the known-word triage. */
@@ -93,16 +95,16 @@ const EMPTY_LOCAL_SUBTITLES: Record<LocalSubtitleRole, LocalSubtitleRecord | nul
 const JIMAKU_PLAYERS = ["artplayer", "vidstack", "netflix"];
 const WORD_COLOR_GUIDE = [
   {
-    word: "大切",
+    word: "連絡",
     color: "#78d6a3",
     underline: "2px solid #78d6a3",
-    label: "À miner, très fréquent",
+    label: "Fréquent dans les anime et en conversation",
   },
   {
-    word: "便利",
+    word: "覚悟",
     color: "#55b8ff",
     underline: "2px solid #55b8ff",
-    label: "À miner, fréquent",
+    label: "Très fréquent dans une seule des deux listes",
   },
   {
     word: "難しい",
@@ -174,6 +176,58 @@ function OffsetRow(props: {
       >
         <span style={styles.resetGlyph}>↺</span>
       </button>
+    </div>
+  );
+}
+
+/** The conversation list installs once per device, independently of JMdict. */
+function ConversationStatus(): JSX.Element | null {
+  const [status, setStatus] = useState<"loading" | "ready" | "error" | null>(null);
+
+  useEffect(() => {
+    let changed = false;
+    const apply = (value: unknown) =>
+      setStatus(value === "ready" || value === "error" ? value : "loading");
+    const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      const change = changes[CONVERSATION_STATUS_KEY];
+      if (area !== "local" || !change) return;
+      changed = true;
+      apply(change.newValue);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    void chrome.storage.local.get(CONVERSATION_STATUS_KEY).then(
+      (stored) => {
+        if (!changed) apply(stored[CONVERSATION_STATUS_KEY]);
+      },
+      () => {
+        if (!changed) setStatus("error");
+      },
+    );
+    return () => chrome.storage.onChanged.removeListener(onChange);
+  }, []);
+
+  async function retry(): Promise<void> {
+    setStatus("loading");
+    const result = await sendMessage("frequency:install", {}).catch(() => null);
+    // A storage update may have already confirmed the installation.
+    setStatus((current) => current === "ready" || result?.ready ? "ready" : "error");
+  }
+
+  if (!status || status === "ready") return null;
+  return (
+    <div role="status" style={{ ...styles.cardRow, ...styles.disclosureContent }}>
+      {status === "loading" ? (
+        <span style={styles.audioHint}>Chargement des fréquences de conversation…</span>
+      ) : (
+        <>
+          <span style={{ ...styles.audioHint, color: "var(--sj-danger)" }}>
+            Fréquences de conversation indisponibles.
+          </span>
+          <button type="button" style={styles.secondaryButton} onClick={() => void retry()}>
+            Réessayer
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -258,6 +312,7 @@ const Popup: React.FC = () => {
     setDisplay({
       subtitleScale: optionsResult.subtitleScale,
       showFurigana: optionsResult.showFurigana,
+      miningSelectivity: optionsResult.miningSelectivity,
     });
     setConnected(true);
     setError(null);
@@ -1336,6 +1391,21 @@ const Popup: React.FC = () => {
                 onChange={(next) => void updateDisplay({ showFurigana: next })}
               />
             </div>
+            <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
+              <span>Sélectivité du mining</span>
+              <select
+                style={{ ...styles.select, width: 156 }}
+                value={display.miningSelectivity}
+                onChange={(event) =>
+                  void updateDisplay({ miningSelectivity: event.target.value as MiningSelectivity })
+                }
+              >
+                <option value="strict">Stricte</option>
+                <option value="balanced">Équilibrée</option>
+                <option value="relaxed">Souple</option>
+              </select>
+            </label>
+            <ConversationStatus />
           </div>
         </>
       )}
@@ -1387,7 +1457,8 @@ const Popup: React.FC = () => {
           <section style={styles.guideSection}>
             <h2 style={styles.guideHeading}>Couleurs des mots</h2>
             <p style={styles.guideHint}>
-              Seul le mot à miner est coloré : l’unique inconnu de sa phrase.
+              Un mot à miner apparaît en couleur s’il est le seul inconnu de la phrase.
+              Choisissez « Stricte » pour voir moins de suggestions ou « Souple » pour en voir davantage.
             </p>
             <div style={styles.guideColorList}>
               {WORD_COLOR_GUIDE.map((item) => (

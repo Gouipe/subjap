@@ -11,11 +11,12 @@ import {
 import { MiningModal } from "../../src/mining/modal";
 import { groupTokens } from "../../src/tokenizer/group";
 import { createTokenizer } from "../../src/tokenizer";
-import { mergeFrequencyRanks } from "../../src/dictionary/frequency";
 import { markParentheticalTokens, normalizeCueText } from "../../src/subtitles";
 import { tokenCanonicalKey, tokenLookupTerms } from "../../src/core/types";
 import type {
   DictionaryEntry,
+  FrequencyRanks,
+  MiningSelectivity,
   RenderedCue,
   SubtitleCue,
   SubtitleTranslation,
@@ -28,6 +29,7 @@ const stage = document.querySelector<HTMLDivElement>("#stage")!;
 const nativeSubtitles = document.querySelector<HTMLDivElement>("#timedtext")!;
 const status = document.querySelector<HTMLDivElement>("#status")!;
 const furiganaToggle = document.querySelector<HTMLInputElement>("#furigana")!;
+const selectivity = document.querySelector<HTMLSelectElement>("#mining-selectivity")!;
 const hideSecondaryWhenKnownToggle = document.querySelector<HTMLInputElement>(
   "#hide-secondary-when-known",
 )!;
@@ -50,34 +52,19 @@ let overlay: OverlayRenderer | null = null;
 let currentVideo: HTMLVideoElement | null = null;
 let currentCues: SubtitleCue[] = [];
 let currentTranslation: SubtitleTranslation | null = null;
-// One known word gives deterministic green/blue/orange frequency bands.
 let knownLemmas = new Set<string>(["日本語"]);
 let ignoredLemmas = new Set<string>();
 let unknownLemmas = new Set<string>();
-const frequencyRanks = new Map<string, number>(
-  mergeFrequencyRanks(
-    [
-      { key: "日本語", rank: 1 },
-      { key: "を", rank: 8 },
-      { key: "勉強", rank: 12 },
-      { key: "する", rank: 3 },
-      { key: "し", rank: 3 },
-      { key: "ます", rank: 500 },
-      { key: "やばい", rank: 4 },
-      { key: "発表", rank: 1 },
-    ],
-    [
-      { key: "日本語", rank: 8 },
-      { key: "を", rank: 2 },
-      { key: "勉強", rank: 1 },
-      { key: "する", rank: 20 },
-      { key: "し", rank: 20 },
-      { key: "ます", rank: 900 },
-      { key: "やばい", rank: 10 },
-      { key: "発表", rank: 1 },
-    ],
-  ).map(({ key, rank }) => [key, rank] as const),
-);
+// Synthetic ranks exercise the real renderer and popover without any network.
+// As in the extension, isolated particles and auxiliaries receive no rank.
+const ranksByLemma = new Map<string, FrequencyRanks>([
+  ["日本語", { anime: 1, conversation: 8 }],
+  ["勉強", { anime: 12_345, conversation: 15_678 }],
+  ["する", { conversation: 3 }],
+  ["やばい", { anime: 4 }],
+  ["会話", { anime: 450, conversation: 1_200 }],
+  ["発表", { anime: 32, conversation: 1 }],
+]);
 const ankiNoteCounts = new Map<string, number>([["勉強", 2]]);
 let hoverTimer: ReturnType<typeof setTimeout> | null = null;
 let hideTimer: ReturnType<typeof setTimeout> | null = null;
@@ -227,7 +214,10 @@ const tokens: Token[] = [
   { surface: "ます", lemma: "ます", reading: "ます", partOfSpeech: ["助動詞"] },
   { surface: "。", lemma: "。", reading: "。", partOfSpeech: ["記号"] },
 ];
-const candidateTokens = tokens.slice(0, 2);
+const candidateTokens: Token[] = [
+  tokens[0]!,
+  { surface: "会話", lemma: "会話", reading: "カイワ", partOfSpeech: ["名詞"] },
+];
 const greenWhiteTokens: Token[] = [
   tokens[0]!,
   { surface: "発表", lemma: "発表", reading: "ハッピョウ", partOfSpeech: ["名詞"] },
@@ -388,7 +378,7 @@ function renderedCue(cue: SubtitleCue): RenderedCue {
       isParenthetical: parentheticalFlags[index],
       wordState: fixtureWordState(token),
       ankiNoteCount: tokenAnkiNoteCount(token),
-      frequencyRank: frequencyRanks.get(token.lemma),
+      frequencyRanks: ranksByLemma.get(token.lemma),
     })),
   };
 }
@@ -404,6 +394,7 @@ function ensureOverlay(): OverlayRenderer | null {
   if (!overlay) {
     overlay = new OverlayRenderer(video, {
       showFurigana: furiganaToggle.checked,
+      miningSelectivity: selectivity.value as MiningSelectivity,
       knownSentenceSubtitles: hideSecondaryWhenKnownToggle.checked ? "hide-translation" : "show",
     });
     currentVideo = video;
@@ -494,13 +485,12 @@ const popoverCallbacks = {
 function showPopoverForToken(anchor: HTMLElement, token: Token): void {
   const entry = dictionaryEntries.get(token.lemma) ?? null;
   const currentStatus = fixtureWordState(token)?.status ?? null;
-  const frequencyRank = frequencyRanks.get(token.lemma);
   showPopover({
     anchor,
     token,
     entry,
     wordStatus: currentStatus,
-    frequencyRank,
+    frequencyRanks: ranksByLemma.get(token.lemma),
     ankiNoteCount: tokenAnkiNoteCount(token),
   });
 }
@@ -556,7 +546,7 @@ document.querySelector<HTMLButtonElement>("#next")!.addEventListener("click", ()
 document.querySelector<HTMLButtonElement>("#candidate")!.addEventListener("click", () => {
   activeTokens = candidateTokens;
   currentTranslation = null;
-  nativeSubtitles.replaceChildren(nativeLine("日本語を", "12", "16"));
+  nativeSubtitles.replaceChildren(nativeLine("日本語会話", "12", "16"));
 });
 
 document.querySelector<HTMLButtonElement>("#green-white")!.addEventListener("click", () => {
@@ -932,6 +922,10 @@ document.querySelector<HTMLButtonElement>("#swap")!.addEventListener("click", ()
 
 furiganaToggle.addEventListener("change", () => {
   overlay?.setOptions({ showFurigana: furiganaToggle.checked });
+});
+
+selectivity.addEventListener("change", () => {
+  overlay?.setOptions({ miningSelectivity: selectivity.value as MiningSelectivity });
 });
 
 hideSecondaryWhenKnownToggle.addEventListener("change", () => {

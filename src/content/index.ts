@@ -28,12 +28,11 @@ import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { dictionaryReadingForToken } from "@/dictionary/match";
 import { lookupTokenDictionaryEntry } from "@/dictionary/token-lookup";
 import {
-  bestFrequencyRank,
+  CONVERSATION_STATUS_KEY,
   effectiveWordState,
-  frequencyLookupTerms,
   isDefaultIgnoredToken,
-  isFunctionWordToken,
 } from "@/core/frequency";
+import { frequencyTerm } from "@/core/frequency-term";
 import { MiningModal, VideoAudioCapture } from "@/mining";
 import { captureCleanFrame } from "@/mining/capture";
 import { PlaybackClock } from "@/mining/playback-clock";
@@ -115,6 +114,7 @@ import {
 import type {
   DictionaryEntry,
   EpisodeContext,
+  FrequencyRanks,
   OverlayOptions,
   PlatformAdapter,
   RenderedCue,
@@ -356,8 +356,8 @@ const minedLaterByLemma = new LRUCache<string, boolean>(1_000);
 /** lemma → aliases already resolved into the caches above. */
 const queriedAliasesByLemma = new LRUCache<string, Set<string>>(1_000);
 
-/** Cached frequency ranks avoid repeating IndexedDB reads for recurring words. */
-const frequencyRankByTerm = new LRUCache<string, number | null>(2_000);
+/** Includes misses. A change to the installed sources invalidates both. */
+const frequencyRanksByTerm = new LRUCache<string, FrequencyRanks | null>(2_000);
 
 /** Successful compound matches are reused when subtitle cues repeat. */
 const dictionaryCompoundByTerm = new LRUCache<string, DictionaryEntry[]>(1_000);
@@ -506,29 +506,35 @@ async function syncKnownWordsFromAnki(force = false): Promise<void> {
 }
 
 async function getFrequencyRanks(
-  terms: string[],
-): Promise<Record<string, number>> {
-  const uniqueTerms = [...new Set(terms.filter(Boolean))];
-  const missing = uniqueTerms.filter((term) => !frequencyRankByTerm.has(term));
-  if (missing.length > 0) {
+  tokens: Token[],
+  revision: number,
+): Promise<Map<Token, FrequencyRanks>> {
+  const terms = new Map<Token, string>();
+  const missing = new Set<string>();
+  for (const token of tokens) {
+    const term = frequencyTerm(token);
+    if (!term) continue;
+    terms.set(token, term);
+    if (!frequencyRanksByTerm.has(term)) missing.add(term);
+  }
+  if (missing.size > 0) {
     try {
-      const result = await sendMessage("frequency:batch", { terms: missing });
-      for (const term of missing) {
-        frequencyRankByTerm.set(term, result.ranks[term] ?? null);
-      }
+      const { ranks } = await sendMessage("frequency:batch", { terms: [...missing] });
+      // A late anime-only reply must not overwrite data obtained after installation.
+      if (revision !== cueRevision) return new Map();
+      for (const term of missing) frequencyRanksByTerm.set(term, ranks[term] ?? null);
     } catch (err: unknown) {
       console.warn("[SubJap] frequency:batch failed:", err);
       handleRuntimeError(err);
-      for (const term of missing) frequencyRankByTerm.set(term, null);
     }
   }
 
-  return Object.fromEntries(
-    uniqueTerms.flatMap((term) => {
-      const rank = frequencyRankByTerm.get(term);
-      return rank == null ? [] : [[term, rank]];
-    }),
-  );
+  const result = new Map<Token, FrequencyRanks>();
+  for (const [token, term] of terms) {
+    const ranks = frequencyRanksByTerm.get(term);
+    if (ranks) result.set(token, ranks);
+  }
+  return result;
 }
 
 /** Nominal compounds (日本語学校), then expressions built on them (空気を読む). */
@@ -822,7 +828,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   const buildRenderedCues = (
     cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
     pending: boolean,
-    frequencyRanks: Record<string, number> = {},
+    frequencyRanks?: ReadonlyMap<Token, FrequencyRanks>,
   ): {
     rendered: RenderedCue[];
     registry: Map<number, { cue: SubtitleCue; token: Token }>;
@@ -851,9 +857,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
           isParenthetical: parentheticalFlags[tokenIndex],
           ankiNoteCount,
           minedLater,
-          frequencyRank: isFunctionWordToken(token)
-            ? undefined
-            : bestFrequencyRank(frequencyRanks, token),
+          frequencyRanks: frequencyRanks?.get(token),
         };
       });
       rendered.push({ cue, spans });
@@ -939,21 +943,13 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
 async function loadVocabularyMetadata(
   tokens: Token[],
   revision: number,
-): Promise<[Record<string, number>, number]> {
-  const frequencyTerms = [
-    ...new Set(
-      tokens.flatMap((token) => {
-        const { lexical, surface } = frequencyLookupTerms(token);
-        return [...lexical, surface];
-      }),
-    ),
-  ];
+): Promise<[Map<Token, FrequencyRanks>, number]> {
   const wordLookups = tokens.map((token) => ({
     key: tokenCanonicalKey(token),
     aliases: tokenStateLookupTerms(token),
   }));
   const [frequencyRanks, resolvedKnownWordCount] = await Promise.all([
-    getFrequencyRanks(frequencyTerms),
+    getFrequencyRanks(tokens, revision),
     getKnownWordCount(),
     getWordStates(wordLookups, revision),
   ]);
@@ -1377,7 +1373,7 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
     token,
     entry: dictEntry,
     wordStatus: wordState?.status ?? null,
-    frequencyRank: renderedSpan?.frequencyRank,
+    frequencyRanks: renderedSpan?.frequencyRanks,
     ankiNoteCount: renderedSpan?.ankiNoteCount ?? 0,
     ankiYoung: wordState?.young === true,
     minedLater: minedLaterByLemma.get(tokenCanonicalKey(token)) === true,
@@ -3050,6 +3046,14 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   // A key just saved from the options: try the video that was missing subtitles.
   if (changes[JIMAKU_API_KEY_STORAGE_KEY]?.newValue) missingJapaneseNotified.clear();
   if (changes[OPENSUBTITLES_API_KEY_STORAGE_KEY]?.newValue) missingTranslationNotified.clear();
+
+  // Refresh paused subtitles too. Resetting local data removes the ready status.
+  const conversation = changes[CONVERSATION_STATUS_KEY];
+  if (conversation && (conversation.newValue === "ready" || conversation.oldValue === "ready")) {
+    frequencyRanksByTerm.clear();
+    lastSignature = "";
+    if (lastCues.length > 0) enqueueCues(lastCues);
+  }
 
   // Decisions made on another PC arrived through the Google account.
   if (changes[WORD_STATES_REVISION_STORAGE_KEY]) reloadWordStates();

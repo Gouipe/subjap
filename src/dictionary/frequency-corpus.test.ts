@@ -1,39 +1,125 @@
 // @vitest-environment node
-// ---------------------------------------------------------------------------
-// Frequency ranks of subtitle words over real UniDic and the bundled list.
-// ---------------------------------------------------------------------------
-//
-// Each line of frequency-corpus.txt is a subtitle and the JPDB rank SubJap
-// must show for its words, looked up as the content script and the service
-// worker do.
+// Exercise both sides of frequency:batch with real UniDic tokens. Only the
+// Anime list is bundled. Conversation tests use synthetic entries and ranks.
 
 import { describe, expect, it } from "vitest";
+import { frequencyTerm } from "@/core/frequency-term";
 import type { Token } from "@/core/types";
-import { bestFrequencyRank, frequencyLookupTerms, isFunctionWordToken } from "@/core/frequency";
-import { parseFrequencyList, rankFrequencyTerm } from "@/dictionary/frequency";
+import {
+  parseVideoFrequencyList,
+  rankVideoTerm,
+  type VideoFrequencyIndex,
+} from "@/dictionary/frequency";
 import { describeUnits, readCorpus, segment } from "@/tokenizer/corpus-pipeline";
 import corpus from "./frequency-corpus.txt?raw";
-import frequencyList from "../../public/frequency/jpdb-v2.2-top10000.tsv?raw";
+import frequencyList from "../../public/frequency/jiten-anime-top20000.tsv?raw";
 
-const entryByKey = new Map(parseFrequencyList(frequencyList).map((entry) => [entry.key, entry]));
+const anime = parseVideoFrequencyList(frequencyList, "anime");
 
-/** The rank shown on a subtitle word, `-` when it has none. */
-function shownRank(token: Token): string {
-  if (isFunctionWordToken(token)) return "-";
-  const { lexical, surface } = frequencyLookupTerms(token);
-  const ranks: Record<string, number> = {};
-  for (const term of [...lexical, surface]) {
-    const rank = rankFrequencyTerm(term, (key) => entryByKey.get(key));
-    if (rank != null) ranks[term] = rank;
-  }
-  return String(bestFrequencyRank(ranks, token) ?? "-");
+function shownRank(token: Token, index: VideoFrequencyIndex): string {
+  const term = frequencyTerm(token);
+  return String((term && rankVideoTerm(term, index)) ?? "-");
 }
 
-describe("subtitle word frequency", () => {
+describe("Anime subtitle frequency", () => {
   it.each(readCorpus(corpus, "frequency-corpus.txt"))(
     "$text (line $line)",
     ({ text, expected }) => {
-      expect(describeUnits(segment(text), expected, shownRank)).toBe(expected);
+      expect(describeUnits(segment(text), expected, (token) => shownRank(token, anime))).toBe(
+        expected,
+      );
     },
   );
+
+  it("uses a stable batch key for every inflection of the same word", () => {
+    const key = (word: string) => {
+      const units = segment(word);
+      expect(units, word).toHaveLength(1);
+      return units[0] && frequencyTerm(units[0]);
+    };
+    for (const [base, inflected] of [
+      ["撮る", "撮った"],
+      ["食べる", "食べたい"],
+      ["信じる", "信じろ"],
+      ["言う", "言った"],
+      ["空気を読む", "空気読んだ"],
+      ["きれい", "きれいだ"],
+    ] as const) {
+      expect(key(base)).toBeDefined();
+      expect(key(base), base).toEqual(key(inflected));
+    }
+    expect(key("撮る")).not.toEqual(key("取る"));
+  });
+});
+
+describe("Conversation subtitle frequency (synthetic ranks)", () => {
+  const spoken = parseVideoFrequencyList(
+    [
+      "私\t11\tわたし\t代名詞",
+      "私\t12\tわたくし\t代名詞",
+      "辛い\t13\tつらい\t形容詞",
+      "辛い\t14\tからい\t形容詞",
+      "信ずる\t15\tしんずる\t動詞",
+      "感ずる\t16\tかんずる\t動詞",
+      "中\t17\tなか\t名詞",
+      "中\t18\tちゅう\t名詞",
+      "中\t19\tちゅう\t接尾辞",
+      "取る\t20\tとる\t動詞",
+      "未だ\t21\tまだ\t副詞",
+      "未だ\t22\tいまだ\t副詞",
+      "良い\t23\tよい\t形容詞",
+      "いる\t24\tいる\t動詞",
+      "居る\t25\tいる\t動詞",
+      "出来る\t26\tできる\t動詞",
+      "奇麗\t27\tきれい\t形状詞",
+      "見付ける\t28\tみつける\t動詞",
+      "気付く\t29\tきづく\t動詞",
+      "凄い\t30\tすごい\t形容詞",
+      "で\t31\tで\t接続詞",
+      "何\t32\tなに\t代名詞",
+      "何\t33\tなん\t名詞",
+      "読む\t34\tよむ\t動詞",
+      "空気\t35\tくうき\t名詞",
+      "皆\t36\tみな\t名詞",
+      "言う\t37\tいう\t動詞",
+    ].join("\n"),
+    "conversation",
+  );
+
+  it.each([
+    ["私は", "11|-"],
+    ["わたくしです", "12|-"],
+    ["あたし", "-"],
+    ["つらい", "13"],
+    ["からい料理", "14|-"],
+    ["信じられない", "15"],
+    ["信ぜよ", "15"],
+    ["感じさせる", "16"],
+    ["部屋の中", "-|-|17"],
+    ["世界中", "-|19"],
+    ["取る", "20"],
+    ["撮った", "20"],
+    ["まだだ", "21|-"],
+    ["未だに", "22|-"],
+    ["いまだに", "22|-"],
+    ["いい", "23"],
+    ["いる", "25"],
+    ["できる", "26"],
+    ["きれいだ", "27"],
+    ["キレイ", "27"],
+    ["みつけた", "28"],
+    ["きづいた", "29"],
+    ["スゴイ", "30"],
+    ["じゃあ", "-"],
+    ["なんで", "-|-"],
+    ["空気読んだ", "-"],
+    ["みんな", "36"],
+    ["云う", "37"],
+  ])("%s", (text, expected) => {
+    expect(
+      segment(text)
+        .map((token) => shownRank(token, spoken))
+        .join("|"),
+    ).toBe(expected);
+  });
 });

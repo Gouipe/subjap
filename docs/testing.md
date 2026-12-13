@@ -33,10 +33,11 @@ voulu, jamais pour faire passer le test.
 ## Corpus de fréquence
 
 [`src/dictionary/frequency-corpus.txt`](../src/dictionary/frequency-corpus.txt)
-donne, sur le même format, le rang JPDB affiché pour chaque mot d'un sous-titre
-(`未だ分からない → 未だ=2419|分からない=455`, `-` pour aucun rang). Le test
-découpe la phrase comme le corpus de découpage, puis cherche les rangs dans la
-liste embarquée comme le content script et le service worker.
+donne, sur le même format, le rang Anime affiché pour chaque mot d'un sous-titre
+(`未だ分からない → 未だ=3192|分からない=149`, `-` pour aucun rang). Le test
+passe par UniDic, la clé de recherche du content script et le classement
+Jiten embarqué. Les tests de Conversation utilisent des données fictives.
+Ne jamais ajouter de copie du CEJC au dépôt ou au bundle.
 
 ```powershell
 npm.cmd test -- frequency-corpus
@@ -75,6 +76,17 @@ bundle du bridge Netflix.
 npx.cmd playwright install chromium   # une seule fois
 npm.cmd run test:e2e
 ```
+
+## Fréquences dans l’extension compilée
+
+La fixture simule les deux rangs. Pour vérifier aussi le worker MV3, charger
+`dist` dans un profil de test, puis ouvrir une vidéo avec des sous-titres
+japonais, idéalement sous Artplayer. Bloquer le NINJAL au premier lancement
+pour vérifier le rang Anime seul et **Réessayer** dans la popup. Rétablir
+l’accès et relancer sans quitter une phrase en pause. Le rang Conversation
+doit apparaître au survol suivant sans avancer dans la vidéo. Changer la
+sélectivité sur une phrase à un seul inconnu, puis redémarrer le profil
+hors ligne pour vérifier que les deux classements et le réglage persistent.
 
 ## Netflix réel
 

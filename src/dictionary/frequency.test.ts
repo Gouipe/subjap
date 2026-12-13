@@ -1,42 +1,111 @@
 import { describe, expect, it } from "vitest";
-import {
-  mergeFrequencyRanks,
-  parseFrequencyList,
-} from "@/dictionary/frequency";
+import { frequencyTerm } from "@/core/frequency-term";
+import type { Token } from "@/core/types";
+import { parseFrequencyList, parseVideoFrequencyList, rankVideoTerm } from "@/dictionary/frequency";
 
-describe("Japanese subtitle frequency list", () => {
+describe("JPDB list for triage", () => {
   it("parses ranked lexical entries and keeps the lowest duplicate rank", () => {
-    expect(
-      parseFrequencyList("あなた\t3\n映画\t9\nあなた\t5\ninvalid\n"),
-    ).toEqual([
+    expect(parseFrequencyList("あなた\t3\n映画\t9\nあなた\t5\ninvalid\n")).toEqual([
       { key: "あなた", rank: 3 },
       { key: "映画", rank: 9 },
     ]);
   });
 
   it("ignores malformed and tagged source rows", () => {
-    expect(
-      parseFrequencyList("<num>\t1\n[音楽]\t2\n\t3\n映画\t4\n"),
-    ).toEqual([{ key: "映画", rank: 4 }]);
+    expect(parseFrequencyList("<num>\t1\n[音楽]\t2\n\t3\n映画\t4\n")).toEqual([
+      { key: "映画", rank: 4 },
+    ]);
   });
 
-  it("keeps the lowest rank found in supplied sources", () => {
+  it("retains the lowest rank per spelling and per reading for known-word pairs", () => {
     expect(
-      mergeFrequencyRanks(
-        [
-          { key: "食べる", rank: 800 },
-          { key: "映画", rank: 120 },
-        ],
-        [
-          { key: "食べる", rank: 90 },
-          { key: "映画", rank: 2_000 },
-          { key: "買い物", rank: 300 },
-        ],
-      ),
-    ).toEqual([
-      { key: "食べる", rank: 90 },
-      { key: "映画", rank: 120 },
-      { key: "買い物", rank: 300 },
-    ]);
+      parseFrequencyList("中\t800\tちゅう\n中\t120\tなか\n中\t950\tちゅう\nなか\t120\n"),
+    ).toContainEqual({ key: "中", rank: 120, readings: { なか: 120, ちゅう: 800 } });
+  });
+});
+
+describe("frequencyTerm", () => {
+  const cat: Token = { surface: "猫", lemma: "猫", reading: "ネコ", partOfSpeech: ["名詞"] };
+
+  it("normalizes the dictionary form and reading, including legacy tokens", () => {
+    expect(frequencyTerm(cat)).toBe("猫\tねこ\t猫\t名詞");
+    expect(frequencyTerm({ ...cat, dictionaryForm: "ﾈｺ", dictionaryReading: "ﾈｺ" })).toBe(
+      "ネコ\tねこ\t猫\t名詞",
+    );
+    expect(frequencyTerm({ ...cat, surface: "猫たち", reading: "ねこたち" })).toBeUndefined();
+  });
+
+  it("skips empty, non-lexical, grammatical and malformed tokens", () => {
+    for (const fields of [
+      { surface: "" },
+      { surface: "  " },
+      { surface: "♪" },
+      { surface: "っっ" },
+      { grammarOnly: true },
+      { partOfSpeech: ["助詞", "助動詞"] },
+      { lemma: " " },
+      { lemma: "猫\t犬" },
+      { reading: "\n" },
+    ])
+      expect(frequencyTerm({ ...cat, ...fields })).toBeUndefined();
+  });
+});
+
+describe("video frequency sources", () => {
+  it("keeps the first duplicate, preserves ties, and distinguishes readings and POS", () => {
+    const index = parseVideoFrequencyList(
+      "家\t35\tイエ\t名詞\r\n家\t37\tいえ\t名詞\n家\t35\tうち\t名詞\n家\t38\tけ\t接尾辞",
+      "conversation",
+    );
+    expect(index.ranks.size).toBe(3);
+    const rank = (kana: string, pos: string) =>
+      rankVideoTerm(["家", kana, "家", pos].join("\t"), index);
+    expect(rank("いえ", "名詞")).toBe(35);
+    expect(rank("うち", "名詞")).toBe(35);
+    expect(rank("け", "接尾辞")).toBe(38);
+    expect(rank("け", "名詞")).toBeUndefined();
+    expect(rank("か", "接尾辞")).toBeUndefined();
+  });
+
+  it("never substitutes a more frequent spelling or an unrelated homophone", () => {
+    const index = parseVideoFrequencyList(
+      "取る\t1\tとる\n撮る\t2\tとる\n橋\t3\tはし\n中\t4\tなか\n行く\t5\tいく",
+      "anime",
+    );
+    expect(rankVideoTerm("撮る\tとる\t取る\t動詞", index)).toBe(2);
+    for (const term of [
+      "盗る\tとる\t取る\t動詞",
+      "はし\tはし\t箸\t名詞",
+      "中\tちゅう\t中\t名詞",
+      "逝く\tいく\t逝く\t動詞",
+      "",
+      " ",
+      "取る",
+      "取る\tとる\t取る\t動詞\textra",
+    ])
+      expect(rankVideoTerm(term, index)).toBeUndefined();
+  });
+
+  it("recognizes the paired じる and ずる endings but only under a confirmed verb lexeme", () => {
+    const index = parseVideoFrequencyList("感じる\t9\tかんじる", "anime");
+    expect(rankVideoTerm("感ずる\tかんずる\t感ずる\t動詞", index)).toBe(9);
+    expect(rankVideoTerm("感ずる\tかんずる\t感ずる\t名詞", index)).toBeUndefined();
+    expect(rankVideoTerm("感ずる\tかんずる\t別\t動詞", index)).toBeUndefined();
+  });
+
+  it("ignores invalid ranks, tagged rows, missing columns and source mix-ups", () => {
+    const invalid = ["", " ", "0", "-1", "1.5", "1e2", "2x", "NaN", "9007199254740992"];
+    const list = [
+      ...invalid.map((rank) => ["猫", rank, "ねこ"].join("\t")),
+      "猫\t1",
+      "猫\t1\t ",
+      "<num>\t2\tねこ",
+      " \t3\tねこ",
+      "猫\t4\tねこ\t名詞",
+    ].join("\n");
+    expect(parseVideoFrequencyList(list, "anime").ranks.size).toBe(0);
+    expect(parseVideoFrequencyList("猫\t1\tねこ\n猫\t2\tねこ\t ", "conversation").ranks.size).toBe(
+      0,
+    );
   });
 });

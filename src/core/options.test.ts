@@ -46,6 +46,21 @@ describe("sanitizeOptions", () => {
     expect(out.showFurigana).toBe(false);
   });
 
+  it("keeps each level of mining selectivity", () => {
+    for (const miningSelectivity of ["strict", "balanced", "relaxed"] as const) {
+      expect(sanitizeOptions({ miningSelectivity })).toEqual({ miningSelectivity });
+    }
+  });
+
+  it("defaults missing or invalid selectivity to balanced without resetting other options", () => {
+    for (const miningSelectivity of [undefined, null, "", " ", "unknown", 1, true]) {
+      const raw = { miningSelectivity, showFurigana: false } as Partial<typeof DEFAULT_OPTIONS>;
+      const options = mergeOptions(DEFAULT_OPTIONS, sanitizeOptions(raw));
+      expect(options.miningSelectivity).toBe("balanced");
+      expect(options.showFurigana).toBe(false);
+    }
+  });
+
   it("defaults known-sentence hiding to off", () => {
     expect(DEFAULT_OPTIONS.knownSentenceSubtitles).toBe("show");
   });

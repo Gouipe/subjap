@@ -6,9 +6,11 @@ import {
   tokenCanonicalKey,
   tokenDictionaryForm,
   type DictionaryEntry,
+  type FrequencyRanks,
   type Token,
   type WordStatus,
 } from "@/core/types";
+import { isFrequencyRank } from "@/core/frequency";
 import { toHiragana } from "@/core/kana";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import { dictionaryReadingForToken } from "@/dictionary/match";
@@ -68,7 +70,7 @@ export class WordPopover {
   private visible = false;
   private currentLemma = "";
   private currentStatus: WordStatus | null = null;
-  private currentFrequencyRank: number | undefined;
+  private currentFrequencyRanks: FrequencyRanks | undefined;
   private currentAnkiNoteCount = 0;
   private currentAnkiYoung = false;
   private currentMinedLater = false;
@@ -95,8 +97,8 @@ export class WordPopover {
     token: Token;
     entry?: DictionaryEntry | null;
     wordStatus?: WordStatus | null;
-    /** Rank from the subtitle frequency list, shown whenever it exists. */
-    frequencyRank?: number;
+    /** Both source ranks remain visible for known and already mined words. */
+    frequencyRanks?: FrequencyRanks;
     /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */
     ankiNoteCount?: number;
     /** Known through a studied Anki card that is not mature yet. */
@@ -104,7 +106,7 @@ export class WordPopover {
     /** Already set aside with « Plus tard ». */
     minedLater?: boolean;
   }): void {
-    const { anchor, token, entry, wordStatus, frequencyRank, ankiNoteCount } = params;
+    const { anchor, token, entry, wordStatus, frequencyRanks, ankiNoteCount } = params;
     this.currentAnkiYoung = params.ankiYoung === true;
     this.currentMinedLater = params.minedLater === true;
 
@@ -112,14 +114,14 @@ export class WordPopover {
     this.currentEntry = entry ?? null;
     this.currentLemma = tokenCanonicalKey(token);
     this.currentStatus = wordStatus ?? null;
-    this.currentFrequencyRank = frequencyRank;
+    this.currentFrequencyRanks = frequencyRanks;
     this.currentAnkiNoteCount = Math.max(0, ankiNoteCount ?? 0);
 
     this.populateContent(
       token,
       entry,
       wordStatus,
-      frequencyRank,
+      frequencyRanks,
       this.currentAnkiNoteCount,
     );
     // A mining action may have hidden the popover with display:none so the
@@ -349,7 +351,7 @@ export class WordPopover {
       .subjap-popover__reading:empty {
         display: none;
       }
-      /* Part of speech and frequency rank: one line of context for the decision. */
+      /* Keep both ranks together, even after a long part-of-speech label. */
       .subjap-popover__meta {
         font-size: 12px;
         color: #b2b6bf;
@@ -358,8 +360,9 @@ export class WordPopover {
       .subjap-popover__meta:has(.subjap-popover__pos:empty):has(.subjap-popover__rank:empty) {
         display: none;
       }
-      .subjap-popover__pos:not(:empty) + .subjap-popover__rank:not(:empty)::before {
-        content: " · ";
+      .subjap-popover__rank:not(:empty) {
+        display: block;
+        font-variant-numeric: tabular-nums;
       }
       .subjap-popover__grammar {
         font-size: 12px;
@@ -522,7 +525,7 @@ export class WordPopover {
     token: Token,
     entry: DictionaryEntry | null | undefined,
     wordStatus: WordStatus | null | undefined,
-    frequencyRank: number | undefined,
+    frequencyRanks: FrequencyRanks | undefined,
     ankiNoteCount: number,
   ): void {
     // Base form and reading
@@ -586,7 +589,8 @@ export class WordPopover {
 
     // Frequency, and whether a card already exists
     const rankEl = this.el.querySelector(".subjap-popover__rank")!;
-    rankEl.textContent = frequencyRank != null ? frequencyRankLabel(frequencyRank) : "";
+    rankEl.textContent = frequencyRanksLabel(frequencyRanks);
+    rankEl.setAttribute("title", "Le rang 1 est le plus fréquent. Un tiret indique un rang indisponible.");
     const minedEl = this.el.querySelector(".subjap-popover__mined")!;
     minedEl.textContent = minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
 
@@ -673,7 +677,7 @@ export class WordPopover {
       this.currentToken!,
       this.currentEntry,
       this.currentStatus,
-      this.currentFrequencyRank,
+      this.currentFrequencyRanks,
       this.currentAnkiNoteCount,
     );
   }
@@ -687,7 +691,7 @@ export class WordPopover {
       this.currentToken!,
       this.currentEntry,
       this.currentStatus,
-      this.currentFrequencyRank,
+      this.currentFrequencyRanks,
       this.currentAnkiNoteCount,
     );
   }
@@ -792,13 +796,12 @@ export function destroyPopover(): void {
   }
 }
 
-/** Frequency rank in words: 1 is the most frequent word of the subtitles. */
-export /**
+/**
  * Whether the word already has a card, and how far its study went: a card
  * not studied yet is a cue to start it while the scene is fresh. The count
  * only shows for duplicates, the one case that changes the decision.
  */
-function minedLabel(
+export function minedLabel(
   ankiNoteCount: number,
   wordStatus: WordStatus | null | undefined,
   young: boolean,
@@ -810,6 +813,9 @@ function minedLabel(
   return `${label} · pas encore étudié`;
 }
 
-function frequencyRankLabel(rank: number): string {
-  return rank <= 1 ? "Le mot le plus fréquent" : `${rank.toLocaleString("fr-FR")}ᵉ mot le plus fréquent`;
+function frequencyRanksLabel(ranks?: FrequencyRanks): string {
+  if (!isFrequencyRank(ranks?.anime) && !isFrequencyRank(ranks?.conversation)) return "";
+  const ordinal = (rank?: number) =>
+    !isFrequencyRank(rank) ? "—" : rank === 1 ? "1ᵉʳ" : `${rank.toLocaleString("fr-FR")}ᵉ`;
+  return `Anime ${ordinal(ranks?.anime)} · Conversation ${ordinal(ranks?.conversation)}`;
 }

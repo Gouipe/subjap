@@ -414,7 +414,9 @@ export interface MessageMap {
 
   // Frequency ranks
   "frequency:batch": { terms: string[] };
-  "frequency:batchResult": { ranks: Record<string, number> };
+  "frequency:batchResult": { ranks: Record<string, FrequencyRanks> };
+  "frequency:install": Record<string, never>;
+  "frequency:installResult": { ready: boolean };
 
   // Mining
   "mine:create": CreateMineCardPayload;
@@ -591,6 +593,14 @@ export type MessageResult<T extends MessageType> = T extends keyof MessageMap
 
 // ── UI ────────────────────────────────────────────────────────────────────
 
+export type MiningSelectivity = "strict" | "balanced" | "relaxed";
+
+/** Source ranks, independent of the learner's mining preferences. */
+export interface FrequencyRanks {
+  anime?: number;
+  conversation?: number;
+}
+
 export interface SpanToken {
   index: number;
   token: Token;
@@ -601,8 +611,7 @@ export interface SpanToken {
   isParenthetical?: boolean;
   /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */
   ankiNoteCount?: number;
-  /** Rank in the subtitle frequency list (1 = most frequent). */
-  frequencyRank?: number;
+  frequencyRanks?: FrequencyRanks;
   /** Set aside with « Plus tard »: grey like a mined word until its card exists. */
   minedLater?: boolean;
 }
@@ -613,6 +622,7 @@ export interface RenderedCue {
 }
 
 export interface OverlayOptions {
+  miningSelectivity: MiningSelectivity;
   /** Subtitle size in percent; 100 % makes Japanese 4.2 % of the player height. */
   subtitleScale: number;
   showFurigana: boolean;

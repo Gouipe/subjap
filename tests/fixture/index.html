@@ -34,8 +34,9 @@
       code { color: #c4b5fd; }
       .legend { display: grid; gap: 7px; margin-top: 16px; color: #94a3b8; font-size: 12px; }
       .legend span { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -2px; }
-      .green { background: #22c55e; }
-      .blue { background: #60a5fa; }
+      .green { background: #78d6a3; }
+      .blue { background: #55b8ff; }
+      .grey { background: #9ca1aa; }
       .white { background: #fff; }
     </style>
   </head>
@@ -53,15 +54,22 @@
           </div>
           <div id="status" class="status" data-testid="status">Initialisation…</div>
           <div class="legend">
-            <div><span class="white"></span>mot connu</div>
-            <div><span class="green"></span>mot inconnu pertinent</div>
-            <div><span class="blue"></span>mot inconnu proche (+300)</div>
-            <div><span class="white"></span>mot inconnu éloigné</div>
+            <div><span class="white"></span>mot connu ou ignoré</div>
+            <div><span class="green"></span>seul inconnu, fréquent dans les deux listes</div>
+            <div><span class="blue"></span>seul inconnu, très fréquent dans une seule liste</div>
+            <div><span class="grey"></span>autre mot inconnu ou en apprentissage</div>
           </div>
         </section>
         <aside class="card controls">
           <button id="next" class="primary" data-testid="next-cue">Afficher la phrase suivante</button>
           <button id="candidate" data-testid="candidate-cue">Afficher une phrase candidate au mining</button>
+          <label class="check">Sélectivité du mining
+            <select id="mining-selectivity" data-testid="mining-selectivity">
+              <option value="strict">Stricte</option>
+              <option value="balanced" selected>Équilibrée</option>
+              <option value="relaxed">Souple</option>
+            </select>
+          </label>
           <button id="green-white" data-testid="green-white-cue">Tester vert avec mots blancs</button>
           <button id="whitespace-candidate" data-testid="whitespace-candidate-cue">Tester vert avec espace invisible</button>
           <button id="parenthetical" data-testid="parenthetical-cue">Afficher une phrase avec parenthèses</button>

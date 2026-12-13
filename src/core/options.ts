@@ -45,6 +45,7 @@ export const DEFAULT_OPTIONS: OverlayOptions = {
   pauseAfterHiddenSentence: false,
   pauseMinMeaningfulWords: 3,
   markYoungWords: true,
+  miningSelectivity: "balanced",
 };
 
 /**
@@ -88,6 +89,13 @@ export function sanitizeOptions(
   }
   if (typeof raw.markYoungWords === "boolean") {
     out.markYoungWords = raw.markYoungWords;
+  }
+  if (
+    raw.miningSelectivity === "strict" ||
+    raw.miningSelectivity === "balanced" ||
+    raw.miningSelectivity === "relaxed"
+  ) {
+    out.miningSelectivity = raw.miningSelectivity;
   }
   if (
     raw.secondarySubtitleLanguage === "fr" ||

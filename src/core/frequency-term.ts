@@ -1,0 +1,33 @@
+import { isFunctionWordToken, isKanaExclamation, isNonLexicalToken } from "./frequency";
+import { toHiragana } from "./kana";
+import { tokenCanonicalKey, tokenDictionaryForm, type Token } from "./types";
+
+/**
+ * One cache and batch key per lexical unit. A conjugation changes neither
+ * the base spelling nor its reading. Compounds supply their own fields, so
+ * an unlisted expression never borrows a component's rank.
+ */
+export function frequencyTerm(token: Token): string | undefined {
+  if (
+    token.grammarOnly ||
+    isFunctionWordToken(token) ||
+    isNonLexicalToken(token) ||
+    isKanaExclamation(token)
+  )
+    return undefined;
+
+  const form = tokenDictionaryForm(token).normalize("NFKC").trim();
+  const lexeme = tokenCanonicalKey(token).normalize("NFKC").trim();
+  const pos = token.partOfSpeech[0] ?? "*";
+  const base = token.dictionaryReading || (token.surface === form ? token.reading : "");
+  let reading = toHiragana(base.normalize("NFKC").trim());
+
+  // UniDic always reads the pronoun 私 as わたくし and pronounces 言う
+  // ゆう in isolation, いう when inflected. Keep explicitly written kana.
+  if (form === "私" && reading === "わたくし") reading = "わたし";
+  if (form === "言う" && reading === "ゆう") reading = "いう";
+
+  const fields = [form, reading, lexeme, pos];
+  if (fields.some((field) => !field || /[\t\r\n]/u.test(field))) return undefined;
+  return fields.join("\t");
+}

@@ -7,6 +7,7 @@ import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { AI_SETTINGS_STORAGE_KEY, AI_UNAVAILABLE_MESSAGE } from "@/core/ai-settings";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
 import { installFullscreenReporter } from "@/core/fullscreen-report";
+import { CONVERSATION_STATUS_KEY } from "@/core/frequency";
 import { isExtensionPageSender, onMessage } from "@/core/messaging";
 import { checkJimakuKey, installFromJimaku, pickSyncedJimakuFile } from "./jimaku";
 import { checkOpenSubtitlesKey, installFromOpenSubtitles } from "./opensubtitles";
@@ -27,8 +28,6 @@ import { toHiragana } from "@/core/kana";
 import {
   fetchJapaneseFrequencyRanks,
   FREQUENCY_DATA_VERSION,
-  FREQUENCY_READING_SEPARATOR,
-  rankFrequencyTerm,
   type FrequencyEntry,
 } from "@/dictionary/frequency";
 import { markDictionaryLoaded } from "@/onboarding";
@@ -41,6 +40,13 @@ import {
   WORD_STATUS_PRIORITY,
 } from "./anki-known";
 import { prepareAiEnrichmentCandidates } from "./ai-enrichment";
+import { countKnownWords } from "./known-count";
+import {
+  forgetConversation,
+  installConversation,
+  prepareConversation,
+  videoFrequencyRanks,
+} from "./video-frequency";
 import { commitKnownTriage, nextKnownTriageBatch } from "./known-triage";
 import { registerSelfUpdate } from "./self-update";
 import { queueTriageSync, queueWordSync, registerCloudSync, resetSyncedData, syncStatus } from "./cloud-sync";
@@ -87,6 +93,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     void chrome.runtime.openOptionsPage();
   }
   void ensureFrequencyRanks();
+  void prepareConversation();
   void scheduleProductionReleaseAlarm();
   void isSubJapEnabled().then(updateEnabledBadge);
 });
@@ -97,6 +104,7 @@ registerCloudSync();
 chrome.runtime.onStartup.addListener(() => {
   void isSubJapEnabled().then(updateEnabledBadge);
   void ensureFrequencyRanks();
+  void prepareConversation();
   void scheduleProductionReleaseAlarm();
   void maintainProductionCards().catch((err) => {
     console.info("[SubJap] Production card maintenance unavailable:", err);
@@ -226,8 +234,7 @@ db.open().catch((err) => {
   console.error("[SubJap] Failed to open database:", err);
 });
 
-// Frequency data is loaded lazily so existing installations receive the new
-// highlighting without needing to reinstall their dictionary manually.
+// JPDB is still used by known-word triage, the counter and AI enrichment.
 let frequencyLoadPromise: Promise<void> | null = null;
 const FREQUENCY_VERSION_SETTING_KEY = "frequencyDataVersion";
 const FREQUENCY_BATCH_SIZE = 10_000;
@@ -492,25 +499,15 @@ onMessage("word:batch", async (payload) => {
   queueWordSync(states.filter((state) => state.source === "manual").map((state) => state.key));
 });
 
-// ── frequency:batch ──────────────────────────────────────────────────────
+// ── frequency:* ──────────────────────────────────────────────────────────
 
-onMessage("frequency:batch", async ({ terms }) => {
-  await ensureFrequencyRanks();
-  const uniqueTerms = [...new Set(terms.filter((term) => term.length > 0))];
-  // A term is a spelling, or a spelling and the reading it is read with.
-  const parts = uniqueTerms.map((term) => term.split(FREQUENCY_READING_SEPARATOR));
-  const keys = [...new Set(parts.flat().filter(Boolean))];
-  const stored = await db.frequencyEntries.bulkGet(keys);
-  const entryByKey = new Map(keys.map((key, index) => [key, stored[index]]));
-  const ranks: Record<string, number> = {};
+onMessage("frequency:batch", async ({ terms }) => ({
+  ranks: await videoFrequencyRanks(terms),
+}));
 
-  for (const term of uniqueTerms) {
-    const rank = rankFrequencyTerm(term, (key) => entryByKey.get(key));
-    if (rank != null) ranks[term] = rank;
-  }
-
-  return { ranks };
-});
+onMessage("frequency:install", async () => ({
+  ready: await installConversation(),
+}), { extensionPagesOnly: true });
 
 // ── knownTriage:* ─────────────────────────────────────────────────────────
 
@@ -676,7 +673,10 @@ onMessage("ai:generateEnrichment", async ({ prompt, responseSchema, model }) => 
 // ── stats:get ─────────────────────────────────────────────────────────────
 
 onMessage("stats:get", async () => {
-  const knownWords = await db.wordStates.where("status").equals("known").count();
+  // The popup also needs a fresh installation status after a worker restart.
+  void prepareConversation();
+  await ensureFrequencyRanks();
+  const knownWords = await countKnownWords();
 
   const totalCards = await db.mineCards.count();
 
@@ -707,10 +707,16 @@ async function wipeLocalData(): Promise<void> {
   await db.pendingMines.clear();
   await db.dictionaryEntries.clear();
   await db.frequencyEntries.clear();
-  await db.settings.clear();
-  await chrome.storage.local.remove("subjap_options");
-  await chrome.storage.local.remove(AI_SETTINGS_STORAGE_KEY);
-  await chrome.storage.local.remove("subjap_dictionary_loaded");
+  forgetConversation();
+  await Promise.all([
+    db.settings.clear(),
+    chrome.storage.local.remove([
+      "subjap_options",
+      AI_SETTINGS_STORAGE_KEY,
+      "subjap_dictionary_loaded",
+      CONVERSATION_STATUS_KEY,
+    ]),
+  ]);
 }
 
 // ── tts:speak ─────────────────────────────────────────────────────────────
