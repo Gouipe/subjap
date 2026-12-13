@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Dans Options → Dictionnaire, choisissez « Complet » puis « Réinstaller » pour obtenir plus de définitions.
 - Comparez les fréquences Anime et Conversation et ajustez la sélectivité du mining.
 
 ## 2026-11-24
