@@ -1,87 +1,22 @@
-# SubJap — instructions projet
+# SubJap · Extension Chrome/Edge pour apprendre le japonais
 
-Extension Chrome/Edge (Manifest V3) pour apprendre le japonais à partir des
-sous-titres vidéo et créer des cartes Anki. Installation et usage : voir le
-[README](README.md).
+## Collaboration
 
-Le cas d’usage principal est désormais Re:ANIME (reanime.to, lecteur
-Artplayer, sous-titres japonais souvent installés depuis Jimaku). Netflix et
-YouTube restent pris en charge, mais une nouvelle fonctionnalité se conçoit et
-se vérifie d’abord sur Re:ANIME.
+- Priorité à l’apprentissage avant le confort et l’esthétique. Signaler les compromis et justifier brièvement les choix utiles par les sciences de l’apprentissage (charge cognitive, attention à la forme, génération, répétition espacée, expertise).
+- Pour ajouter ou modifier une fonctionnalité, définir ensemble le comportement attendu avant de coder. Une question à la fois, avec une recommandation. Chercher d’abord dans le code, la documentation et les outils disponibles. Réserver les questions aux préférences et informations introuvables. Une capture montre l’existant par défaut.
+- Concevoir d’abord pour Re:ANIME (Artplayer, Jimaku). Préserver Netflix, YouTube et la fixture. Corriger la cause commune des bugs. Préserver les statuts connu et ignoré lors des refontes et signaler toute exception.
 
-## Documentation
+## Développement
 
-Avant de coder, lire les documents liés au sujet traité :
+- Lire les documents pertinents dans `docs/` en commençant par `architecture.md`. Pour l’interface, l’overlay, le mining ou les cartes Anki, lire aussi `PRODUCT.md` et `DESIGN.md`. Documenter uniquement les changements durables.
+- Sous Windows, utiliser `npm.cmd` et `npx.cmd`. Commandes locales et Chrome disponibles selon la session. Utiliser un worktree pour les travaux longs, risqués ou parallèles. Préserver les modifications existantes.
+- Sauf demande explicite, ne créer ni lancer de tests hors des cas suivants. **Aucune automatisation du navigateur sans demande explicite.**
+  - Tokenisation, recherche dictionnaire ou rang de fréquence : adapter les tests unitaires existants, couvrir les nouvelles règles et lancer `npm.cmd test`.
+  - Tokenisation (expressions comprises) : ajouter les phrases à `src/tokenizer/segmentation-corpus.txt` et lancer `npm.cmd test -- segmentation`.
+  - Fréquence : ajouter les mots à `src/dictionary/frequency-corpus.txt` et lancer `npm.cmd test -- frequency-corpus`. Voir `docs/testing.md`.
+- Une fois l’implémentation vérifiée, committer uniquement les changements concernés. Après un worktree, fusionner dans `master` puis lancer `npm.cmd run build`. Si Vite ou les tests ont touché le `dist/` chargé par Chrome, arrêter leurs serveurs et refaire ce build en dernier.
 
-- [`PRODUCT.md`](PRODUCT.md) et [`DESIGN.md`](DESIGN.md) — identité et système
-  visuel ; à consulter avant toute modification de l'interface, de l'overlay,
-  du mining ou des cartes Anki ;
-- [`docs/architecture.md`](docs/architecture.md) — modules, flux de données et
-  contraintes ; point d'entrée par défaut ;
-- [`docs/subtitle-timeline.md`](docs/subtitle-timeline.md) — segments,
-  horaires et navigation entre sous-titres ;
-- [`docs/tokenization.md`](docs/tokenization.md) — Lindera/UniDic, unités
-  cliquables et sélection JMdict ;
-- [`docs/anki-card-formatting.md`](docs/anki-card-formatting.md) — contrat et
-  procédure de mise en forme des cartes Anki ;
-- [`docs/anki-production.md`](docs/anki-production.md) — cartes de production
-  orale ;
-- [`docs/mode-emploi.md`](docs/mode-emploi.md) — fonctions côté utilisateur ;
-- [`docs/testing.md`](docs/testing.md) — tests, fixture et E2E
-  (`tests/fixture/`, `tests/e2e/`) ;
-- [`docs/benchmark-unidic.md`](docs/benchmark-unidic.md) — benchmark de
-  tokenisation.
+## Journal et compétences
 
-À la fin d’un développement, mettre à jour la documentation pertinente
-seulement si le changement apporte ou modifie une information significative et
-durable : comportement utilisateur, architecture, contrat, procédure,
-configuration ou limitation connue. Éviter les mises à jour purement
-mécaniques, évidentes, internes ou temporaires.
-
-## Règles de développement
-
-- Ne pas créer de régression dans la fixture ou les scénarios E2E, même
-  lorsqu’un comportement absent du harnais est découvert.
-- Sous Windows, les commandes Node s’exécutent avec `npm.cmd` / `npx.cmd`.
-- Utiliser git worktree pour les fonctionnalités longues, risquées ou
-  susceptibles d’être travaillées en parallèle ; une modification courte et
-  isolée peut se faire dans le worktree courant. Lorsqu’un worktree est
-  utilisé, une fois l’implémentation terminée et vérifiée, merger son commit
-  dans `master` et lancer `npm run build`.
-
-## Journal des nouveautés
-
-[`CHANGELOG.md`](CHANGELOG.md) alimente la popup : bandeau « Mise à jour
-disponible » et encart « Nouveautés » après une mise à jour. Tout commit qui
-change ce que voit l’utilisatrice y ajoute une ligne courte en français, sous la
-date du jour, dans `### Fonctionnalités`, `### Corrections` ou `### Refonte`. Une
-ligne est identifiée par son texte : ne jamais reformuler une ligne publiée, elle
-serait annoncée de nouveau. Une ligne pas encore poussée sur `origin`, elle, se
-corrige ou se retire au lieu d’en empiler une autre : retouche d’un changement
-encore non publié, correctif annulé, tentative abandonnée. Le journal décrit
-ce que l’utilisatrice recevra, pas l’historique des commits (vérifier avec
-`git diff origin/master -- CHANGELOG.md`). Un hook Claude Code
-([`scripts/check-changelog.mjs`](scripts/check-changelog.mjs)) refuse un commit
-qui modifie `src/` sans toucher `CHANGELOG.md`, sauf si son message contient
-`[sans changelog]` (refactor, lint, tests, documentation). Ce marqueur sert
-aussi quand la ligne non publiée décrit déjà le changement (retouche, essai,
-annulation) : ne pas modifier le journal juste pour satisfaire le hook. Le hook
-lit l’état des fichiers avant la commande : modifier `CHANGELOG.md` dans une
-commande séparée, avant `git commit`.
-
-## Découpage des sous-titres
-
-Toute modification de la tokenisation (`src/tokenizer/`,
-`src/dictionary/expression*.ts`, liste d'expressions) se vérifie avec
-`npm.cmd test -- segmentation` et ajoute ses phrases au corpus
-[`src/tokenizer/segmentation-corpus.txt`](src/tokenizer/segmentation-corpus.txt) :
-voir [`docs/testing.md`](docs/testing.md#corpus-de-découpage). De même, toute
-modification du rang de fréquence (`src/core/frequency.ts`,
-`src/dictionary/frequency.ts`, liste de fréquence) se vérifie avec
-`npm.cmd test -- frequency-corpus` et ajoute ses mots au corpus
-[`src/dictionary/frequency-corpus.txt`](src/dictionary/frequency-corpus.txt).
-
-## Correction de bugs
-
-Ne pas se contenter de corriger le cas remonté : comprendre la vraie source du
-problème et chercher une solution pérenne qui corrige aussi les cas similaires.
+- Changement visible : une ligne courte en français dans `CHANGELOG.md` à la date du jour, sous Fonctionnalités, Corrections ou Refonte. Comparer à `origin/master`. Garder les lignes publiées intactes, corriger ou retirer les inédites sans doublon. Éditer avant la commande de commit. Pour `src/` sans nouvelle annonce (interne ou déjà couverte), utiliser `[sans changelog]`.
+- Charger à la demande `.agents/skills/<nom>/SKILL.md` : `$pousser` pour publier sur GitHub, `$debug-netflix-live` pour un diagnostic Netflix en direct demandé.
