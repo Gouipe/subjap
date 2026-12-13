@@ -486,7 +486,7 @@ const popoverCallbacks = {
 };
 
 function showPopoverForToken(anchor: HTMLElement, token: Token): void {
-  const entry = dictionaryEntries.get(token.lemma) ?? null;
+  const entry = token.lexicalEntry ?? dictionaryEntries.get(token.lemma) ?? null;
   const currentStatus = fixtureWordState(token)?.status ?? null;
   showPopover({
     anchor,
@@ -807,6 +807,10 @@ document.querySelector<HTMLButtonElement>("#grouped")!.addEventListener("click",
 
 document.querySelector<HTMLButtonElement>("#unidic")!.addEventListener("click", () => {
   void renderUniDic("こいつらみたいな生徒たちを見捨てないでください", "unidic-plurals");
+});
+
+document.querySelector<HTMLButtonElement>("#arbitration")!.addEventListener("click", () => {
+  void renderUniDic("こういう本があるかもしれません", "arbitration");
 });
 
 document.querySelector<HTMLButtonElement>("#unidic-variants")!.addEventListener("click", () => {

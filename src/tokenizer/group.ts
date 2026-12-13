@@ -142,7 +142,7 @@ function isContractedTeAuxiliary(token: Token): boolean {
   return isAuxiliary(token) && hasTeAuxiliaryLexeme(token);
 }
 
-function isNegative(token: Token): boolean {
+export function isNegative(token: Token): boolean {
   return (
     (isAuxiliary(token) || token.partOfSpeech.includes("形容詞")) &&
     ["ない", "無い", "ぬ", "ず", "ん"].includes(tokenDictionaryForm(token))

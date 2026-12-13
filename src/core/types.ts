@@ -160,6 +160,8 @@ export interface Token {
   segments?: string[];
   /** True when adjacent UniDic fragments match one exact JMdict spelling. */
   dictionaryCompound?: boolean;
+  /** Exact JMdict analysis chosen in context, even without an installed pack. */
+  lexicalEntry?: DictionaryEntry;
   /** Explanations attached to a pedagogical unit, not separate click targets. */
   grammar?: GrammarAnnotation[];
   /** True for grammar expressions without a lexical head (じゃないです, なんだ). */

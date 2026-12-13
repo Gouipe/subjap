@@ -683,6 +683,16 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.last()).not.toHaveClass(/subjap-known/);
   });
 
+  test("arbitrage JMdict et modalité cliquable", async ({ page }) => {
+    await page.getByTestId("arbitration").click();
+    const tokens = page.locator("#subjap-overlay-container .subjap-token");
+    await expect(tokens.first()).toHaveAttribute("data-lemma", "こう言う", { timeout: 10_000 });
+    await expect(tokens.last()).toHaveText("かもしれません");
+    await page.getByTestId("video-stage").scrollIntoViewIfNeeded();
+    await tokens.last().click();
+    await expect(page.locator(".subjap-popover__grammar")).toContainText("possibilité");
+  });
+
   test("garde les variantes UniDic séparées quand elles ne sont pas des pluriels", async ({
     page,
   }) => {

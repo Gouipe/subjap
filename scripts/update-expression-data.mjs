@@ -6,7 +6,7 @@
 // plus the adverbs and conjunctions ending in は (先ずは, 何時かは).
 // Entries keep the DictionaryEntry shape built by convertJmdictWord().
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { tokenizer } from "./unidic.mjs";
@@ -36,9 +36,13 @@ function parseTar(buffer) {
   return files;
 }
 
-const response = await fetch(JMDICT_URL);
-if (!response.ok) throw new Error(`JMdict HTTP ${response.status}: ${response.statusText}`);
-const files = parseTar(gunzipSync(Buffer.from(await response.arrayBuffer())));
+async function archive() {
+  if (process.argv[2]) return readFile(process.argv[2]);
+  const response = await fetch(JMDICT_URL);
+  if (!response.ok) throw new Error(`JMdict HTTP ${response.status}: ${response.statusText}`);
+  return Buffer.from(await response.arrayBuffer());
+}
+const files = parseTar(gunzipSync(await archive()));
 const json = [...files].find(([name]) => name.endsWith(".json"))?.[1];
 if (!json) throw new Error("No JSON file in the JMdict archive");
 const { words } = JSON.parse(json.toString("utf8"));
@@ -72,6 +76,35 @@ function isPrefixCandidate(word, spellings) {
   });
 }
 
+// Retain divergent analyses, not every dictionary spelling. The runtime
+// checks the actual segmentation and context again. Exclude restricted
+// pairs before flattening JMdict senses into DictionaryEntry.
+const alternatives = [];
+function competes(word, pos, forms) {
+  const senses = word.sense.filter(s => !s.misc.some(tag => OUTDATED.has(tag)));
+  if (!senses.length || senses.some(s => !s.appliesToKana.includes("*") ||
+      !s.appliesToKanji.includes("*")) || word.kana.some(k => !k.appliesToKanji.includes("*"))) return false;
+  const tags = senses.flatMap(s => s.misc);
+  const formula = pos.includes("exp") || pos.includes("int");
+  const modifier = pos.some(p => ["adj-pn", "adv", "conj", "adj-i"].includes(p));
+  if (!modifier && !formula) return false;
+  return forms.some(form => {
+    if (form.length < 3) return false;
+    const units = tokenizer.tokenize(form);
+    if (units.length < 2) return false;
+    const first = units[0].partOfSpeech;
+    const last = units.at(-1);
+    if (modifier && ["副詞", "代名詞"].includes(first) &&
+        (pos.includes("adj-pn") || tags.includes("uk") || !word.kanji.length)) return true;
+    if (pos.includes("adj-i") && units.filter(t => t.partOfSpeech === "動詞").length >= 2) return true;
+    return formula && (first === "接頭辞" ||
+      (first === "動詞" && last.partOfSpeech === "助動詞" && (!word.kanji.length || pos.includes("int"))) ||
+      last.partOfSpeech === "接尾辞" || last.conjugationForm?.startsWith("命令形") ||
+      tags.some(t => ["pol", "hum"].includes(t)) ||
+      (first === "助詞" && units[1].partOfSpeech === "助詞" && last.partOfSpeech === "助動詞"));
+  });
+}
+
 const prefixes = [];
 const entries = [];
 for (const word of words) {
@@ -87,7 +120,8 @@ for (const word of words) {
     kanjiForms.some((text) => text.length > 1 && text.endsWith("は"));
   const prefix = partOfSpeech.includes("n") && partOfSpeech.includes("exp") &&
     isPrefixCandidate(word, kanjiForms);
-  if (!verbalExpression && !waAdverb && !prefix) continue;
+  const alternative = competes(word, partOfSpeech, [...kanjiForms, ...word.kana.map(k => k.text)]);
+  if (!verbalExpression && !waAdverb && !prefix && !alternative) continue;
   const senses = word.sense
     .filter((sense) => !(sense.misc ?? []).some((tag) => OUTDATED.has(tag)))
     .map((sense) => ({
@@ -112,10 +146,17 @@ for (const word of words) {
     senses: senses.map(({ glosses, tags }) => (tags.length > 0 ? { glosses, tags } : { glosses })),
     common: [...(word.kanji ?? []), ...word.kana].some((form) => form.common),
   };
+  if (alternative) {
+    const active = word.sense.filter(s => !s.misc.some(t => OUTDATED.has(t)));
+    alternatives.push({ ...entry, partOfSpeech: [...new Set(active.flatMap(s => s.partOfSpeech))] });
+  }
   if (prefix) prefixes.push(entry);
   if (verbalExpression || waAdverb) entries.push(entry);
 }
 
+await writeFile(resolve("src/dictionary/jmdict-alternatives.json"),
+  JSON.stringify({ version: JMDICT_VERSION, entries: alternatives }) + "\n");
+console.log("Lexical alternatives", alternatives.length);
 await writeFile(PREFIX_PATH, `${JSON.stringify({ version: JMDICT_VERSION, entries: prefixes }, null, 2)}\n`);
 console.log(`Wrote ${prefixes.length} prefix families to ${PREFIX_PATH}`);
 await mkdir(dirname(OUTPUT_PATH), { recursive: true });

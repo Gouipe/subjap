@@ -1,5 +1,6 @@
 import type { Token, Tokenizer } from "@/core/types";
 import { segmentForTokenization } from "@/subtitles/segment";
+import { arbitrate } from "./arbitration";
 import { groupTokens } from "./group";
 
 function separator(surface: string, startOffset: number): Token {
@@ -61,5 +62,5 @@ export function tokenizeCue(text: string, tokenizer: Tokenizer): Token[] {
       result.push(separator(text.slice(sourceCursor, segmentEnd), sourceCursor));
     }
   }
-  return result;
+  return arbitrate(result);
 }

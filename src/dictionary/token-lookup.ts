@@ -31,6 +31,7 @@ export async function lookupTokenDictionaryEntry(
   localLookup: DictionaryLookup,
   remoteLookup: DictionaryLookup,
 ): Promise<DictionaryEntry | null> {
+  if (token.lexicalEntry) return token.lexicalEntry;
   // A cry is defined by its own spelling only: its lexeme (おっ → 伯父) or
   // reading (ううっ → 植う) would name an unrelated word.
   if (isKanaExclamation(token)) {

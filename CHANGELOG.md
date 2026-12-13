@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- SubJap reconnaît davantage de tournures comme こういう et ごめんなさい, et indique la possibilité dans かもしれない.
 - Dans Options → Dictionnaire, choisissez « Complet » puis « Réinstaller » pour obtenir plus de définitions.
 - Comparez les fréquences Anime et Conversation et ajustez la sélectivité du mining.
 
