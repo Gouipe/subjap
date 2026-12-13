@@ -47,16 +47,22 @@ const json = [...files].find(([name]) => name.endsWith(".json"))?.[1];
 if (!json) throw new Error("No JSON file in the JMdict archive");
 const { words } = JSON.parse(json.toString("utf8"));
 
-// Keep only families that actually compete with a UniDic prefix + verb.
-// One unrestricted, unambiguous reading makes every emitted spelling safe
-// to pair with it, including variants UniDic already treats as a single noun.
+// State keys must be unique across the full dictionary, including entries
+// omitted by competes(). A kana form can belong to another head (なんで).
+const formCounts = new Map();
 const readingCounts = new Map();
 for (const word of words) {
+  for (const form of new Set([...(word.kanji ?? []), ...word.kana].map(({ text }) => text))) {
+    formCounts.set(form, (formCounts.get(form) ?? 0) + 1);
+  }
   for (const { text } of word.kana) {
     if (/^[おご]/u.test(text)) readingCounts.set(text, (readingCounts.get(text) ?? 0) + 1);
   }
 }
 
+// Keep only families that actually compete with a UniDic prefix + verb.
+// One unrestricted, unambiguous reading makes every emitted spelling safe
+// to pair with it, including variants UniDic already treats as a single noun.
 function isPrefixCandidate(word, spellings) {
   const [kana] = word.kana;
   if (word.kana.length !== 1 || readingCounts.get(kana.text) !== 1 ||
@@ -148,7 +154,14 @@ for (const word of words) {
   };
   if (alternative) {
     const active = word.sense.filter(s => !s.misc.some(t => OUTDATED.has(t)));
-    alternatives.push({ ...entry, partOfSpeech: [...new Set(active.flatMap(s => s.partOfSpeech))] });
+    const stateAliases = formCounts.get(headword) === 1
+      ? [...new Set([...kanji, ...readings])].filter(form => form !== headword && formCounts.get(form) === 1)
+      : [];
+    alternatives.push({
+      ...entry,
+      ...(stateAliases.length ? { stateAliases } : {}),
+      partOfSpeech: [...new Set(active.flatMap(s => s.partOfSpeech))],
+    });
   }
   if (prefix) prefixes.push(entry);
   if (verbalExpression || waAdverb) entries.push(entry);

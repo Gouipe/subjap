@@ -683,6 +683,17 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.last()).not.toHaveClass(/subjap-known/);
   });
 
+  test("retrouve les graphies connues et ignorées sans récupérer un homophone", async ({ page }) => {
+    const overlay = page.locator("#subjap-overlay-container");
+    await page.getByTestId("legacy-state").click();
+    const known = overlay.locator('[data-lemma="若しかして"]');
+    await expect(known).toHaveText("もしかして", { timeout: 10_000 });
+    await expect(known).toHaveClass(/subjap-known/);
+    await page.getByTestId("legacy-ignored").click();
+    await expect(overlay.locator('[data-lemma="御免なさい"]')).toHaveClass(/subjap-known/);
+    await expect(overlay.locator('[data-lemma="何で"]')).toHaveClass(/subjap-unknown/);
+  });
+
   test("arbitrage JMdict et modalité cliquable", async ({ page }) => {
     await page.getByTestId("arbitration").click();
     const tokens = page.locator("#subjap-overlay-container .subjap-token");

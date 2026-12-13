@@ -183,7 +183,15 @@ export function tokenLookupTerms(token: Token): string[] {
 
 /** Lexical identities allowed to share a persisted known/unknown state. */
 export function tokenStateLookupTerms(token: Token): string[] {
-  return [...new Set([tokenCanonicalKey(token), tokenDictionaryForm(token)].filter(Boolean))];
+  const key = tokenCanonicalKey(token);
+  const terms = new Set([key, tokenDictionaryForm(token)].filter(Boolean));
+  const entry = token.lexicalEntry;
+  if (entry?.stateAliases && entry.headword === key && !token.grammarOnly) {
+    // Only the attested spelling on screen, never a component or a phonetic guess.
+    const surface = token.surface.replaceAll("\n", "");
+    if (entry.stateAliases.includes(surface)) terms.add(surface);
+  }
+  return [...terms];
 }
 
 export interface Tokenizer {
@@ -198,6 +206,8 @@ export interface DictionaryEntry {
   /** Separate written forms from readings; optional for previously installed packs. */
   spellings?: string[];
   readings?: string[];
+  /** Unambiguous forms of an arbitrated entry, verified against full JMdict. */
+  stateAliases?: string[];
   /** Alternative JMdict spellings indexed for exact lookup. */
   aliases?: string[];
   partOfSpeech: string[];

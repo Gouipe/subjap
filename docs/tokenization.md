@@ -170,6 +170,15 @@ après un tiret : origine d'un emprunt (テレビ-television → テレビ) ou s
 homographe (君-代名詞 → 君). Comme 中 (なか, ちゅう), 君 lu きみ ou くん
 partage donc un seul statut.
 
+Pour une expression sélectionnée par l’arbitre, le suivi consulte aussi la
+graphie affichée, sans les sauts de ligne visuels, si elle et la tête
+identifient une seule et même entrée dans le JMdict complet. Le générateur
+calcule ces variantes avant distribution, indépendamment du pack installé.
+Ainsi もしかして retrouve un état importé sous cette forme en plus de
+若しかして. La lecture seule, les composants et les formes ambiguës comme
+なんで (何で ou なので) ne fournissent aucune clé supplémentaire. Les
+modalités grammaticales restent à part. Aucune migration n’est nécessaire.
+
 `reading` décrit la surface ; `dictionaryReading` conserve la prononciation de
 base fournie par UniDic. Le champ `reading` de Lindera est la lecture du
 lexème (じゃ → ダ, 選ん → エラブ) : il ne sert qu'aux termes de recherche. Les

@@ -14,7 +14,7 @@ import { tokenizeCue } from "../../src/tokenizer/cue";
 import { createTokenizer } from "../../src/tokenizer";
 import { lookupExpressionSpellings } from "../../src/dictionary/expression-list";
 import { markParentheticalTokens, normalizeCueText } from "../../src/subtitles";
-import { tokenCanonicalKey, tokenLookupTerms } from "../../src/core/types";
+import { tokenCanonicalKey, tokenLookupTerms, tokenStateLookupTerms } from "../../src/core/types";
 import type {
   DictionaryEntry,
   FrequencyRanks,
@@ -78,6 +78,7 @@ let unidicTokenizer: Tokenizer | null = null;
 let unidicTokenizerPromise: Promise<Tokenizer> | null = null;
 
 function tokenLookupKeys(token: Token): string[] {
+  if (token.lexicalEntry) return tokenStateLookupTerms(token);
   return [...new Set([tokenCanonicalKey(token), ...tokenLookupTerms(token)])];
 }
 
@@ -807,6 +808,19 @@ document.querySelector<HTMLButtonElement>("#grouped")!.addEventListener("click",
 
 document.querySelector<HTMLButtonElement>("#unidic")!.addEventListener("click", () => {
   void renderUniDic("こいつらみたいな生徒たちを見捨てないでください", "unidic-plurals");
+});
+
+document.querySelector<HTMLButtonElement>("#legacy-state")!.addEventListener("click", () => {
+  knownLemmas.add("もしかして");
+  knownLemmas.add("例");
+  knownLemmas.add("の");
+  void renderUniDic("もしかして 例の…", "legacy-state");
+});
+
+document.querySelector<HTMLButtonElement>("#legacy-ignored")!.addEventListener("click", () => {
+  ignoredLemmas.add("ごめんなさい");
+  knownLemmas.add("なんで");
+  void renderUniDic("ごめんなさい、なんでだ？", "legacy-ignored");
 });
 
 document.querySelector<HTMLButtonElement>("#arbitration")!.addEventListener("click", () => {

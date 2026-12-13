@@ -23,7 +23,35 @@ it("uses the chosen entry independently of installed packs", async () => {
   const [formula] = segment("ごめんなさい");
   expect((await lookupTokenDictionaryEntry(formula!, lookup, lookup))?.headword).toBe("御免なさい");
   expect(lookup).not.toHaveBeenCalled();
-  expect(tokenStateLookupTerms(formula!)).toEqual(["御免なさい"]);
+  expect(tokenStateLookupTerms(formula!)).toEqual(["御免なさい", "ごめんなさい"]);
+});
+
+it.each([
+  ["もしかして 例の…", "若しかして", "もしかして"],
+  ["それとも", "其れとも", "それとも"],
+  ["いつも", "何時も", "いつも"],
+  ["そういう人", "そう言う", "そういう"],
+  ["ごめんなさい", "御免なさい", "ごめんなさい"],
+  ["どういうこと", "どう言う", "どういう"],
+  ["どうして", "如何して", "どうして"],
+  ["それだけ", "其れ丈", "それだけ"],
+  ["すみません", "済みません", "すみません"],
+  ["お疲れさま", "お疲れ様", "お疲れさま"],
+  ["こういう本", "こう言う", "こういう"],
+  ["もし\nかして", "若しかして", "もしかして"],
+])("recovers the exact legacy spelling of %s", (text, head, alias) => {
+  const token = segment(text)[0]!;
+  expect(tokenStateLookupTerms(token)).toEqual([head, alias]);
+});
+
+it("never inherits a homophone, unrelated reading or component", () => {
+  // なんで also belongs to なので, outside the arbitration candidates.
+  expect(tokenStateLookupTerms(segment("なんでだ？")[0]!)).toEqual(["何で"]);
+  const token = segment("もしかして")[0]!;
+  for (const surface of ["若しかして", "もし", "もし かして", ""]) {
+    expect(tokenStateLookupTerms({ ...token, surface })).toEqual(["若しかして"]);
+  }
+  expect(tokenStateLookupTerms({ ...token, lexicalEntry: undefined })).toEqual(["若しかして"]);
 });
 
 it("preserves boundaries, incompatible readings and cached objects", () => {

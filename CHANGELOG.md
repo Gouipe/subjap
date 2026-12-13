@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Les expressions comme もしかして retrouvent leur statut connu ou ignoré quand leur graphie identifie une seule entrée du dictionnaire.
 - Dans おいでよ, la fiche d’invitation porte sur おいで seul.
 
 ### Fonctionnalités
