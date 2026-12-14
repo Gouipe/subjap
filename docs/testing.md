@@ -51,6 +51,10 @@ Le lancer après toute modification de `src/core/frequency.ts`,
 changement de découpage. Mêmes règles d'ajout et de modification que pour le
 découpage.
 
+## Benchmark pédagogique
+
+`npm.cmd run benchmark:pedagogique` rejoue les deux packs JMdict sur des cas synthétiques et compare clic, fiche, suivi, fréquence et carte à la [référence pédagogique](benchmark-pedagogique.md).
+
 ## Fixture navigateur
 
 La fixture ([`tests/fixture/`](../tests/fixture/)) utilise les vrais modules
