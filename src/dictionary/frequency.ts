@@ -1,3 +1,4 @@
+import { honorificBase } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 
 /** JPDB stays independent of the two video sources for triage and AI examples. */
@@ -123,13 +124,24 @@ const ANIME_VARIANTS = new Map([
   ["恐い\tこわい", "怖い"],
 ]);
 
-/** Resolve one frequencyTerm key independently against either source. */
+interface FrequencyMatch {
+  rank: number;
+  base?: string;
+}
+
 export function rankVideoTerm(term: string, index: VideoFrequencyIndex): number | undefined {
+  return matchVideoTerm(term, index)?.rank;
+}
+
+/** Resolve one frequencyTerm key and retain the source of a borrowed rank. */
+export function matchVideoTerm(term: string, index: VideoFrequencyIndex): FrequencyMatch | undefined {
   const [form, reading, lexeme, pos, extra] = term.split("\t");
   if (!form || !reading || !lexeme || !pos || extra !== undefined) return undefined;
   const anime = index.source === "anime";
-  const rank = (word: string, kana = reading) =>
-    index.ranks.get([word, kana, anime ? "*" : pos].join("\t"));
+  const rank = (word: string, kana = reading) => {
+    const value = index.ranks.get([word, kana, anime ? "*" : pos].join("\t"));
+    return value === undefined ? undefined : { rank: value };
+  };
 
   if (anime) {
     const exact = rank(form);
@@ -145,6 +157,14 @@ export function rankVideoTerm(term: string, index: VideoFrequencyIndex): number 
   } else {
     const exact = rank(lexeme);
     if (exact !== undefined) return exact;
+    const base = honorificBase(form, reading, pos);
+    if (base) {
+      // The JMdict headword and UniDic may spell the prefix differently.
+      const full = (form !== lexeme ? rank(form) : undefined) ?? rank("御" + base);
+      if (full) return full;
+      const noun = rank(base, reading.slice(1));
+      return noun && { ...noun, base };
+    }
     // These common alternations are grouped under the lemma reading.
     if (lexeme === "良い" && reading === "いい") return rank(lexeme, "よい");
     if (lexeme === "皆" && reading === "みんな") return rank(lexeme, "みな");

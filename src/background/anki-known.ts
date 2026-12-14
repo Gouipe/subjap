@@ -1,5 +1,6 @@
 import type { AnkiWordPresence, WordState, WordStatus } from "@/core/types";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
+import { confirmedBaseReading } from "@/core/honorifics";
 
 export interface AnkiNoteInfoForWordStates {
   noteId?: number;
@@ -14,6 +15,7 @@ const MIGAKU_STATUS_MODEL_NAME = "Migaku Vocabulary Status";
 export interface ImportedAnkiWordState {
   key: string;
   status: WordStatus;
+  knownBaseReading?: string;
   /** Known only through studied cards that are not mature yet. */
   young?: boolean;
 }
@@ -62,6 +64,7 @@ export function extractAnkiWordStates(
   youngNoteIds: ReadonlySet<number> = new Set(),
 ): ImportedAnkiWordState[] {
   const byWord = new Map<string, WordStatus>();
+  const knownReadings = new Map<string, string>();
   // A word is young when a studied card is not mature yet and nothing else
   // (a mature card, a KNOWN tag) says it is firmly known.
   const youngWords = new Set<string>();
@@ -78,6 +81,12 @@ export function extractAnkiWordStates(
       if (youngNoteIds.has(note.noteId)) youngWords.add(key);
       else firmlyKnownWords.add(key);
     }
+    // Test the reading on this very note. Another note with the same spelling
+    // can be known under a different reading (店: てん vs みせ).
+    if (statuses.includes("known")) {
+      const reading = confirmedBaseReading(key, normalizeAnkiWord(note.fields.Lecture?.value ?? ""));
+      if (reading) knownReadings.set(key, reading);
+    }
     for (const status of statuses) {
       const current = byWord.get(key);
       if (!current || WORD_STATUS_PRIORITY[status] > WORD_STATUS_PRIORITY[current]) {
@@ -85,11 +94,15 @@ export function extractAnkiWordStates(
       }
     }
   }
-  return [...byWord].map(([key, status]) =>
-    status === "known" && youngWords.has(key) && !firmlyKnownWords.has(key)
-      ? { key, status, young: true }
-      : { key, status },
-  );
+  return [...byWord].map(([key, status]) => {
+    const state: ImportedAnkiWordState = { key, status };
+    if (status === "known") {
+      if (youngWords.has(key) && !firmlyKnownWords.has(key)) state.young = true;
+      const reading = knownReadings.get(key);
+      if (reading) state.knownBaseReading = reading;
+    }
+    return state;
+  });
 }
 
 /** Count every Anki study note (status notes excluded) by its normalized `Mot` field. */
@@ -140,17 +153,16 @@ export function planImportedStateReconciliation(
     if (
       existing?.source === "import" &&
       existing.status === desiredState.status &&
+      existing.knownBaseReading === desiredState.knownBaseReading &&
       existing.young === desiredState.young
     ) continue;
     upserts.push({
-      key: desiredState.key,
-      status: desiredState.status,
+      ...desiredState,
       knownAt:
         desiredState.status === "known"
           ? existing?.knownAt ?? now
           : undefined,
       source: "import",
-      ...(desiredState.young ? { young: true } : {}),
     });
   }
   return { upserts, removals };

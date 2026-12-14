@@ -433,6 +433,63 @@ test.describe("SubJap UX fixture", () => {
     await expect(tokens.first()).toHaveClass(/subjap-known/);
   });
 
+  test("affiche le rang de 話 et conserve お話 comme cible du mining", async ({ page }) => {
+    await page.getByTestId("mining-selectivity").selectOption("relaxed");
+    await page.getByTestId("honorific-cue").click();
+    await page.getByTestId("video-stage").evaluate((stage) => {
+      stage.scrollIntoView({ block: "start" });
+    });
+    const word = page.locator('[data-surface="お話"]');
+    await expect(word).toHaveClass(/subjap-token--mine-candidate--relevant/);
+    await word.hover();
+    await expect(page.locator(".subjap-popover__surface")).toHaveText("お話");
+    await expect(page.locator(".subjap-popover__grammar")).toHaveText("お + 話");
+    await expect(page.locator(".subjap-popover__rank")).toHaveText(
+      "Anime 1 172ᵉ · Conversation 99ᵉ (話)",
+    );
+    await page.locator(".subjap-btn--mine").click();
+    await expect(page.getByTestId("status")).toContainText("Mining demandé : お話");
+  });
+
+  test("explique les formules polies et permet une décision séparée", async ({ page }) => {
+    await page.getByTestId("polite-cue").click();
+    await page.getByTestId("video-stage").evaluate(stage => stage.scrollIntoView({ block: "start" }));
+    const request = page.locator('[data-surface="お願いします"]');
+    const thanks = page.locator('[data-surface="ありがとうございます"]');
+    const label = page.locator(".subjap-popover__mined");
+    await expect(request).toHaveClass(/subjap-known/);
+    await expect(thanks).toHaveClass(/subjap-known/);
+    await request.hover();
+    await expect(label).toHaveText("Ignoré via お願い");
+    await page.locator(".subjap-btn--toggle-ignored").click();
+    await expect(request).toHaveClass(/subjap-unknown/);
+    await thanks.hover();
+    await expect(label).toHaveText("Connu via ありがとう");
+    await expect(page.locator(".subjap-popover__surface")).toHaveText("有難うございます");
+    await page.locator(".subjap-btn--toggle-known").click();
+    await expect(thanks).toHaveClass(/subjap-unknown/);
+    await expect(page.getByTestId("status")).toHaveAttribute("data-known-count", "1");
+  });
+
+  test("reconnaît お話 via 話 importé de Migaku et permet de retirer ce statut séparément", async ({ page }) => {
+    await page.getByTestId("mining-selectivity").selectOption("relaxed");
+    await page.getByTestId("honorific-known-cue").click();
+    await page.getByTestId("video-stage").evaluate((stage) => stage.scrollIntoView({ block: "start" }));
+    const word = page.locator('[data-surface="お話"]');
+    await expect(word).toHaveClass(/subjap-known/);
+    await expect(word).not.toHaveClass(/subjap-token--mine-candidate/);
+    await expect(page.getByTestId("status")).toHaveAttribute("data-known-count", "2");
+    await word.hover();
+    const toggle = page.locator(".subjap-btn--toggle-known");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".subjap-popover__mined")).toBeHidden();
+    await expect(page.locator(".subjap-popover__rank")).toContainText("(話)");
+    await toggle.click();
+    await expect(page.getByTestId("status")).toContainText("État modifié : お話");
+    await expect(page.getByTestId("status")).toHaveAttribute("data-known-count", "2");
+    await expect(word).toHaveClass(/subjap-token--mine-candidate--relevant/);
+  });
+
   test("affiche les rangs disponibles pour les mots connus, minés et en apprentissage", async ({ page }) => {
     await page.getByTestId("next-cue").click();
     const tokens = page.locator("#subjap-overlay-container .subjap-token");

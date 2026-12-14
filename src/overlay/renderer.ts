@@ -2,7 +2,7 @@
 // SubJap — vanilla-DOM subtitle overlay renderer
 // ---------------------------------------------------------------------------
 
-import { tokenCanonicalKey } from "@/core/types";
+import { tokenVocabularyKey } from "@/core/types";
 import type {
   OverlayOptions,
   RenderedCue,
@@ -721,7 +721,7 @@ export class OverlayRenderer {
     }
     if (!surface.trim()) span.classList.add("subjap-token--separator");
     const reading = toHiragana(surfaceReading);
-    span.dataset.lemma = tokenCanonicalKey(st.token);
+    span.dataset.lemma = tokenVocabularyKey(st.token);
     span.dataset.reading = reading;
     span.dataset.surface = st.token.surface;
     span.dataset.pos = st.token.partOfSpeech.join(",");

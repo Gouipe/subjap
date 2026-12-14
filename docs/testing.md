@@ -36,7 +36,10 @@ voulu, jamais pour faire passer le test.
 donne, sur le même format, le rang Anime affiché pour chaque mot d'un sous-titre
 (`未だ分からない → 未だ=3192|分からない=149`, `-` pour aucun rang). Le test
 passe par UniDic, la clé de recherche du content script et le classement
-Jiten embarqué. Les tests de Conversation utilisent des données fictives.
+Jiten embarqué. Pour les noms en お ou ご, le test simule des entrées JMdict
+avec les graphies et lectures Jiten afin de vérifier aussi les composés fusionnés.
+Dans `お話=1172(話)`, le nom entre parenthèses indique la base attendue pour
+Conversation quand elle seule figure dans la table fictive.
 Ne jamais ajouter de copie du CEJC au dépôt ou au bundle.
 
 ```powershell

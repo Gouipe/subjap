@@ -1,11 +1,11 @@
 import { isFunctionWordToken, isKanaExclamation, isNonLexicalToken } from "./frequency";
 import { toHiragana } from "./kana";
-import { tokenCanonicalKey, tokenDictionaryForm, type Token } from "./types";
+import { tokenCanonicalKey, tokenDictionaryForm, tokenDictionaryReading, type Token } from "./types";
 
 /**
  * One cache and batch key per lexical unit. A conjugation changes neither
- * the base spelling nor its reading. Compounds supply their own fields, so
- * an unlisted expression never borrows a component's rank.
+ * the base spelling nor its reading. Compounds keep their own key even
+ * when Conversation falls back to a noun without its honorific prefix.
  */
 export function frequencyTerm(token: Token): string | undefined {
   if (
@@ -19,7 +19,7 @@ export function frequencyTerm(token: Token): string | undefined {
   const form = tokenDictionaryForm(token).normalize("NFKC").trim();
   const lexeme = tokenCanonicalKey(token).normalize("NFKC").trim();
   const pos = token.partOfSpeech[0] ?? "*";
-  const base = token.dictionaryReading || (token.surface === form ? token.reading : "");
+  const base = tokenDictionaryReading(token, form);
   let reading = toHiragana(base.normalize("NFKC").trim());
 
   // UniDic always reads the pronoun 私 as わたくし and pronounces 言う

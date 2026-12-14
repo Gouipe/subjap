@@ -516,10 +516,11 @@ onMessage("knownTriage:batch", async () => {
   return nextKnownTriageBatch();
 }, { extensionPagesOnly: true });
 
-onMessage("knownTriage:commit", async ({ keys, throughRank }) => {
-  await commitKnownTriage(keys, throughRank);
+onMessage("knownTriage:commit", async ({ keys, throughRank, readings }) => {
+  await commitKnownTriage(keys, throughRank, readings);
   queueWordSync(keys.map(canonicalizeLexicalKey).filter(Boolean));
   queueTriageSync();
+  if (keys.length) await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
 }, { extensionPagesOnly: true });
 
 // ── mine:create ───────────────────────────────────────────────────────────
@@ -1109,6 +1110,9 @@ onMessage("anki:syncKnown", async () => {
       }
     }
   });
+  if (upserts.length || removals.length || presenceChanged) {
+    await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
+  }
   return {
     imported: desired.length,
     removed: removals.length,

@@ -8,6 +8,40 @@ import {
 } from "@/background/anki-known";
 
 describe("Anki word-state import", () => {
+  it("retient la lecture du statut Migaku sans créer de carte ni d'état pour お話", () => {
+    const notes = [{
+      modelName: "Migaku Vocabulary Status",
+      tags: ["KNOWN", "MIGAKU_STATUS"],
+      fields: { Mot: { value: "話" }, Lecture: { value: "<b>ハナシ</b>" } },
+    }];
+    const desired = extractAnkiWordStates(notes);
+    expect(desired).toEqual([{ key: "話", status: "known", knownBaseReading: "はなし" }]);
+    expect(extractAnkiWordPresences(notes)).toEqual([]);
+    const old = { key: "話", status: "known", source: "import", knownAt: 12 } as const;
+    const { upserts } = planImportedStateReconciliation([old], desired);
+    expect(upserts).toEqual([{ ...old, knownBaseReading: "はなし" }]);
+    expect(planImportedStateReconciliation(upserts, desired).upserts).toEqual([]);
+    expect(planImportedStateReconciliation(upserts, [{ key: "話", status: "known" }]).upserts)
+      .toEqual([old]);
+  });
+
+  it("ne combine pas la lecture d'une note inconnue avec le statut d'un homographe", () => {
+    const shop = (noteId: number, reading: string, tag: string) => ({
+      noteId,
+      fields: { Mot: { value: "店" }, Lecture: { value: reading } },
+      tags: [tag],
+    });
+    const notes = [shop(1, "てん", "KNOWN"), shop(2, "みせ", "UNKNOWN")];
+    expect(extractAnkiWordStates(notes)).toEqual([{ key: "店", status: "known" }]);
+    for (const order of [notes, [...notes].reverse()]) {
+      expect(extractAnkiWordStates(order, new Set([2]))).toEqual([
+        { key: "店", status: "known", knownBaseReading: "みせ" },
+      ]);
+    }
+    expect(extractAnkiWordStates([...notes, shop(3, "みせ", "IGNORED")], new Set([2])))
+      .toEqual([{ key: "店", status: "ignored" }]);
+  });
+
   it("partage l’identité UniDic entre les graphies d’un même lexème", () => {
     expect(normalizeAnkiWord("コイツ")).toBe("此奴");
     expect(normalizeAnkiWord("<ruby>こいつ<rt>こいつ</rt></ruby>")).toBe("此奴");

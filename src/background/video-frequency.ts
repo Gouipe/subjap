@@ -3,6 +3,7 @@ import { CONVERSATION_STATUS_KEY } from "@/core/frequency";
 import type { FrequencyRanks } from "@/core/types";
 import {
   ANIME_FREQUENCY_PATH,
+  matchVideoTerm,
   parseVideoFrequencyList,
   rankVideoTerm,
   type VideoFrequencyIndex,
@@ -119,11 +120,12 @@ export async function videoFrequencyRanks(
   for (const term of new Set(terms)) {
     if (typeof term !== "string" || !term.trim()) continue;
     const animeRank = local && rankVideoTerm(term, local);
-    const conversationRank = spoken && rankVideoTerm(term, spoken);
-    if (!animeRank && !conversationRank) continue;
+    const spokenMatch = spoken && matchVideoTerm(term, spoken);
+    if (!animeRank && !spokenMatch) continue;
     const pair: FrequencyRanks = {};
     if (animeRank) pair.anime = animeRank;
-    if (conversationRank) pair.conversation = conversationRank;
+    if (spokenMatch) pair.conversation = spokenMatch.rank;
+    if (spokenMatch?.base) pair.conversationBase = spokenMatch.base;
     ranks[term] = pair;
   }
   return ranks;

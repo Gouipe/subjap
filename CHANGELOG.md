@@ -5,6 +5,17 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-14
+
+### Corrections
+
+- Connaître 懸かる ou 架かる ne suffit plus à faire apparaître かかる en blanc dans une question de durée.
+
+### Fonctionnalités
+
+- La fiche indique quand une formule polie comme ありがとうございます reprend le statut de sa base. Vous pouvez l’apprendre séparément.
+- SubJap reconnaît certains noms en お ou ご si vous connaissez déjà leur base.
+
 ## 2026-12-13
 
 ### Corrections

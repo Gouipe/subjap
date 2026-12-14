@@ -1,4 +1,6 @@
+import { inheritedFormulaState } from "./polite-formulas";
 import type { FrequencyRanks, MiningSelectivity, SpanToken, Token, WordState } from "./types";
+import { confirmedBaseReading, tokenHonorificBase } from "./honorifics";
 
 export const CONVERSATION_STATUS_KEY = "subjap_conversation_status";
 
@@ -65,19 +67,28 @@ export function isDefaultIgnoredToken(
 }
 
 /**
- * Apply the default "ignored" status to non-vocabulary units. Any stored state
- * (including an explicit « Ne plus ignorer ») or an existing Anki card takes precedence.
+ * Derive defaults at render time only. Explicit states, existing cards and
+ * pending mines always take precedence over a known noun without its prefix.
  */
 export function effectiveWordState(
-  token: Pick<Token, "surface" | "partOfSpeech" | "grammarOnly" | "canonicalKey" | "lemma">,
+  token: Token,
   stored: WordState | null,
   ankiNoteCount: number,
+  states: Pick<ReadonlyMap<string, WordState | null>, "get">,
+  cueText?: string,
 ): WordState | null {
-  if (stored || ankiNoteCount > 0 || !isDefaultIgnoredToken(token)) return stored;
-  return { key: token.canonicalKey ?? token.lemma, status: "ignored", source: "default" };
+  if (stored || ankiNoteCount > 0) return stored;
+  const key = token.canonicalKey ?? token.lemma;
+  if (isDefaultIgnoredToken(token)) return { key, status: "ignored", source: "default" };
+  const base = tokenHonorificBase(token);
+  if (!base) return cueText ? inheritedFormulaState(token, cueText, states) : null;
+  const state = states.get(base);
+  if (state?.key !== base || state.status !== "known") return null;
+  if (!confirmedBaseReading(base, state.knownBaseReading)) return null;
+  return { key, status: "known", source: "default" };
 }
 
-/** Return true when every lexical word is explicitly known or ignored. */
+/** Return true when every lexical word is known or ignored. */
 export function isAllKnownOrIgnored(spans: readonly SpanToken[]): boolean {
   const lexicalSpans = spans.filter(
     (span) => !span.isParenthetical && !isNonLexicalToken(span.token),

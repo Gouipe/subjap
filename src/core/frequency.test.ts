@@ -1,11 +1,56 @@
 import { describe, expect, it } from "vitest";
+import type { Token, WordState } from "@/core/types";
 import {
+  effectiveWordState,
   getFrequencyHighlight,
   isDefaultIgnoredToken,
   isNonLexicalToken,
   isSingleMiningCandidate,
   frequencyThresholds,
 } from "@/core/frequency";
+
+describe("known nouns with お and ご", () => {
+  const noun = (lemma: string, reading: string): Token => ({
+    surface: lemma, lemma, reading, partOfSpeech: ["名詞"],
+  });
+  const story = noun("お話", "おはなし");
+  const known: WordState = { key: "話", status: "known", source: "import", knownBaseReading: "はなし" };
+  const states = new Map([["話", known]]);
+
+  it("derives a separate state without copying a card or changing the known count", () => {
+    const derived = effectiveWordState(story, null, 0, states);
+    expect(derived).toEqual({ key: "お話", source: "default", status: "known" });
+    expect(states.size).toBe(1);
+    expect(states.has("お話")).toBe(false);
+    const contact = noun("ご連絡", "ゴレンラク");
+    const manual = new Map<string, WordState>([
+      ["連絡", { key: "連絡", status: "known", source: "manual", knownBaseReading: "れんらく" }],
+    ]);
+    expect(effectiveWordState(contact, null, 0, manual)?.status).toBe("known");
+    expect(effectiveWordState(story, null, 0, new Map())).toBeNull();
+  });
+
+  it("respects the compound's explicit state, existing card or pending mine", () => {
+    for (const status of ["unknown", "learning", "ignored", "known"] as const) {
+      const own = { key: "お話", status, source: "manual" } as const;
+      expect(effectiveWordState(story, own, 0, states)).toBe(own);
+    }
+    expect(effectiveWordState(story, null, 1, states)).toBeNull();
+  });
+
+  it("requires a confirmed reading, a reviewed noun and a known base", () => {
+    for (const change of [
+      { knownBaseReading: undefined }, { knownBaseReading: "わ" },
+      { status: "ignored" }, { status: "learning" }, { status: "unknown" },
+    ] as const) {
+      expect(effectiveWordState(story, null, 0, new Map([["話", { ...known, ...change }]]))).toBeNull();
+    }
+    expect(effectiveWordState(noun("お話", "おわ"), null, 0, states)).toBeNull();
+    expect(effectiveWordState({ ...story, partOfSpeech: ["動詞"] }, null, 0, states)).toBeNull();
+    const guard = new Map([["守り", { ...known, key: "守り", knownBaseReading: "まもり" }]]);
+    expect(effectiveWordState(noun("お守り", "おまもり"), null, 0, guard)).toBeNull();
+  });
+});
 
 describe("isNonLexicalToken", () => {
   const nonLexical = (surface: string) =>

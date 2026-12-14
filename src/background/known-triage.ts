@@ -9,6 +9,7 @@
 // in the triage.
 
 import { db } from "@/core/db";
+import { confirmedBaseReading } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 import { canonicalizeLexicalKey, lexicalKeyCandidates } from "@/core/lexical-key";
 import { selectDictionaryEntry } from "@/dictionary/match";
@@ -160,7 +161,11 @@ export async function setTriagedRank(rank: number): Promise<void> {
 }
 
 /** Mark the checked words known, as a manual decision, and move the cursor. */
-export async function commitKnownTriage(keys: string[], throughRank: number): Promise<void> {
+export async function commitKnownTriage(
+  keys: string[],
+  throughRank: number,
+  readings: Record<string, string> = {},
+): Promise<void> {
   const knownAt = Date.now();
   await db.transaction("rw", db.wordStates, db.settings, async () => {
     await db.wordStates.bulkPut(
@@ -169,6 +174,7 @@ export async function commitKnownTriage(keys: string[], throughRank: number): Pr
         status: "known" as const,
         source: "manual" as const,
         knownAt,
+        knownBaseReading: confirmedBaseReading(key, readings[key]),
       })),
     );
     await db.settings.put({

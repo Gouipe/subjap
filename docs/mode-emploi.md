@@ -139,8 +139,25 @@ retire pas du compteur. Les mots tagués `KNOWN`, y compris dans
 `Migaku Memory::Status`, restent connus ; chaque identité lexicale compte une
 seule fois. Les anciens tags `UNKNOWN` ou `LEARNING` ne bloquent pas un mot
 acquis. Les choix manuels dans SubJap et les mots ignorés restent prioritaires.
-La synchronisation a lieu à l’ouverture de Netflix, au retour sur l’onglet et
+La synchronisation a lieu à l’activation de SubJap sur un lecteur, au retour sur l’onglet et
 toutes les deux minutes, avec Anki ouvert. La popup seule ne la déclenche pas.
+
+Pour certains noms en お ou ご, connaître la base avec la même lecture suffit.
+Si votre note Migaku indique 話, lu はなし, avec le tag `KNOWN`, お話 apparaît
+en blanc sans augmenter le compteur. Connaître 店 lu てん ne suffit pas pour
+お店, lu おみせ. Sans lecture confirmée, les deux formes restent indépendantes.
+Un statut, une carte Anki ou une mise de côté pour la forme complète reste
+prioritaire. Pour apprendre お話 séparément, cliquez sur **✓ Connu** sur sa
+fiche. 話 restera connu.
+
+ありがとうございます et ありがとうございました peuvent reprendre le statut de ありがとう,
+et おはようございます celui de おはよう. Pour お願いします, il faut avoir choisi
+**Ignorer** sur お願い. Les expressions plus longues comme よろしくお願いします
+et どうもありがとうございます restent indépendantes, même avec un espace.
+La fiche indique la base utilisée. Cliquez sur **✓ Connu** ou **✓ Ignoré**
+pour apprendre la formule séparément. Cette déduction ne crée ni mot connu
+supplémentaire ni carte. Un statut, une carte ou une mise de côté de la formule
+reste prioritaire.
 
 ### Choisir les mots à miner
 
@@ -151,6 +168,11 @@ que le rang est indisponible. Si les deux manquent, la ligne disparaît.
 Les classements sont les mêmes sur tous les lecteurs, même pour les mots connus.
 Certains mots proches partagent une entrée dans le CEJC, tandis que Jiten peut
 distinguer leurs graphies.
+
+Pour certains noms en お ou ご sans rang Conversation propre, SubJap utilise
+le rang du nom sans préfixe et l’indique entre parenthèses. Sur お話, par
+exemple, « Conversation 120ᵉ (話) » donne le rang de 話. Ce rang compte pour
+la couleur du sous-titre. Le mot à apprendre et à miner reste お話.
 
 SubJap souligne le seul mot inconnu de la phrase en **vert** s’il est
 fréquent dans les deux listes. Sinon, il le souligne en **bleu** s’il est

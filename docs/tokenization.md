@@ -74,8 +74,11 @@ correspond à une lecture de l'entrée. Une seule alternance de rendaku est admi
 au début d'un morphème suivant. En cas de chevauchement, la plus longue suite
 est retenue depuis la gauche ; le POS et la lecture départagent les homonymes.
 Les composants restent disponibles dans la popover, tandis que l'identité, le
-statut connu et le mining utilisent la tête JMdict. Le rang de fréquence est
-recherché sous cette tête et reste absent si elle n'existe pas dans la liste.
+statut connu et le mining utilisent la tête JMdict. Le classement porte sur le
+composé entier. Seuls certains noms en お ou ご peuvent reprendre le
+[rang Conversation du nom sans préfixe](architecture.md#classements-de-fréquence).
+Ils peuvent aussi apparaître comme connus quand la base est acquise avec la
+même lecture, sans partager les cartes ni les décisions manuelles du composé.
 La popover montre la décomposition, mais le composé fusionné reste l'unique
 cible interactive. Sans entrée exacte ou sans pack JMdict installé, les tokens
 restent séparés. Les correspondances trouvées sont conservées en cache dans le
@@ -169,6 +172,19 @@ toutes. L'identité est le lexème UniDic sans la glose qu'il porte parfois
 après un tiret : origine d'un emprunt (テレビ-television → テレビ) ou sens d'un
 homographe (君-代名詞 → 君). Comme 中 (なか, ちゅう), 君 lu きみ ou くん
 partage donc un seul statut.
+
+Pour le vocabulaire, une exception sépare 架かる, 係る et 罹る de 掛かる
+lorsque la graphie identifie une autre entrée JMdict. 懸かる garde aussi
+sa propre clé, car sa connaissance ne garantit pas celle du sens de durée.
+La forme かかる continue à consulter 掛かる et かかる. Les décisions déjà
+enregistrées sous 掛かる restent à cette clé.
+
+La déduction de politesse se limite aux relations vérifiées dans
+`src/core/polite-formulas.ts`. Le rendu vérifie la fiche, la lecture et
+le contexte de chaque occurrence. Il consulte les graphies de la base
+séparément pour détecter les contradictions, sans les ajouter aux clés de
+la formule. Les préfixes des locutions englobantes sont contrôlés dans
+la même réplique, en ignorant les espaces et les retours visuels.
 
 Pour une expression sélectionnée par l’arbitre, le suivi consulte aussi la
 graphie affichée, sans les sauts de ligne visuels, si elle et la tête

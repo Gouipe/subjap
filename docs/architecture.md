@@ -444,6 +444,13 @@ et la lecture de la forme de base priment sur les variantes. Le CEJC suit
 le lexème UniDic, sa lecture et sa catégorie, ce qui peut réunir des graphies
 distinctes. Les rangs d’origine et les ex æquo sont conservés.
 
+Pour les noms en お ou ご de la [liste vérifiée](../src/core/honorifics.ts),
+la forme complète reste prioritaire, y compris avec le préfixe écrit 御.
+À défaut, si la lecture correspond, le worker cherche le nom sans préfixe
+avec sa lecture dans le CEJC. Le résultat inclut alors `conversationBase`
+pour indiquer dans la popover à quel nom appartient le rang `conversation`.
+La clé de cache, le rang Anime et l’identité du mot restent ceux du composé.
+
 Le worker restaure la table CEJC à l’installation, au démarrage ou au premier
 usage. Si elle manque, il télécharge directement auprès du NINJAL la seule
 entrée utile du ZIP 2022.09 par plage HTTP. [`conversation-data.ts`](../src/background/conversation-data.ts)
@@ -616,11 +623,20 @@ tous les decks au démarrage, au retour sur l’onglet et périodiquement. Le ch
 est normalisé vers le lemme : SubJap conserve à la fois le nombre de cartes et
 les éventuels tags `KNOWN`, `IGNORED`, `UNKNOWN` ou `LEARNING`. En complément,
 `anki:syncKnown` recherche les notes ayant une carte `Compréhension` dans
-`日本語` ou ses sous-decks avec `is:review`. Cette recherche Anki inclut le
-réapprentissage après un oubli : ces mots restent donc acquis. Les cartes de
-production seules et les cartes encore en apprentissage initial ne suffisent
-pas. Le résultat rejoint les tags dans une seule table indexée par identité
+`日本語` ou ses sous-decks avec `is:learn` ou `is:review`. L’apprentissage
+initial et le réapprentissage après un oubli comptent. Les cartes de
+production seules ne suffisent pas. Le résultat rejoint les tags dans une seule table indexée par identité
 lexicale : un mot appris et tagué `KNOWN` ne compte qu'une fois.
+
+Pour les bases des [noms vérifiés](../src/core/honorifics.ts), `knownBaseReading`
+retient localement la lecture confirmée par le champ `Lecture` de la note qui
+justifie l’acquisition, par le tri ou par un marquage manuel sur un sous-titre.
+La synchronisation Anki réévalue cette lecture même à statut inchangé. Les
+anciennes décisions manuelles et celles reçues du compte sans lecture ne
+suffisent pas à établir la correspondance. Le content script demande la base
+séparément dans le même lot et calcule le statut du composé au rendu, même si
+le CEJC est indisponible. Aucun état supplémentaire n’est enregistré pour le
+composé. Son état propre, ses cartes et ses mises de côté restent prioritaires.
 
 `KNOWN` (explicite ou déduit des révisions) prime sur `LEARNING` et `UNKNOWN` ;
 `IGNORED` conserve sa priorité et reste exclu du compteur. Les tags de tous les

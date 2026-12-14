@@ -173,6 +173,11 @@ export function tokenDictionaryForm(token: Token): string {
   return token.dictionaryForm ?? token.lemma;
 }
 
+/** Use the surface reading only when the word is already in dictionary form. */
+export function tokenDictionaryReading(token: Token, form = tokenDictionaryForm(token)): string {
+  return token.dictionaryReading || (token.surface === form ? token.reading : "");
+}
+
 export function tokenCanonicalKey(token: Token): string {
   return token.canonicalKey ?? token.lemma;
 }
@@ -181,9 +186,21 @@ export function tokenLookupTerms(token: Token): string[] {
   return token.lookupTerms ?? [tokenDictionaryForm(token), token.surface, token.reading];
 }
 
+/**
+ * UniDic groups several かかる verbs under 掛かる. Keep the explicit spellings
+ * of JMdict 1193110, 1249300 and 1609500 separate. Even within 1207590,
+ * 懸かる does not establish knowledge of the duration sense of 掛かる.
+ */
+export function tokenVocabularyKey(token: Token): string {
+  const lemma = tokenCanonicalKey(token);
+  const form = tokenDictionaryForm(token);
+  if (lemma === "掛かる" && /^(?:架かる|係る|罹る|懸かる|懸る)$/u.test(form)) return form;
+  return lemma;
+}
+
 /** Lexical identities allowed to share a persisted known/unknown state. */
 export function tokenStateLookupTerms(token: Token): string[] {
-  const key = tokenCanonicalKey(token);
+  const key = tokenVocabularyKey(token);
   const terms = new Set([key, tokenDictionaryForm(token)].filter(Boolean));
   const entry = token.lexicalEntry;
   if (entry?.stateAliases && entry.headword === key && !token.grammarOnly) {
@@ -229,6 +246,8 @@ export type WordStatus = "known" | "unknown" | "learning" | "ignored";
 export interface WordState {
   key: string; // canonical lexeme identity
   status: WordStatus;
+  /** Confirmed reading of a known noun eligible for お / ご inheritance. */
+  knownBaseReading?: string;
   knownAt?: number;
   /** Last manual change, used to settle a conflict between two PCs. */
   updatedAt?: number;
@@ -421,7 +440,7 @@ export interface MessageMap {
   "knownTriage:batch": Record<string, never>;
   "knownTriage:batchResult": KnownTriageBatch;
   /** Mark `keys` known and resume the next batch after `throughRank`. */
-  "knownTriage:commit": { keys: string[]; throughRank: number };
+  "knownTriage:commit": { keys: string[]; throughRank: number; readings?: Record<string, string> };
   "knownTriage:commitResult": void;
 
   // Frequency ranks
@@ -611,6 +630,8 @@ export type MiningSelectivity = "strict" | "balanced" | "relaxed";
 export interface FrequencyRanks {
   anime?: number;
   conversation?: number;
+  /** Present only when Conversation uses the noun without お or ご. */
+  conversationBase?: string;
 }
 
 export interface SpanToken {

@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import {
-  tokenCanonicalKey,
+  tokenVocabularyKey,
   tokenDictionaryForm,
   type DictionaryEntry,
   type FrequencyRanks,
@@ -97,6 +97,7 @@ export class WordPopover {
     token: Token;
     entry?: DictionaryEntry | null;
     wordStatus?: WordStatus | null;
+    inheritedFrom?: string;
     /** Both source ranks remain visible for known and already mined words. */
     frequencyRanks?: FrequencyRanks;
     /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */
@@ -112,7 +113,7 @@ export class WordPopover {
 
     this.currentToken = token;
     this.currentEntry = entry ?? null;
-    this.currentLemma = tokenCanonicalKey(token);
+    this.currentLemma = tokenVocabularyKey(token);
     this.currentStatus = wordStatus ?? null;
     this.currentFrequencyRanks = frequencyRanks;
     this.currentAnkiNoteCount = Math.max(0, ankiNoteCount ?? 0);
@@ -123,6 +124,7 @@ export class WordPopover {
       wordStatus,
       frequencyRanks,
       this.currentAnkiNoteCount,
+      params.inheritedFrom,
     );
     // A mining action may have hidden the popover with display:none so the
     // browser screenshot cannot catch its opacity transition mid-flight.
@@ -527,6 +529,7 @@ export class WordPopover {
     wordStatus: WordStatus | null | undefined,
     frequencyRanks: FrequencyRanks | undefined,
     ankiNoteCount: number,
+    inheritedFrom?: string,
   ): void {
     // Base form and reading
     const surfaceEl = this.el.querySelector(".subjap-popover__surface")!;
@@ -592,7 +595,9 @@ export class WordPopover {
     rankEl.textContent = frequencyRanksLabel(frequencyRanks);
     rankEl.setAttribute("title", "Le rang 1 est le plus fréquent. Un tiret indique un rang indisponible.");
     const minedEl = this.el.querySelector(".subjap-popover__mined")!;
-    minedEl.textContent = minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
+    minedEl.textContent = inheritedFrom
+      ? (wordStatus === "ignored" ? "Ignoré" : "Connu") + " via " + inheritedFrom
+      : minedLabel(ankiNoteCount, wordStatus, this.currentAnkiYoung);
 
     this.renderMineButton();
 
@@ -817,5 +822,8 @@ function frequencyRanksLabel(ranks?: FrequencyRanks): string {
   if (!isFrequencyRank(ranks?.anime) && !isFrequencyRank(ranks?.conversation)) return "";
   const ordinal = (rank?: number) =>
     !isFrequencyRank(rank) ? "—" : rank === 1 ? "1ᵉʳ" : `${rank.toLocaleString("fr-FR")}ᵉ`;
-  return `Anime ${ordinal(ranks?.anime)} · Conversation ${ordinal(ranks?.conversation)}`;
+  const base = isFrequencyRank(ranks?.conversation) && ranks?.conversationBase
+    ? ` (${ranks.conversationBase})`
+    : "";
+  return `Anime ${ordinal(ranks?.anime)} · Conversation ${ordinal(ranks?.conversation)}${base}`;
 }

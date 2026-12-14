@@ -13,6 +13,10 @@ import { groupTokens } from "../../src/tokenizer/group";
 import { tokenizeCue } from "../../src/tokenizer/cue";
 import { createTokenizer } from "../../src/tokenizer";
 import { lookupExpressionSpellings } from "../../src/dictionary/expression-list";
+import { mergeDictionaryCompounds } from "../../src/dictionary/compound";
+import { extractAnkiWordStates } from "../../src/background/anki-known";
+import { politeFormula } from "../../src/core/polite-formulas";
+import { effectiveWordState } from "../../src/core/frequency";
 import { markParentheticalTokens, normalizeCueText } from "../../src/subtitles";
 import { tokenCanonicalKey, tokenLookupTerms, tokenStateLookupTerms } from "../../src/core/types";
 import type {
@@ -57,6 +61,7 @@ let currentTranslation: SubtitleTranslation | null = null;
 let knownLemmas = new Set<string>(["日本語"]);
 let ignoredLemmas = new Set<string>();
 let unknownLemmas = new Set<string>();
+const importedStates = new Map<string, WordState | null>();
 // Synthetic ranks exercise the real renderer and popover without any network.
 // As in the extension, isolated particles and auxiliaries receive no rank.
 const ranksByLemma = new Map<string, FrequencyRanks>([
@@ -65,6 +70,7 @@ const ranksByLemma = new Map<string, FrequencyRanks>([
   ["する", { conversation: 3 }],
   ["やばい", { anime: 4 }],
   ["会話", { anime: 450, conversation: 1_200 }],
+  ["お話", { anime: 1_172, conversation: 99, conversationBase: "話" }],
   ["発表", { anime: 32, conversation: 1 }],
   ["お出で", { anime: 1_360 }],
 ]);
@@ -115,13 +121,10 @@ function fixtureWordState(token: Token): WordState | null {
   if (token.lemma === "する" && !tokenMatches(knownLemmas, token)) {
     candidates.push({ key: token.lemma, status: "learning", source: "import" });
   }
-  return (
-    candidates.sort(
-      (left, right) =>
-        FIXTURE_STATUS_PRIORITY[right.status] -
-        FIXTURE_STATUS_PRIORITY[left.status],
-    )[0] ?? null
-  );
+  const stored = candidates.sort(
+    (left, right) => FIXTURE_STATUS_PRIORITY[right.status] - FIXTURE_STATUS_PRIORITY[left.status],
+  )[0] ?? null;
+  return effectiveWordState(token, stored, tokenAnkiNoteCount(token), importedStates, currentCues[0]?.text);
 }
 
 const dictionaryEntry: DictionaryEntry = {
@@ -198,8 +201,17 @@ const suruDictionaryEntry: DictionaryEntry = {
   common: true,
 };
 
+const storyEntry: DictionaryEntry = {
+  headword: "お話",
+  reading: "おはなし",
+  partOfSpeech: ["名詞"],
+  senses: [{ glosses: ["story", "tale"] }, { glosses: ["talk", "discussion"] }],
+  common: true,
+};
+
 const dictionaryEntries = new Map(
   [
+    storyEntry,
     dictionaryEntry,
     yabaiDictionaryEntry,
     longDictionaryEntry,
@@ -443,7 +455,9 @@ async function renderUniDic(sentence: string, scenario: string): Promise<void> {
   try {
     unidicTokenizerPromise ??= createTokenizer();
     unidicTokenizer = await unidicTokenizerPromise;
-    activeTokens = tokenizeCue(sentence, unidicTokenizer);
+    activeTokens = mergeDictionaryCompounds(tokenizeCue(sentence, unidicTokenizer), {
+      お話: [storyEntry],
+    });
     const cue: SubtitleCue = {
       id: `unidic-${scenario}`,
       start: 12,
@@ -460,16 +474,17 @@ async function renderUniDic(sentence: string, scenario: string): Promise<void> {
 }
 
 const popoverCallbacks = {
-  onToggleKnown: (lemma: string) => {
+  onToggleKnown: (lemma: string, currentStatus: string | null) => {
     ignoredLemmas.delete(lemma);
-    if (knownLemmas.has(lemma)) knownLemmas.delete(lemma);
+    if (currentStatus === "known" && !knownLemmas.has(lemma)) unknownLemmas.add(lemma);
+    else if (knownLemmas.has(lemma)) knownLemmas.delete(lemma);
     else knownLemmas.add(lemma);
     render(currentCues);
     setStatus(`État modifié : ${lemma}`);
   },
   onToggleIgnored: (lemma: string, currentStatus: string | null) => {
     if (currentStatus === "ignored") {
-      ignoredLemmas.delete(lemma);
+      if (!ignoredLemmas.delete(lemma)) unknownLemmas.add(lemma);
     } else {
       knownLemmas.delete(lemma);
       ignoredLemmas.add(lemma);
@@ -488,12 +503,13 @@ const popoverCallbacks = {
 
 function showPopoverForToken(anchor: HTMLElement, token: Token): void {
   const entry = token.lexicalEntry ?? dictionaryEntries.get(token.lemma) ?? null;
-  const currentStatus = fixtureWordState(token)?.status ?? null;
+  const state = fixtureWordState(token);
   showPopover({
     anchor,
     token,
     entry,
-    wordStatus: currentStatus,
+    wordStatus: state?.status ?? null,
+    inheritedFrom: state?.source === "default" ? politeFormula(token)?.base : undefined,
     frequencyRanks: ranksByLemma.get(token.lemma),
     ankiNoteCount: tokenAnkiNoteCount(token),
   });
@@ -825,6 +841,31 @@ document.querySelector<HTMLButtonElement>("#legacy-ignored")!.addEventListener("
 
 document.querySelector<HTMLButtonElement>("#arbitration")!.addEventListener("click", () => {
   void renderUniDic("こういう本があるかもしれません", "arbitration");
+});
+
+document.querySelector<HTMLButtonElement>("#polite")!.addEventListener("click", () => {
+  importedStates.set("お願い", { key: "お願い", status: "ignored", source: "manual" });
+  importedStates.set("御願い", null);
+  importedStates.set("ありがとう", { key: "ありがとう", status: "known", source: "import" });
+  for (const key of ["有難う", "有り難う", "有りがとう"]) importedStates.set(key, null);
+  void renderUniDic("お願いします！ ありがとうございます", "polite");
+});
+
+document.querySelector<HTMLButtonElement>("#honorific")!.addEventListener("click", () => {
+  void renderUniDic("お話", "honorific");
+});
+
+document.querySelector<HTMLButtonElement>("#honorific-known")!.addEventListener("click", () => {
+  const states = extractAnkiWordStates([{
+    modelName: "Migaku Vocabulary Status",
+    fields: { Mot: { value: "話" }, Lecture: { value: "はなし" } },
+    tags: ["KNOWN"],
+  }]);
+  for (const state of states) {
+    importedStates.set(state.key, { ...state, source: "import" });
+    knownLemmas.add(state.key);
+  }
+  void renderUniDic("お話", "honorific-known");
 });
 
 document.querySelector<HTMLButtonElement>("#unidic-variants")!.addEventListener("click", () => {

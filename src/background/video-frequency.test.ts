@@ -57,6 +57,30 @@ describe("video frequency service", () => {
     vi.unstubAllGlobals();
   });
 
+  it("reports the noun only for borrowed Conversation ranks, keeping exact ranks first", async () => {
+    asset.mockResolvedValue(new Response("お話\t88\tおはなし\n金\t7\tかね"));
+    settings.get.mockResolvedValue({ value: [
+      "話\t40\tはなし\t名詞",
+      "金\t41\tきん\t名詞",
+      "金\t42\tかね\t名詞",
+      "仕事\t43\tしごと\t名詞",
+      "お仕事\t99\tおしごと\t名詞",
+      "連絡\t44\tれんらく\t名詞",
+      "御連絡\t100\tごれんらく\t名詞",
+    ].join("\n") });
+    const { videoFrequencyRanks } = await import("./video-frequency");
+    const story = term("お話", "おはなし");
+    const money = term("お金", "おかね");
+    const work = term("お仕事", "おしごと");
+    const contact = term("ご連絡", "ごれんらく");
+    expect(await videoFrequencyRanks([story, money, work, contact])).toStrictEqual({
+      [story]: { anime: 88, conversation: 40, conversationBase: "話" },
+      [money]: { conversation: 42, conversationBase: "金" },
+      [work]: { conversation: 99 },
+      [contact]: { conversation: 100 },
+    });
+  });
+
   it("answers concurrent batches before the download finishes and publishes both ranks afterwards", async () => {
     const finish = deferDownload();
     const { installConversation, videoFrequencyRanks } = await import("./video-frequency");

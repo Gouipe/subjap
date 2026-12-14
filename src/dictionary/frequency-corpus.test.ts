@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { frequencyTerm } from "@/core/frequency-term";
-import type { Token } from "@/core/types";
+import type { DictionaryEntry, Token } from "@/core/types";
+import { mergeDictionaryCompounds } from "@/dictionary/compound";
 import {
+  matchVideoTerm,
   parseVideoFrequencyList,
   rankVideoTerm,
   type VideoFrequencyIndex,
@@ -16,6 +18,23 @@ import frequencyList from "../../public/frequency/jiten-anime-top20000.tsv?raw";
 
 const anime = parseVideoFrequencyList(frequencyList, "anime");
 
+// Stand in for an installed JMdict pack using the bundled spellings and readings.
+const compounds: Record<string, DictionaryEntry[]> = {};
+const nounRows: string[] = [];
+for (const line of frequencyList.split(/\r?\n/u)) {
+  const [headword, , reading] = line.split("\t");
+  if (!headword || !reading || !/^[おご]\p{Script=Han}/u.test(headword)) continue;
+  (compounds[headword] ??= []).push({
+    headword,
+    reading,
+    partOfSpeech: ["名詞"],
+    senses: [],
+    common: true,
+  });
+  nounRows.push(`${headword.slice(1)}\t99\t${reading.slice(1)}\t名詞`);
+}
+const nouns = parseVideoFrequencyList(nounRows.join("\n"), "conversation");
+
 function shownRank(token: Token, index: VideoFrequencyIndex): string {
   const term = frequencyTerm(token);
   return String((term && rankVideoTerm(term, index)) ?? "-");
@@ -25,9 +44,16 @@ describe("Anime subtitle frequency", () => {
   it.each(readCorpus(corpus, "frequency-corpus.txt"))(
     "$text (line $line)",
     ({ text, expected }) => {
-      expect(describeUnits(segment(text), expected, (token) => shownRank(token, anime))).toBe(
-        expected,
-      );
+      const units = mergeDictionaryCompounds(segment(text), compounds);
+      const actual = describeUnits(units, expected, (token) => {
+        const rank = shownRank(token, anime);
+        const term = frequencyTerm(token);
+        const match = term && matchVideoTerm(term, nouns);
+        if (!match || !match.base) return rank;
+        expect(match.rank).toBe(99);
+        return `${rank}(${match.base})`;
+      });
+      expect(actual).toBe(expected);
     },
   );
 

@@ -561,8 +561,14 @@ function KnownWordsTriage(props: {
   const commit = useCallback(async () => {
     if (!batch) return;
     const known = batch.items.filter((item) => checked.has(item.key));
+    const readings = Object.fromEntries(
+      known.flatMap((item) =>
+        [item.key, ...(item.alsoKeys ?? [])].map((key) => [key, item.reading ?? item.key]),
+      ),
+    );
     await sendMessage("knownTriage:commit", {
-      keys: known.flatMap((item) => [item.key, ...(item.alsoKeys ?? [])]),
+      keys: Object.keys(readings),
+      readings,
       throughRank: batch.throughRank,
     });
     setValidated((count) => count + 1);

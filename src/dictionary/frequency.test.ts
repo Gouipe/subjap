@@ -52,6 +52,29 @@ describe("frequencyTerm", () => {
 });
 
 describe("video frequency sources", () => {
+  it("rejects unreviewed meanings, other readings and non-nouns even if the base ranks", () => {
+    const index = parseVideoFrequencyList([
+      "守り\t1\tまもり\t名詞",
+      "休み\t2\tやすみ\t名詞",
+      "帰り\t3\tかえり\t名詞",
+      "前\t4\tまえ\t名詞",
+      "飯\t5\tはん\t名詞",
+      "話\t6\tわ\t名詞",
+      "話\t7\tはなし\t接尾辞",
+    ].join("\n"), "conversation");
+    for (const term of [
+      "お守り\tおまもり\tお守り\t名詞",
+      "お休み\tおやすみ\tお休み\t名詞",
+      "お帰り\tおかえり\tお帰り\t名詞",
+      "お前\tおまえ\t御前\t名詞",
+      "ご飯\tごはん\t御飯\t名詞",
+      "お話\tおわ\tお話\t名詞",
+      "お話\tおはなし\tお話\t接尾辞",
+      "お話\tおはなし\tお話\t名詞",
+      "お話\tおはなし\tお話\t名詞\textra",
+    ]) expect(rankVideoTerm(term, index), term).toBeUndefined();
+  });
+
   it("keeps the first duplicate, preserves ties, and distinguishes readings and POS", () => {
     const index = parseVideoFrequencyList(
       "家\t35\tイエ\t名詞\r\n家\t37\tいえ\t名詞\n家\t35\tうち\t名詞\n家\t38\tけ\t接尾辞",

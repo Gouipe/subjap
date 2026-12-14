@@ -93,9 +93,9 @@ describe("WordPopover", () => {
       expect(ranks()).toBe(expected);
     }
     popover.hide();
-    popover.show({ anchor, token, frequencyRanks: { conversation: 25 } });
-    expect(ranks()).toBe("Anime — · Conversation 25ᵉ");
-    popover.show({ anchor, token, frequencyRanks: { anime: 2, conversation: 0 } });
+    popover.show({ anchor, token, frequencyRanks: { conversation: 25, conversationBase: "話" } });
+    expect(ranks()).toBe("Anime — · Conversation 25ᵉ (話)");
+    popover.show({ anchor, token, frequencyRanks: { anime: 2, conversation: 0, conversationBase: "話" } });
     expect(ranks()).toBe("Anime 2ᵉ · Conversation —");
     popover.show({ anchor, token, frequencyRanks: { anime: NaN, conversation: -1 } });
     expect(ranks()).toBe("");
