@@ -59,6 +59,17 @@ function evidence(tokens: Token[], start: number, end: number, entry: Dictionary
     return { pos: "表現", score: 5 };
   if (parts.some(t => t.surface === " ")) return;
 
+  // A line break can split a quotation. Require an actual left pause,
+  // and a detached marker on the right (never the start of から).
+  if (has("conj") && has("exp") && first === "助詞" && size === 3 &&
+      /^(?:と|って)$/u.test(parts[0]!.surface) && parts[1]?.lemma === "言う" &&
+      tail.surface === "か") {
+    const left = before?.surface === "\n" ? tokens[start - 2] : before;
+    if ((!left || /^[。、！？!?…]$/u.test(left.surface)) && boundary(tokens[end]))
+      return { pos: "接続詞", score: 5 };
+    return;
+  }
+
   // やら here marks uncertainty, unlike topic は after an ordinary adverb.
   if (entry.headword === "どうやら" && first === "副詞" && last === "助詞")
     return { pos: "副詞", score: 4 };
@@ -148,7 +159,11 @@ export function arbitrate(tokens: Token[], trace?: (choice: Choice) => void): To
       reading += toHiragana(t.reading);
       const form = t.grammar?.length ? normalize(surface) : surface;
       for (const entry of index.get(form) ?? []) {
-        const base = t.grammar?.length ? normalize(reading) : reading;
+        // UniDic pronounces written 言う as ゆう. Only reconcile it with
+        // JMdict's いう on the exact marker spelling, never on a kana guess.
+        const base = /^(?:と|って)言うか$/u.test(form)
+          ? reading.replace(/ゆうか$/u, "いうか")
+          : t.grammar?.length ? normalize(reading) : reading;
         const match = entry.readings!.some(r => toHiragana(r) === base) &&
           (entry.spellings!.includes(form) || form === reading || form === base);
         const role = match && evidence(tokens, start, j + 1, entry);

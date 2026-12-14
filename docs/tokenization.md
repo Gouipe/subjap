@@ -209,6 +209,7 @@ ainsi une lecture de lemme plutôt que celle d'une chaîne conjuguée.
 
 Avant les composés, l’arbitre utilise les graphies et lectures JMdict embarquées indépendamment du pack pour distinguer les emplois suivants.
 
+- と言うか et って言うか (2206220 et 2122590) annoncent une reformulation en début de réplique ou après une ponctuation, avec une séparation à droite. Un simple espace ou retour à la ligne à gauche peut appartenir à une citation. Le regroupement accepte un saut de ligne interne. La lecture de surface de 言う reste ゆう et la référence JMdict est いう. Ces deux entrées ont un sens unique identique et un renvoi explicite. Les quatre graphies en kana et kanji partagent le suivi sous と言うか, sans hériter de 言う. Le mot de carte et le rang restent propres à la variante.
 - どうでも良い (2083140, adjectif en 良い) exprime l’indifférence. La fiche de どうでも reste disponible dans どうでも答えていい. Les deux lectures en いい et よい ont chacune leur rang Anime en kana.
 - どうやら (1009020) marque une inférence. それなのに (2055520) marque l’opposition en début de réplique ou après une séparation, y compris le deux-points d’un locuteur. Après は dans 答えはそれなのに, それ reste un pronom.
 - いくら何でも (2056860) exprime une concession. Un espace après いくら ou 幾ら peut appartenir à cette seule expression. Il reste dans la surface et les composants. La lecture et la clé de graphie l’omettent. Un changement de locuteur sans marque reste ambigu.

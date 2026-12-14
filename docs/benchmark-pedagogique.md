@@ -19,6 +19,12 @@ Le dossier de sortie par défaut est `test-results/pedagogie/`. Conserver ailleu
 
 Les crochets de l'annotation délimitent la cible après nettoyage, en unités UTF-16. La mesure examine le token au début de la cible, y compris si le moteur le fusionne ou n'en garde qu'un fragment. La première glose de chaque sens sert de repère lié à la version de JMdict. Une liste de repères peut accepter plusieurs sens. `null` impose une absence, notamment pour un rang. « Sans objet » exclut une propriété inapplicable, « non évalué » une mesure laissée ouverte et « incertain » une interprétation indécidable. Une erreur sur un autre champ vérifié reste signalée.
 
+## Formes orales · 14 décembre 2026
+
+La référence passe à 38 cibles, 31 répliques et 27 surfaces. Les quatre ajouts croisent deux variantes de reformulation avec une graphie familière connue par import et une graphie standard ignorée manuellement. Pour reproduire le départ, utiliser les nouvelles annotations avec le moteur de `4f737a7`. Les 204 observations des 34 cas historiques sont identiques avant et après.
+
+Dans chaque pack et chaque ordre, les quatre cibles progressent sur les cinq axes. Les 24 changements de suivi correspondent aux statuts retrouvés sur la locution. Aucune perte, transmission abusive, dégradation ou divergence de cache détectée. Ces quatre cibles représentent deux répliques synthétiques. Le [bilan des six familles](todo/03-formes-orales.md) distingue les occurrences du corpus et les ambiguïtés restantes.
+
 ## Expressions complètes · 14 décembre 2026
 
 La [fiche 01](todo/01-expressions-completes.md) a été rejouée sur `a30a825` puis avec les cinq familles activées. Sur les 29 cas d’origine, どうでもいい progresse au clic, à la fiche, au suivi et à la carte. Son rang était non évalué et la clé kana manquait dans l’attendu. La nouvelle annotation vérifie les deux clés et le rang Anime 1 083.

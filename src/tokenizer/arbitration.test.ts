@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from "vitest";
 import { frequencyTerm } from "@/core/frequency-term";
-import { tokenStateLookupTerms } from "@/core/types";
+import { tokenStateLookupTerms, tokenVocabularyKey } from "@/core/types";
 import { lookupTokenDictionaryEntry } from "@/dictionary/token-lookup";
 import { arbitrate } from "./arbitration";
 import { segment } from "./corpus-pipeline";
@@ -93,4 +93,36 @@ it("distinguishes partial negation from the lexical verb", () => {
   });
   expect(tokenStateLookupTerms(token)).toEqual(["とは限らない"]);
   expect(frequencyTerm(token)).toBeUndefined();
+});
+
+it.each([
+  ["というか", "と言うか", "というか"],
+  ["って\nいうか", "って言うか", "っていうか"],
+  ["と\nいうか", "と言うか", "というか"],
+])("shares reformulation status without changing the head of %s", (text, head, reading) => {
+  const cue = "🌧…" + text + "、";
+  const token = segment(cue).find(t => t.surface === text)!;
+  expect(token).toMatchObject({
+    lemma: head, reading, dictionaryReading: reading, startOffset: 3, endOffset: 3 + text.length,
+  });
+  const keys = ["と言うか", "というか", "って言うか", "っていうか"];
+  expect(tokenStateLookupTerms(token)).toEqual(keys);
+  expect(tokenVocabularyKey(token)).toBe(keys[0]);
+  expect(token.components!.map(t => t.surface).join("")).toBe(text);
+  expect(arbitrate(token.components!.map(t => Object.freeze(t)))[0]?.lemma).toBe(head);
+});
+
+it.each(["と", "って"])("retains the pronunciation of written %s言うか", prefix => {
+  const marker = segment(prefix + "言うか、")[0]!;
+  expect(marker).toMatchObject({
+    lemma: prefix + "言うか", reading: prefix + "ゆうか", dictionaryReading: prefix + "いうか",
+  });
+  expect(tokenVocabularyKey(marker)).toBe("と言うか");
+});
+
+it.each([
+  "「行く」っていうか？", "行く\nというか？", "何 っていうか？", "なんというか",
+  "というから", "っていうかもしれない", "って…いうか", "と言いますか", "言わない",
+])("keeps productive speech and interruptions separate in %s", text => {
+  expect(segment(text).map(tokenVocabularyKey)).not.toContain("と言うか");
 });

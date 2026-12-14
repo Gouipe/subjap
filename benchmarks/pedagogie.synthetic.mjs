@@ -439,4 +439,30 @@ add("fréquence", "bloqué", {
   color: "gris",
   states: [manual("猫", "learning"), ignore("も")],
 });
+
+const reformulation = {
+  key: "と言うか",
+  keys: ["と言うか", "というか", "って言うか", "っていうか"],
+  pos: "接続詞",
+  sense: "or rather (say)",
+  color: "blanc",
+};
+for (const [session, state] of [
+  ["reprise-connue", known("っていうか")],
+  ["reprise-ignorée", ignore("と言うか")],
+]) {
+  const [resolved, status, source] = state;
+  const shared = {
+    ...reformulation, session, states: [state], status, source, resolved,
+    count: status === "known" ? 1 : 0,
+  };
+  add("oral", session + "-standard", {
+    ...shared, marked: "[というか]、", parts: "と|いう|か",
+    form: "と言うか", base: "というか", anime: 19403,
+  });
+  add("oral", session + "-familière", {
+    ...shared, marked: "…[って\nいうか]、", parts: "って|\n|いう|か",
+    form: "って言うか", base: "っていうか", anime: 15944,
+  });
+}
 export default cases;

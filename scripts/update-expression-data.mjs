@@ -85,6 +85,9 @@ function isPrefixCandidate(word, spellings) {
 // Retain divergent analyses, not every dictionary spelling. The runtime
 // checks the actual segmentation and context again. Exclude restricted
 // pairs before flattening JMdict senses into DictionaryEntry.
+// These reformulation markers begin with a quotation particle. Only admit
+// the reviewed readings: ってゆーか, for example, is kana-only in JMdict.
+const reformulations = new Map([["2122590", "っていうか"], ["2206220", "というか"]]);
 const alternatives = [];
 function competes(word, pos, forms) {
   const senses = word.sense.filter(s => !s.misc.some(tag => OUTDATED.has(tag)));
@@ -92,6 +95,7 @@ function competes(word, pos, forms) {
       !s.appliesToKanji.includes("*")) || word.kana.some(k => !k.appliesToKanji.includes("*"))) return false;
   // Reviewed fixed expressions whose first unit alone cannot predict the POS:
   // どうでも良い (exp + adj-ix) and いくら何でも (exp starting with a noun).
+  if (reformulations.has(word.id)) return true;
   if (word.id === "2083140" || word.id === "2056860") return true;
   const tags = senses.flatMap(s => s.misc);
   const formula = pos.includes("exp") || pos.includes("int");
@@ -129,7 +133,10 @@ for (const word of words) {
     kanjiForms.some((text) => text.length > 1 && text.endsWith("は"));
   const prefix = partOfSpeech.includes("n") && partOfSpeech.includes("exp") &&
     isPrefixCandidate(word, kanjiForms);
-  const alternative = competes(word, partOfSpeech, [...kanjiForms, ...word.kana.map(k => k.text)]);
+  const marker = reformulations.get(word.id);
+  const candidate = marker ? { ...word, kana: word.kana.filter(k => k.text === marker) } : word;
+  if (marker && !candidate.kana.length) throw new Error("Missing JMdict reading " + marker);
+  const alternative = competes(candidate, partOfSpeech, [...kanjiForms, ...candidate.kana.map(k => k.text)]);
   if (!verbalExpression && !waAdverb && !prefix && !alternative) continue;
   const senses = word.sense
     .filter((sense) => !(sense.misc ?? []).some((tag) => OUTDATED.has(tag)))
@@ -141,7 +148,7 @@ for (const word of words) {
   if (senses.length === 0) continue;
 
   const kanji = (word.kanji ?? []).map((form) => form.text);
-  const readings = word.kana.map((form) => form.text);
+  const readings = candidate.kana.map((form) => form.text);
   const headword = kanji[0] ?? readings[0];
   const reading = readings[0] ?? headword;
   const aliases = [...new Set([...kanji, ...readings])].filter((form) => form !== headword && form !== reading);
