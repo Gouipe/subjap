@@ -19,6 +19,12 @@ Le dossier de sortie par défaut est `test-results/pedagogie/`. Conserver ailleu
 
 Les crochets de l'annotation délimitent la cible après nettoyage, en unités UTF-16. La mesure examine le token au début de la cible, y compris si le moteur le fusionne ou n'en garde qu'un fragment. La première glose de chaque sens sert de repère lié à la version de JMdict. Une liste de repères peut accepter plusieurs sens. `null` impose une absence, notamment pour un rang. « Sans objet » exclut une propriété inapplicable, « non évalué » une mesure laissée ouverte et « incertain » une interprétation indécidable. Une erreur sur un autre champ vérifié reste signalée.
 
+## Négation du souhait en たくねえ · 14 décembre 2026
+
+La référence passe à 43 cibles. Les 246 observations précédentes sont identiques à celles du moteur de `69f2775`. Les ajouts vérifient 見たくねえ sur deux lignes avec 見る connu par import et 裏切りたくねえ avec 裏切る ignoré manuellement. Les 12 écarts de suivi avant/après correspondent à la disparition du fragment gris ねえ. Les clés et les statuts des verbes sont inchangés.
+
+Sur 26 027 répliques par pack, seules trois des dix occurrences de たくねえ changent. La cible inclut désormais la négation dans 見たくねえ, 裏切りたくねえ et やり合いたくねえ. Les sept autres étaient déjà correctes. Le pack Courant reste sans définition de やり合う.
+
 ## なきゃ après un auxiliaire en て · 14 décembre 2026
 
 La référence passe à 41 cibles. Les trois ajouts distinguent l’obligation sur deux lignes, la condition avec conséquence et une fin suspendue. Comparés au moteur de `62e9acb`, ils améliorent uniquement la fiche dans les deux packs et les trois modes de cache. Les 228 observations antérieures restent identiques. Le rejeu des 26 027 répliques par pack modifie seulement les segments internes et les explications de neuf prédicats (cinq obligations, deux conditions et deux fins suspendues). Sur les 65 répliques en なきゃ, les clics, clés, statuts, rangs et cartes simulées restent identiques avec les profils vide, connu importé, ignoré manuel et inconnu manuel.

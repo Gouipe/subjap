@@ -124,3 +124,37 @@ describe("なきゃ after a て auxiliary", () => {
     ]);
   });
 });
+
+describe("colloquial negative of たい", () => {
+  it.each([
+    ["見たくねえ", "みたくねえ", "見る"],
+    ["裏切りたくねえ", "うらぎりたくねえ", "裏切る"],
+    ["やり合いたくねえ", "やりあいたくねえ", "遣り合う"],
+  ])("keeps the identity and polarity of the standard form for %s", (text, reading, key) => {
+    const [oral] = segment(text);
+    const [standard] = segment(text.replace(/ねえ$/u, "ない"));
+    expect(oral).toMatchObject({
+      reading, lemma: key, grammar: [{ surface: "たくねえ", label: "souhait, négation" }],
+    });
+    expect(tokenStateLookupTerms(oral!)).toEqual(tokenStateLookupTerms(standard!));
+    expect(frequencyTerm(oral!)).toBe(frequencyTerm(standard!));
+    expect(oral!.components?.at(-1)).toMatchObject({
+      surface: "ねえ", dictionaryForm: "ない", reading: "ねえ", dictionaryReading: "ない",
+    });
+  });
+
+  it("keeps a visual break in the target without rewriting the cached particle", () => {
+    const [verb, want] = segment("見たく")[0]!.components!;
+    const particle = segment("いいねえ").at(-1)!;
+    expect(particle.partOfSpeechDetails).toContain("終助詞");
+    const cached = [verb!, want!, particle].map(t => Object.freeze(t));
+    const text = "見たく\nねえ";
+    const tokens = tokenizeCue(text, { tokenize: () => cached });
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0]).toMatchObject({ surface: text, startOffset: 0, endOffset: 6 });
+    expect(cached[2]).toBe(particle);
+    const spans = tokens.map((token, index) => ({ index, token, wordState: null }));
+    const html = formatMigakuSentence({ cue: { id: "1", text, start: 0, end: 1 }, spans }, spans[0]!);
+    expect(html).toContain('<span class="target">見たく<br>ねえ</span>');
+  });
+});

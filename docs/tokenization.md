@@ -132,6 +132,12 @@ polie `なさいませ` (従いなさい, 休みなさいませ), et sa forme or
 finale pour UniDic (食べな). Après la forme du dictionnaire, `な` est une
 défense (食べるな) et reste séparé.
 
+Dans たくねえ, UniDic analyse parfois ねえ comme particule finale. Quand
+たく est l’auxiliaire de souhait たい immédiatement suivi de cette particule,
+le regroupement traite ねえ comme la négation ない. La lecture affichée reste
+ねえ. La règle laisse intactes les interpellations et les formes nominales
+comme ねえちゃん, ainsi que les analyses déjà négatives.
+
 Après un auxiliaire en て ou で, même contracté, なきゃ a sa propre explication
 dans la fiche. Une suite en いけない, ならない ou だめ signale l’obligation et
 garde son clic et son statut. Devant un autre verbe autonome ou un adjectif

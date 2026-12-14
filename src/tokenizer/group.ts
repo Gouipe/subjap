@@ -159,6 +159,31 @@ function isDesiderative(token: Token): boolean {
   );
 }
 
+// UniDic sometimes reads the negative ねえ in たくねえ as a final particle.
+// Only the continuative of desiderative たい licenses this reinterpretation.
+function restoreDesiderativeNegation(tokens: Token[]): void {
+  for (let i = 1; i < tokens.length; i++) {
+    const ending = tokens[i]!;
+    if (ending.surface !== "ねえ" || !hasPosDetail(ending, "終助詞")) continue;
+    const previous = tokens[i - 1]!;
+    if (previous.surface !== "たく" || !isDesiderative(previous)) continue;
+
+    // Replace the slot in the local array, never edit a cached morpheme.
+    tokens[i] = {
+      ...ending,
+      lemma: "無い",
+      canonicalKey: "無い",
+      dictionaryForm: "ない",
+      dictionaryReading: "ない",
+      lookupTerms: ["ない", "無い", ending.surface],
+      partOfSpeech: ["形容詞"],
+      partOfSpeechDetails: ["非自立可能"],
+      conjugationType: "形容詞",
+      conjugationForm: "終止形-一般",
+    };
+  }
+}
+
 function canTakeNegativeAdjective(token: Token | undefined): boolean {
   return (
     token != null &&
@@ -882,6 +907,7 @@ function mergeExclamations(tokens: Token[]): Token[] {
 export function groupTokens(morphemes: Token[]): Token[] {
   // Before the copula rules, which would otherwise read 今では as で + は.
   const tokens = mergeSplitWords(morphemes);
+  restoreDesiderativeNegation(tokens);
   const result: Token[] = [];
 
   for (let index = 0; index < tokens.length;) {

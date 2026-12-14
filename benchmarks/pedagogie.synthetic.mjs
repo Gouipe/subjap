@@ -497,4 +497,21 @@ add("oral", "auxiliaire-suspendu", {
   states: [ignore("遣る")], status: "ignored", source: "manual", color: "blanc",
   label: "suite sous-entendue",
 });
+const negativeWant = { pos: "動詞", label: "souhait, négation" };
+add("oral", "souhait-connu", {
+  ...knownVerb, ...negativeWant,
+  marked: "[見たく\nねえ]",
+  parts: "見|たく|ねえ",
+  form: "見る", base: "みる", reading: "みたくねえ",
+  sense: "to see", anime: 49,
+  states: [known("見る")],
+});
+add("oral", "souhait-ignoré", {
+  ...negativeWant,
+  marked: "[裏切りたくねえ]",
+  parts: "裏切り|たく|ねえ",
+  form: "裏切る", base: "うらぎる", reading: "うらぎりたくねえ",
+  sense: "to betray", anime: 1344,
+  states: [ignore("裏切る")], status: "ignored", source: "manual", color: "blanc",
+});
 export default cases;
