@@ -52,6 +52,25 @@ function evidence(tokens: Token[], start: number, end: number, entry: Dictionary
       return { pos: "表現", score: 3 };
     return;
   }
+  // いくら何でも is a fixed concession. Only its internal pause is
+  // optional. Never let a skipped space license a shorter dictionary hit.
+  if (entry.headword === "いくら何でも" && has("exp") && last === "助詞" &&
+      /^(?:いくら|幾ら)$/u.test(parts[0]!.surface))
+    return { pos: "表現", score: 5 };
+  if (parts.some(t => t.surface === " ")) return;
+
+  // やら here marks uncertainty, unlike topic は after an ordinary adverb.
+  if (entry.headword === "どうやら" && first === "副詞" && last === "助詞")
+    return { pos: "副詞", score: 4 };
+  // Standalone connective only. In 答えはそれなのに the pronoun is a predicate.
+  if (entry.headword === "それなのに" && first === "代名詞" &&
+      (boundary(before) || before?.surface === "：" || before?.surface === ":"))
+    return { pos: "接続詞", score: 4 };
+
+  // Fixed indifference, unlike productive permission (食べてもいい).
+  if (has("exp") && has("adj-ix") && first === "副詞" && last === "形容詞" &&
+      size === 4 && parts[1]?.surface === "で" && parts[2]?.surface === "も")
+    return { pos: "表現", score: 5 };
   if (has("adj-pn")) {
     if (first === "副詞" && last === "動詞" && !tail.grammar?.length && kana && (pos(next) === "名詞" ||
         pos(next) === "代名詞" || pos(next) === "形状詞" || next?.surface === "の"))
@@ -61,6 +80,8 @@ function evidence(tokens: Token[], start: number, end: number, entry: Dictionary
   if (has("exp") && !has("adv") && size >= 3 && (first === "助詞" || first === "代名詞") &&
       pos(parts[1]) === "助詞" && last === "動詞" && tokens[end - 1]?.grammar?.length) {
     const gloss = entry.senses[0]?.glosses ?? [];
+    if (entry.headword === "とは限らない" && tail.components?.some(isNegative))
+      return { pos: "表現", score: 6, label: "négation partielle" };
     if (gloss.includes("perhaps")) return { pos: "表現", score: 6, label: "possibilité" };
   }
   if (has("adj-i") && size === 2 && first === "動詞" && last === "動詞" && tokens[end - 1]?.grammar?.length)
@@ -98,7 +119,7 @@ function materialize(tokens: Token[], choice: Choice): Token {
   const surface = parts.map(t => t.surface).join("");
   return {
     surface, startOffset: parts[0]!.startOffset, endOffset: parts.at(-1)!.endOffset,
-    reading: parts.map(t => t.reading).join(""), dictionaryReading: reading,
+    reading: parts.map(t => t.reading).join("").replaceAll(" ", ""), dictionaryReading: reading,
     lemma: entry.headword, canonicalKey: entry.headword, dictionaryForm: entry.headword,
     partOfSpeech: [choice.pos], dictionaryCompound: true, lexicalEntry: entry,
     components: parts.flatMap(t => t.components ?? [t]),
@@ -121,6 +142,7 @@ export function arbitrate(tokens: Token[], trace?: (choice: Choice) => void): To
       if (hidden[j] || t.lexicalEntry || t.dictionaryCompound) break;
       if (j > start && (t.startOffset == null || tokens[j - 1]!.endOffset !== t.startOffset)) break;
       if (j > start && t.surface === "\n") continue;
+      if (t.surface === " " && j === start + 1 && /^(?:いくら|幾ら)$/u.test(surface)) continue;
       if (!t.reading) break;
       surface += t.surface.replaceAll("\n", "");
       reading += toHiragana(t.reading);

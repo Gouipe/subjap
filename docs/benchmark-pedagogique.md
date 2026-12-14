@@ -19,7 +19,25 @@ Le dossier de sortie par défaut est `test-results/pedagogie/`. Conserver ailleu
 
 Les crochets de l'annotation délimitent la cible après nettoyage, en unités UTF-16. La mesure examine le token au début de la cible, y compris si le moteur le fusionne ou n'en garde qu'un fragment. La première glose de chaque sens sert de repère lié à la version de JMdict. Une liste de repères peut accepter plusieurs sens. `null` impose une absence, notamment pour un rang. « Sans objet » exclut une propriété inapplicable, « non évalué » une mesure laissée ouverte et « incertain » une interprétation indécidable. Une erreur sur un autre champ vérifié reste signalée.
 
-## Relevé du 14 décembre 2026
+## Expressions complètes · 14 décembre 2026
+
+La [fiche 01](todo/01-expressions-completes.md) a été rejouée sur `a30a825` puis avec les cinq familles activées. Sur les 29 cas d’origine, どうでもいい progresse au clic, à la fiche, au suivi et à la carte. Son rang était non évalué et la clé kana manquait dans l’attendu. La nouvelle annotation vérifie les deux clés et le rang Anime 1 083.
+
+La référence versionnée conserve désormais les sorties **après** sur 34 occurrences, 29 répliques et 25 surfaces. Les cinq ajouts couvrent une graphie connue sur deux lignes, un adverbe, une conjonction, une pause avec statut ignoré et une négation partielle. Pour reproduire le point de départ élargi, utiliser les annotations actuelles avec le moteur de `a30a825` et conserver les sorties même si les statuts attendus manquent.
+
+| Axe | Écarts Courant avant → après | Écarts Complet avant → après | Améliorés / dégradés / inchangés / incertains par pack |
+| --- | ---: | ---: | ---: |
+| Clic | 8 → 2 | 7 → 1 | 6 / 0 / 28 / 0 |
+| Fiche | 11 → 5 | 9 → 3 | 6 / 0 / 27 / 1 |
+| Suivi | 8 → 2 | 7 → 1 | 6 / 0 / 28 / 0 |
+| Fréquence | 7 → 2 | 6 → 1 | 5 / 0 / 29 / 0 |
+| Carte | 11 → 5 | 9 → 3 | 6 / 0 / 27 / 1 |
+
+Les trois ordres concordent (204 observations). Les 36 changements de suivi correspondent aux six cibles par pack et mode. Aucune perte de connu ou ignoré, aucun héritage abusif, aucune réapparition de la cible au mining. L’incertitude de なんで来た？ demeure. La fréquence de la négation partielle reste sans rang comme attendu.
+
+Sur 26 027 répliques privées, les deux packs modifient les mêmes 30 répliques. Les 27 expressions lexicales gardent leur statut propre et les trois négations partielles sont ignorées par défaut. La relecture est ciblée, sans estimation du rappel global. Les tableaux par occurrence et les simulations restent hors Git.
+
+## Relevé initial du 14 décembre 2026
 
 Moteur `1dff08a`, sans différence locale dans `src/`. Node 24.19.0, UniDic embarqué dans lindera-wasm-web-unidic 2.0.0, JMdict anglais 3.6.2+20260817122448 (22 630 et 218 461 entrées), Jiten Anime embarqué, quatre rangs Conversation inventés et sélectivité équilibrée. Les empreintes des scripts locaux et des ressources figurent dans la référence.
 

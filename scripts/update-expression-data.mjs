@@ -90,6 +90,9 @@ function competes(word, pos, forms) {
   const senses = word.sense.filter(s => !s.misc.some(tag => OUTDATED.has(tag)));
   if (!senses.length || senses.some(s => !s.appliesToKana.includes("*") ||
       !s.appliesToKanji.includes("*")) || word.kana.some(k => !k.appliesToKanji.includes("*"))) return false;
+  // Reviewed fixed expressions whose first unit alone cannot predict the POS:
+  // どうでも良い (exp + adj-ix) and いくら何でも (exp starting with a noun).
+  if (word.id === "2083140" || word.id === "2056860") return true;
   const tags = senses.flatMap(s => s.misc);
   const formula = pos.includes("exp") || pos.includes("int");
   const modifier = pos.some(p => ["adj-pn", "adv", "conj", "adj-i"].includes(p));

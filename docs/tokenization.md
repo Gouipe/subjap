@@ -205,6 +205,17 @@ propre lecture. Pour un composé, la lecture JMdict qui correspond à la
 lecture combinée des morphèmes est préférée. La popover et le mining utilisent
 ainsi une lecture de lemme plutôt que celle d'une chaîne conjuguée.
 
+### Locutions complètes
+
+Avant les composés, l’arbitre utilise les graphies et lectures JMdict embarquées indépendamment du pack pour distinguer les emplois suivants.
+
+- どうでも良い (2083140, adjectif en 良い) exprime l’indifférence. La fiche de どうでも reste disponible dans どうでも答えていい. Les deux lectures en いい et よい ont chacune leur rang Anime en kana.
+- どうやら (1009020) marque une inférence. それなのに (2055520) marque l’opposition en début de réplique ou après une séparation, y compris le deux-points d’un locuteur. Après は dans 答えはそれなのに, それ reste un pronom.
+- いくら何でも (2056860) exprime une concession. Un espace après いくら ou 幾ら peut appartenir à cette seule expression. Il reste dans la surface et les composants. La lecture et la clé de graphie l’omettent. Un changement de locuteur sans marque reste ambigu.
+- とは限らない (2070730) porte la négation partielle. La fiche grammaticale laisse le prédicat précédent accessible et ne prend pas le statut de 限る.
+
+Ces regroupements réduisent le nombre de fragments à interpréter tout en gardant les composants visibles. Connaître les composants ne suffit pas à déduire le sens de la locution. Par exemple, une personne connaissant どうでも et 良い pourra encore se voir proposer どうでもいい selon ses seuils.
+
 ## Sélection dictionnaire
 
 La recherche examine toutes les formes orthographiques candidates avant tout

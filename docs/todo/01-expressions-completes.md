@@ -2,6 +2,8 @@
 
 [Retour au plan et au protocole commun](README.md) · Priorité proposée 1
 
+[Résultats et comparaison avant/après du 14 décembre 2026](../benchmark-pedagogique.md#expressions-complètes--14-décembre-2026) · Cinq familles intégrées. Les tableaux détaillés sont privés. La question du nombre total d’expressions manquées reste ouverte.
+
 ## Question
 
 Dans combien de répliques l’utilisateur doit-il cliquer sur plusieurs fragments pour comprendre une seule expression ? Commencer par achever l’étude de couverture interrompue. Le rejeu des deux packs et l’extraction de JMdict sont disponibles. **Il n’existe pas encore de décompte validé des expressions manquées sur les 26 027 répliques.**

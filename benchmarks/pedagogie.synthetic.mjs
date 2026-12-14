@@ -91,6 +91,7 @@ const context = {
   question: Array(5).fill("gris"),
   adverbe: Array(6).fill("gris"),
   libre: ["gris", "gris"],
+  partielle: ["bleu"],
   modalité: ["gris"],
   bloqué: ["gris", "blanc"],
 };
@@ -306,7 +307,7 @@ add("sens", "choix", { ...any, marked: "[なんでも]食べる", sense: "any" }
 add("sens", "rumeur", { ...any, marked: "[なんでも]、明日は休みらしい", sense: "I am told" });
 add("sens", "question", { ...what, marked: "正体が[なん]だか分からない" });
 add("sens", "adverbe", { ...what, marked: "正体が[なん]だかよく分からない" });
-add("frontières", "indifférence", {
+const indifferent = {
   marked: "[どうでもいい]",
   parts: "どうでも|いい",
   alternatives: [["どう", "で", "も", "いい"]],
@@ -314,7 +315,65 @@ add("frontières", "indifférence", {
   base: "どうでもいい",
   pos: "表現",
   sense: "inconsequential",
-  anime: "non évalué",
+  anime: 1083,
+  keys: ["どうでも良い", "どうでもいい"],
+};
+add("frontières", "indifférence", indifferent);
+add("expressions", "indifférence-import", {
+  ...indifferent,
+  marked: "[どうでも\nいい]",
+  parts: "どう|で|も|\n|いい",
+  states: [known("どうでもいい")],
+  status: "known",
+  source: "import",
+  resolved: "どうでもいい",
+  count: 1,
+  color: "blanc",
+});
+add("expressions", "apparence", {
+  marked: "[どうやら]",
+  parts: "どう|やら",
+  form: "どうやら",
+  base: "どうやら",
+  pos: "副詞",
+  sense: "possibly",
+  anime: 800,
+});
+add("expressions", "opposition", {
+  marked: "[それなのに]…",
+  parts: "それ|な|の|に",
+  form: "それなのに",
+  base: "それなのに",
+  pos: "接続詞",
+  sense: "and yet",
+  anime: 2432,
+});
+add("expressions", "pause", {
+  marked: "[いくら なんでも]",
+  parts: "いくら| |なん|で|も",
+  form: "いくら何でも",
+  base: "いくらなんでも",
+  keys: ["いくら何でも", "いくらなんでも"],
+  pos: "表現",
+  sense: "no matter how you put it",
+  anime: 5763,
+  states: [ignore("いくらなんでも")],
+  status: "ignored",
+  source: "manual",
+  resolved: "いくらなんでも",
+  color: "blanc",
+});
+add("expressions", "partielle", {
+  marked: "勝つ[とは限らない]",
+  parts: "と|は|限ら|ない",
+  form: "とは限らない",
+  base: "とはかぎらない",
+  sense: "not necessarily so",
+  grammar: true,
+  label: "négation partielle",
+  status: "ignored",
+  source: "default",
+  color: "blanc",
 });
 add("frontières", "libre", {
   marked: "[どうでも]答えていい",

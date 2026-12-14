@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Un clic suffit pour どうでもいい, どうやら, それなのに et いくらなんでも. とは限らない indique une négation partielle.
 - La fiche indique quand une formule polie comme ありがとうございます reprend le statut de sa base. Vous pouvez l’apprendre séparément.
 - SubJap reconnaît certains noms en お ou ご si vous connaissez déjà leur base.
 

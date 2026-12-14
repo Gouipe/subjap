@@ -66,3 +66,31 @@ it("preserves boundaries, incompatible readings and cached objects", () => {
   expect(trace).toHaveBeenCalledWith(expect.objectContaining({ rejected: "reading" }));
   expect(arbitrate(parts)[0]?.lemma).toBe("御免なさい");
 });
+
+it.each(["いくら なんでも", "いくら\nなんでも", "いくらなんでも"])(
+  "keeps the concession's reading and exact state through a visual pause in %s",
+  text => {
+    const [token] = segment(text);
+    expect(token).toMatchObject({
+      surface: text, reading: "いくらなんでも", startOffset: 0, endOffset: text.length,
+    });
+    expect(tokenStateLookupTerms(token!)).toEqual(["いくら何でも", "いくらなんでも"]);
+  },
+);
+
+it.each(["いくら\n―なんでも", "いくら\n\nなんでも", "どうでも いい", "どうでも\n「いい」"])(
+  "does not bridge unrelated fragments in %s",
+  text => {
+    expect(segment(text).map(t => t.lemma)).not.toContain("いくら何でも");
+    expect(segment(text).map(t => t.lemma)).not.toContain("どうでも良い");
+  },
+);
+
+it("distinguishes partial negation from the lexical verb", () => {
+  const token = segment("勝つとは\n限らない")[1]!;
+  expect(token).toMatchObject({
+    grammarOnly: true, grammar: [{ label: "négation partielle" }],
+  });
+  expect(tokenStateLookupTerms(token)).toEqual(["とは限らない"]);
+  expect(frequencyTerm(token)).toBeUndefined();
+});

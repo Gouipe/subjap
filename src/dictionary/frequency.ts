@@ -116,6 +116,9 @@ export function parseVideoFrequencyList(
 // (撮る / 取る). Only use verified alternate spellings when the written one
 // is missing from Jiten. A kana reading alone is not evidence of identity.
 const ANIME_VARIANTS = new Map([
+  // JMdict 2083140 lists both readings for the same spelling.
+  ["どうでも良い\tどうでもいい", "どうでもいい"],
+  ["どうでも良い\tどうでもよい", "どうでもよい"],
   ["未だ\tいまだ", "いまだ"],
   ["明日\tあす", "あす"],
   ["見付ける\tみつける", "見つける"],

@@ -205,7 +205,10 @@ export function tokenStateLookupTerms(token: Token): string[] {
   const entry = token.lexicalEntry;
   if (entry?.stateAliases && entry.headword === key && !token.grammarOnly) {
     // Only the attested spelling on screen, never a component or a phonetic guess.
-    const surface = token.surface.replaceAll("\n", "");
+    const displayed = token.surface.replaceAll("\n", "");
+    const surface = token.components?.some(t => t.surface === " ")
+      ? displayed.replaceAll(" ", "")
+      : displayed;
     if (entry.stateAliases.includes(surface)) terms.add(surface);
   }
   return [...terms];
