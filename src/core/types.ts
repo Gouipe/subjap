@@ -23,6 +23,7 @@ export interface SubtitleCue {
   endConfirmed?: boolean;
   text: string; // texte brut (kana/kanji)
   language?: string;
+  translationLanguage?: "en" | "fr";
   /** Origin is retained by rendering, navigation and frozen mining snapshots. */
   source?: Readonly<{
     kind: "track" | "dom" | "text-track";
@@ -466,8 +467,8 @@ export interface MessageMap {
   "knownTriage:commitResult": void;
 
   // Frequency ranks
-  "frequency:batch": { terms: string[] };
-  "frequency:batchResult": { ranks: Record<string, FrequencyRanks> };
+  "frequency:batch": { terms: string[]; jpdbForm?: string };
+  "frequency:batchResult": { ranks: Record<string, FrequencyRanks>; jpdb?: Record<string, number> };
   "frequency:install": Record<string, never>;
   "frequency:installResult": { ready: boolean };
 

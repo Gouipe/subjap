@@ -501,9 +501,13 @@ onMessage("word:batch", async (payload) => {
 
 // ── frequency:* ──────────────────────────────────────────────────────────
 
-onMessage("frequency:batch", async ({ terms }) => ({
-  ranks: await videoFrequencyRanks(terms),
-}));
+onMessage("frequency:batch", async ({ terms, jpdbForm }) => {
+  const ranks = await videoFrequencyRanks(terms);
+  if (!jpdbForm) return { ranks };
+  await ensureFrequencyRanks();
+  const jpdb = (await db.frequencyEntries.get(jpdbForm))?.readings;
+  return { ranks, jpdb };
+});
 
 onMessage("frequency:install", async () => ({
   ready: await installConversation(),

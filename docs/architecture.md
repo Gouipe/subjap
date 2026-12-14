@@ -445,6 +445,16 @@ la session de sous-titres, par cue et offsets du mot. Ils sont réappliqués
 après les composés, avant les fréquences. Le rendu et les deux parcours de
 mining partagent le token choisi. La clé de vocabulaire reste inchangée.
 
+En l’absence de choix manuel, [l’arbitrage anglais](../src/dictionary/english-reading.ts)
+peut corriger un nom simple si une seule réplique japonaise et sa traduction
+anglaise identifiée se recouvrent au moins à moitié dans les deux sens.
+Une seule lecture doit correspondre à une glose anglaise entière d’au moins
+quatre lettres. Les deux fiches nominales doivent avoir la graphie en tête.
+Seule une fiche courante classée dans les 5 000 premières de Jiten Anime
+et de JPDB peut remplacer une fiche non courante. Toute autre lecture
+classée dans une des listes embarquées bloque la correction. Le calcul reste
+local, sans mémoriser la déduction ni modifier la clé de vocabulaire.
+
 ### Classements de fréquence
 
 [`video-frequency.ts`](../src/background/video-frequency.ts) indexe séparément

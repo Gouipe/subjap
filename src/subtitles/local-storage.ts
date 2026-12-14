@@ -14,6 +14,7 @@ export interface SyncSegment {
 
 export interface LocalSubtitleRecord {
   fileName: string;
+  translationLanguage?: "en" | "fr";
   content: string;
   offsetSeconds: number;
   updatedAt: number;
@@ -133,6 +134,8 @@ export function parseLocalSubtitleCues(
     start: cue.start + record.offsetSeconds + syncSegmentOffset(record.syncSegments, cue.start),
     end: cue.end + record.offsetSeconds + syncSegmentOffset(record.syncSegments, cue.start),
     language: role === "primary" ? "ja" : "local",
+    ...(role === "secondary" && record.translationLanguage
+      ? { translationLanguage: record.translationLanguage } : {}),
     source: {
       kind: "track" as const,
       sessionId,

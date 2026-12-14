@@ -201,5 +201,6 @@
 いくらなんでも → いくらなんでも=5763
 とは限らない → とは限らない=-
 
-# Lecture initiale avant tout choix manuel.
+# Sans traduction anglaise concordante ni choix manuel.
+能舞台の階 → 能|舞台|の|階=-
 よかったら俺の階に遊びに来る？ → よかったら|俺|の|階=-|に|遊び|に|来る|？

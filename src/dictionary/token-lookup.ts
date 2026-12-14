@@ -51,7 +51,7 @@ export async function lookupTokenDictionaryEntry(
 }
 
 /** Never project a lemma reading onto an inflected surface or a subpart. */
-function readingChoices(token: Token, entries: DictionaryEntry[], current: string) {
+export function readingChoices(token: Token, entries: DictionaryEntry[], current: string) {
   const form = tokenDictionaryForm(token);
   if (
     !/\p{Script=Han}/u.test(form) ||

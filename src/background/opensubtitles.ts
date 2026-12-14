@@ -203,6 +203,7 @@ export async function installFromOpenSubtitles(
       offsetSeconds: 0,
       updatedAt: Date.now(),
       openSubtitlesChoices: choices,
+      translationLanguage: candidate.language,
     }, "secondary");
     return { status: "installed", fileName, language: candidate.language, choices };
   } catch (error) {

@@ -3,6 +3,7 @@
 // Anime list is bundled. Conversation tests use synthetic entries and ranks.
 
 import { describe, expect, it } from "vitest";
+import { resolveEnglishReading } from "./english-reading";
 import { CueReadings, withChosenReading } from "./cue-readings";
 import { lookupTokenReadings } from "./token-lookup";
 import { frequencyTerm } from "@/core/frequency-term";
@@ -10,12 +11,14 @@ import type { DictionaryEntry, Token } from "@/core/types";
 import { mergeDictionaryCompounds } from "@/dictionary/compound";
 import {
   matchVideoTerm,
+  parseFrequencyList,
   parseVideoFrequencyList,
   rankVideoTerm,
   type VideoFrequencyIndex,
 } from "@/dictionary/frequency";
 import { describeUnits, readCorpus, segment } from "@/tokenizer/corpus-pipeline";
 import corpus from "./frequency-corpus.txt?raw";
+import jpdbList from "../../public/frequency/jpdb-v2.2-top10000.tsv?raw";
 import frequencyList from "../../public/frequency/jiten-anime-top20000.tsv?raw";
 
 const anime = parseVideoFrequencyList(frequencyList, "anime");
@@ -59,7 +62,35 @@ describe("Anime subtitle frequency", () => {
     },
   );
 
-  it("keeps 階 unranked until the learner selects the floor reading", async () => {
+  it("requires a unique English clue and two strong ranks, with manual choices taking priority", async () => {
+    const original = segment("よかったら俺の階に遊びに来る？").find(t => t.surface === "階")!;
+    const entries = ["かい", "きざはし"].map((reading, index) => ({
+      headword: "階", reading, common: !index, partOfSpeech: ["n"],
+      senses: [{ glosses: index ? ["stairs"] : ["storey", "floor", "stairs"] }],
+    }));
+    const jpdb = parseFrequencyList(jpdbList).find(e => e.key === "階")!.readings!;
+    const resolve = (english: string, ranks = jpdb, token = original) =>
+      resolveEnglishReading(token, entries, english, async terms => ({
+        jpdb: ranks,
+        ranks: Object.fromEntries(terms.map(term => [term, { anime: rankVideoTerm(term, anime) }])),
+      }));
+    const floor = await resolve("You wanna come to my floor for a bit?");
+    expect(floor).toMatchObject({ reading: "かい", dictionaryReading: "かい" });
+    expect(floor.manualReading).toBeUndefined();
+    expect(shownRank(floor, anime)).toBe("4421");
+    expect((await lookupTokenReadings(floor, () => entries, () => null)).entry?.reading).toBe("かい");
+    for (const clue of ["", "flooring", "stairs", "floor and stairs", "Come over"]) {
+      expect(await resolve(clue)).toBe(original);
+    }
+    const uncertain: Record<string, number>[] = [{}, { かい: 5001 }, { ...jpdb, きざはし: 9999 }];
+    for (const ranks of uncertain) {
+      expect(await resolve("floor", ranks)).toBe(original);
+    }
+    const manual = withChosenReading(original, "きざはし");
+    expect(await resolve("floor", jpdb, manual)).toBe(manual);
+  });
+
+  it("keeps 階 unranked without English until the learner selects the floor reading", async () => {
     const original = segment("よかったら俺の階に遊びに来る？").find(t => t.surface === "階")!;
     const entries = ["かい", "きざはし"].map((reading, index) => ({
       headword: "階", reading, common: !index, partOfSpeech: ["n"],

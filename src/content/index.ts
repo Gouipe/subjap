@@ -26,6 +26,7 @@ import { dictionaryExpressionLookupTerms, mergeDictionaryExpressions } from "@/d
 import { DICTIONARY_REVISION_STORAGE_KEY } from "@/dictionary/revision";
 import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { dictionaryReadingForToken } from "@/dictionary/match";
+import { eligibleNoun, resolveEnglishReading } from "@/dictionary/english-reading";
 import { CueReadings } from "@/dictionary/cue-readings";
 import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
 import { CONVERSATION_STATUS_KEY, effectiveWordState } from "@/core/frequency";
@@ -362,9 +363,9 @@ const queriedAliasesByLemma = new LRUCache<string, Set<string>>(1_000);
 /** Includes misses. A change to the installed sources invalidates both. */
 const frequencyRanksByTerm = new LRUCache<string, FrequencyRanks | null>(2_000);
 
-/** Successful compound matches are reused when subtitle cues repeat. */
-const dictionaryCompoundByTerm = new LRUCache<string, DictionaryEntry[]>(1_000);
-const DICTIONARY_COMPOUND_LOOKUP_BATCH_SIZE = 512;
+/** Exact dictionary matches are reused when subtitle cues repeat. */
+const dictionaryBySpelling = new LRUCache<string, DictionaryEntry[]>(1_000);
+const DICTIONARY_LOOKUP_BATCH_SIZE = 512;
 /** Bundled expression matches (and misses) for noun + particle + verb candidates. */
 const dictionaryExpressionByTerm = new LRUCache<string, DictionaryEntry[]>(2_000);
 
@@ -546,8 +547,9 @@ async function getFrequencyRanks(
 /** Nominal compounds (日本語学校), then expressions built on them (空気を読む). */
 async function resolveDictionaryCompounds(
   cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
+  includeNouns = false,
 ): Promise<Array<{ cue: SubtitleCue; tokens: Token[] }>> {
-  return resolveDictionaryExpressions(await resolveNominalCompounds(cues));
+  return resolveDictionaryExpressions(await resolveNominalCompounds(cues, includeNouns));
 }
 
 async function resolveDictionaryExpressions(
@@ -563,9 +565,9 @@ async function resolveDictionaryExpressions(
       for (
         let offset = 0;
         offset < uncachedTerms.length;
-        offset += DICTIONARY_COMPOUND_LOOKUP_BATCH_SIZE
+        offset += DICTIONARY_LOOKUP_BATCH_SIZE
       ) {
-        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_COMPOUND_LOOKUP_BATCH_SIZE);
+        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_LOOKUP_BATCH_SIZE);
         const response = await sendMessage("dict:expressionBatch", { terms });
         // The list is bundled: misses are final, unlike an installable pack.
         for (const term of terms) dictionaryExpressionByTerm.set(term, response.entriesByTerm[term] ?? []);
@@ -589,25 +591,29 @@ async function resolveDictionaryExpressions(
 
 async function resolveNominalCompounds(
   cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
+  includeNouns: boolean,
 ): Promise<Array<{ cue: SubtitleCue; tokens: Token[] }>> {
   const candidateTerms = [
-    ...new Set(cues.flatMap(({ tokens }) => dictionaryCompoundLookupTerms(tokens))),
+    ...new Set(cues.flatMap(({ tokens }) => [
+      ...dictionaryCompoundLookupTerms(tokens),
+      ...(includeNouns ? tokens.filter(eligibleNoun).map(t => t.surface) : []),
+    ])),
   ];
   if (candidateTerms.length === 0) return cues;
 
-  const uncachedTerms = candidateTerms.filter((term) => !dictionaryCompoundByTerm.has(term));
+  const uncachedTerms = candidateTerms.filter((term) => !dictionaryBySpelling.has(term));
   if (uncachedTerms.length > 0) {
     try {
       for (
         let offset = 0;
         offset < uncachedTerms.length;
-        offset += DICTIONARY_COMPOUND_LOOKUP_BATCH_SIZE
+        offset += DICTIONARY_LOOKUP_BATCH_SIZE
       ) {
-        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_COMPOUND_LOOKUP_BATCH_SIZE);
+        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_LOOKUP_BATCH_SIZE);
         const response = await sendMessage("dict:lookupBatch", { terms });
         for (const term of terms) {
           const entries = response.entriesByTerm[term] ?? [];
-          if (entries.length > 0) dictionaryCompoundByTerm.set(term, entries);
+          if (entries.length > 0) dictionaryBySpelling.set(term, entries);
         }
       }
     } catch (err: unknown) {
@@ -620,7 +626,7 @@ async function resolveNominalCompounds(
   return cues.map(({ cue, tokens }) => {
     const entriesByTerm: Record<string, DictionaryEntry[]> = {};
     for (const term of dictionaryCompoundLookupTerms(tokens)) {
-      const entries = dictionaryCompoundByTerm.get(term);
+      const entries = dictionaryBySpelling.get(term);
       if (entries) entriesByTerm[term] = entries;
     }
     return { cue, tokens: mergeDictionaryCompounds(tokens, entriesByTerm) };
@@ -931,9 +937,37 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   }));
   if (painted) paintProvisional();
 
-  tokenizedCues = await resolveDictionaryCompounds(tokenizedCues);
+  const english = alignedEnglish(japaneseCues, translationCue);
+  tokenizedCues = await resolveDictionaryCompounds(tokenizedCues, !!english);
   if (revision !== cueRevision) return;
   for (const item of tokenizedCues) item.tokens = chosenReadings.restore(item.cue, item.tokens);
+  const line = tokenizedCues[0];
+  if (line && english && translationCue) {
+    try {
+      const updated = await Promise.all(line.tokens.map(token => {
+        if (!eligibleNoun(token) || line.tokens.some(t => t !== token && t.surface === token.surface)) {
+          return token;
+        }
+        const entries = dictionaryBySpelling.get(token.surface);
+        if (!entries) return token;
+        return resolveEnglishReading(token, entries, english, async (terms, jpdbForm) => {
+          const result = await sendMessage("frequency:batch", { terms, jpdbForm });
+          if (revision === cueRevision) {
+            for (const term of terms) frequencyRanksByTerm.set(term, result.ranks[term] ?? null);
+          }
+          return result;
+        });
+      }));
+      // A single translation must not supply evidence for multiple corrections.
+      if (updated.filter((t, i) => t !== line.tokens[i]).length === 1 &&
+          !sharedTranslation(translationCue, line.cue)) {
+        line.tokens = updated;
+      }
+    } catch (error) {
+      handleRuntimeError(error);
+    }
+    if (revision !== cueRevision) return;
+  }
   const [frequencyRanks, resolvedKnownWordCount] = await loadVocabularyMetadata(
     tokenizedCues.flatMap(({ tokens }) => tokens),
     revision,
@@ -1237,6 +1271,23 @@ function isCounterpartOf(
     coveredUntil = end;
   }
   return covered >= duration * TRANSLATION_COUNTERPART_COVERAGE;
+}
+
+/** Require a single, well aligned pair. A translation may span several speakers. */
+function alignedEnglish(japanese: SubtitleCue[], translation: SubtitleCue | null): string | null {
+  const cue = japanese[0];
+  if (!cue || japanese.length !== 1 || !translation) return null;
+  const language = translation.translationLanguage ?? translation.language ?? "";
+  if (!/^en(?:[-_]|$)/iu.test(language) ||
+      !coversHalfOf(translation, cue) || !coversHalfOf(cue, translation)) return null;
+  return normalizeCueText(translation.text);
+}
+
+// Only scan the rest of the track when there is a correction to confirm.
+function sharedTranslation(translation: SubtitleCue, cue: SubtitleCue): boolean {
+  const key = subtitleCueKey(cue);
+  return knownJapaneseCues().some(other =>
+    coversHalfOf(translation, other) && subtitleCueKey(other) !== key);
 }
 
 function selectTranslationCue(cues: SubtitleCue[]): SubtitleCue | null {
@@ -3128,7 +3179,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[WORD_STATES_REVISION_STORAGE_KEY]) reloadWordStates();
 
   if (changes[DICTIONARY_REVISION_STORAGE_KEY]) {
-    dictionaryCompoundByTerm.clear();
+    dictionaryBySpelling.clear();
     lastSignature = "";
     enqueueCues(lastCues);
   }
