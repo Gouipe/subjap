@@ -4,6 +4,7 @@
 
 - Priorité à l’apprentissage avant le confort et l’esthétique. Signaler les compromis et justifier brièvement les choix utiles par les sciences de l’apprentissage (charge cognitive, attention à la forme, génération, répétition espacée, expertise).
 - Pour ajouter ou modifier une fonctionnalité, définir ensemble le comportement attendu avant de coder. Une question à la fois, avec une recommandation. Chercher d’abord dans le code, la documentation et les outils disponibles. Réserver les questions aux préférences et informations introuvables. Une capture montre l’existant par défaut.
+- Avant et pendant l’implémentation, repérer spontanément les cas limites et les décisions produit implicites, notamment dans les comportements par défaut. Appliquer les règles déjà établies et résoudre les détails techniques en autonomie. Si plusieurs comportements restent plausibles et que le choix a un impact concret pour l’utilisateur, décrire la situation et ses conséquences, puis poser la question avec une recommandation avant de trancher.
 - Concevoir d’abord pour Re:ANIME (Artplayer, Jimaku). Préserver Netflix, YouTube et la fixture. Corriger la cause commune des bugs.
 
 ## Développement
