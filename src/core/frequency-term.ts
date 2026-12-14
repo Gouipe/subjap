@@ -24,8 +24,10 @@ export function frequencyTerm(token: Token): string | undefined {
 
   // UniDic always reads the pronoun 私 as わたくし and pronounces 言う
   // ゆう in isolation, いう when inflected. Keep explicitly written kana.
-  if (form === "私" && reading === "わたくし") reading = "わたし";
-  if (form === "言う" && reading === "ゆう") reading = "いう";
+  if (!token.manualReading) {
+    if (form === "私" && reading === "わたくし") reading = "わたし";
+    if (form === "言う" && reading === "ゆう") reading = "いう";
+  }
 
   const fields = [form, reading, lexeme, pos];
   if (fields.some((field) => !field || /[\t\r\n]/u.test(field))) return undefined;

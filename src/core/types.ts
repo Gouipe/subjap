@@ -145,6 +145,8 @@ export interface Token {
   reading: string; // lecture en kana
   /** Reading of the dictionary form, separate from the inflected surface. */
   dictionaryReading?: string;
+  /** A learner-selected reading overrides automatic POS and frequency guesses. */
+  manualReading?: true;
   /** UTF-16 offsets in the normalized cue (including its original separators). */
   startOffset?: number;
   endOffset?: number;
@@ -236,12 +238,19 @@ export interface DictionaryEntry {
   /** Separate written forms from readings; optional for previously installed packs. */
   spellings?: string[];
   readings?: string[];
+  /** JMdict restrictions for entries with multiple written forms or readings. */
+  readingSpellings?: Record<string, string[]>;
   /** Unambiguous forms of an arbitrated entry, verified against full JMdict. */
   stateAliases?: string[];
   /** Alternative JMdict spellings indexed for exact lookup. */
   aliases?: string[];
   partOfSpeech: string[];
-  senses: { glosses: string[]; tags?: string[] }[];
+  senses: {
+    glosses: string[];
+    tags?: string[];
+    appliesToKana?: string[];
+    appliesToKanji?: string[];
+  }[];
   frequencyRank?: number;
   common: boolean;
 }

@@ -13,10 +13,13 @@ import {
 import { isFrequencyRank } from "@/core/frequency";
 import { toHiragana } from "@/core/kana";
 import { AI_CONFIGURED } from "@/core/ai-settings";
+import type { ReadingChoice } from "@/dictionary/token-lookup";
 import { dictionaryReadingForToken } from "@/dictionary/match";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 // ── Constants ─────────────────────────────────────────────────────────────
+
+type RankedReading = ReadingChoice & { ranks?: FrequencyRanks };
 
 const POPOVER_ID = "subjap-popover";
 const LATER_TITLE = "Créer la carte plus tard, sans interrompre la vidéo";
@@ -96,6 +99,8 @@ export class WordPopover {
     anchor: HTMLElement;
     token: Token;
     entry?: DictionaryEntry | null;
+    readings?: RankedReading[];
+    onSelectReading?: (choice: RankedReading) => void;
     wordStatus?: WordStatus | null;
     inheritedFrom?: string;
     /** Both source ranks remain visible for known and already mined words. */
@@ -126,6 +131,7 @@ export class WordPopover {
       this.currentAnkiNoteCount,
       params.inheritedFrom,
     );
+    this.prepareReadings(anchor, params.readings ?? [], params.onSelectReading);
     // A mining action may have hidden the popover with display:none so the
     // browser screenshot cannot catch its opacity transition mid-flight.
     this.el.style.removeProperty("display");
@@ -206,12 +212,13 @@ export class WordPopover {
     el.setAttribute("aria-label", "Détails du mot japonais");
     el.innerHTML = `
       <div class="subjap-popover__header">
-        <div class="subjap-popover__headline"><span class="subjap-popover__surface"></span><span class="subjap-popover__reading"></span></div>
+        <div class="subjap-popover__headline"><span class="subjap-popover__surface"></span><button type="button" class="subjap-popover__reading" disabled></button></div>
         <div class="subjap-popover__meta"><span class="subjap-popover__pos"></span><span class="subjap-popover__rank"></span></div>
         <div class="subjap-popover__mined"></div>
         <div class="subjap-popover__grammar"></div>
       </div>
       <div class="subjap-popover__content">
+        <div class="subjap-popover__choices" hidden></div>
         <div class="subjap-popover__defs"></div>
       </div>
       ${AI_CONFIGURED ? `<div class="subjap-popover__ai"><button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot</button><button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button></div>` : ""}
@@ -344,7 +351,54 @@ export class WordPopover {
         -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
         mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
       }
-      .subjap-popover__reading {
+      #subjap-popover .subjap-popover__reading,
+      #subjap-popover .subjap-popover__choice {
+        appearance: none;
+        background: transparent;
+        border: 0;
+        margin: 0;
+        padding: 0;
+        font: inherit;
+        text-align: left;
+        color: inherit;
+        cursor: pointer;
+      }
+      #subjap-popover .subjap-popover__reading:disabled { cursor: auto; opacity: 1; }
+      #subjap-popover .subjap-popover__reading:enabled::after {
+        content: "";
+        display: inline-block;
+        vertical-align: 0.22em;
+        width: 6px;
+        height: 6px;
+        margin-left: 8px;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+      }
+      #subjap-popover .subjap-popover__reading[aria-expanded="true"]::after {
+        transform: rotate(225deg);
+        vertical-align: 0.04em;
+      }
+      #subjap-popover .subjap-popover__reading:enabled:hover { color: #f4f1ea; }
+      #subjap-popover .subjap-popover__choice {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        width: 100%;
+        padding: 6px 4px;
+        border-radius: 6px;
+      }
+      #subjap-popover .subjap-popover__choice:hover,
+      #subjap-popover .subjap-popover__choice:focus-visible { background: #292c33; }
+      .subjap-popover__choice span { color: #b2b6bf; }
+      .subjap-popover__choice .subjap-popover__gloss {
+        flex: 1;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      #subjap-popover .subjap-popover__content [hidden] { display: none; }
+      #subjap-popover .subjap-popover__reading {
         font-size: 16px;
         font-weight: 500;
         letter-spacing: 0.02em;
@@ -617,6 +671,61 @@ export class WordPopover {
   }
 
   // ── Positioning ────────────────────────────────────────────────────────
+
+  private prepareReadings(
+    anchor: HTMLElement,
+    choices: RankedReading[],
+    select?: (choice: RankedReading) => void,
+  ): void {
+    const button = this.el.querySelector<HTMLButtonElement>(".subjap-popover__reading")!;
+    const list = this.el.querySelector<HTMLElement>(".subjap-popover__choices")!;
+    const defs = this.el.querySelector<HTMLElement>(".subjap-popover__defs")!;
+    const content = this.el.querySelector<HTMLElement>(".subjap-popover__content")!;
+    list.replaceChildren();
+    list.hidden = true;
+    defs.hidden = false;
+    button.onclick = null;
+    button.disabled = choices.length < 2 || !select;
+    button.removeAttribute("aria-expanded");
+    button.title = "";
+    if (button.disabled || !select) return;
+
+    button.title = "Choisir la lecture pour cette phrase";
+    const toggle = (open: boolean) => {
+      button.setAttribute("aria-expanded", String(open));
+      list.hidden = !open;
+      defs.hidden = open;
+      content.scrollTop = 0;
+      this.positionNear(anchor);
+      this.updateScrollFade();
+    };
+    button.setAttribute("aria-expanded", "false");
+    button.onclick = () => toggle(list.hidden);
+    const current = button.textContent;
+    const order = (choice: RankedReading) =>
+      choice.token.reading === current ? 0 : choice.ranks?.anime ?? Infinity;
+    for (const choice of [...choices].sort((a, b) => order(a) - order(b))) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "subjap-popover__choice";
+      const active = choice.token.reading === current;
+      row.setAttribute("aria-pressed", String(active));
+      row.textContent = (active ? "✓ " : "　") + choice.token.reading;
+      const gloss = document.createElement("span");
+      gloss.className = "subjap-popover__gloss";
+      gloss.textContent = choice.entry.senses[0]?.glosses[0] ?? "";
+      const rank = document.createElement("span");
+      rank.textContent = choice.ranks?.anime?.toLocaleString("fr-FR") ?? "";
+      row.title = [gloss.textContent, frequencyRanksLabel(choice.ranks)].filter(Boolean).join(" · ");
+      row.append(gloss, rank);
+      row.onclick = () => {
+        if (active && this.currentToken?.manualReading) toggle(false);
+        else select(choice);
+        button.focus({ preventScroll: true });
+      };
+      list.append(row);
+    }
+  }
 
   private positionNear(anchor: HTMLElement): void {
     const anchorRect = anchor.getBoundingClientRect();

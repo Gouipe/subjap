@@ -3,6 +3,8 @@
 // Anime list is bundled. Conversation tests use synthetic entries and ranks.
 
 import { describe, expect, it } from "vitest";
+import { CueReadings, withChosenReading } from "./cue-readings";
+import { lookupTokenReadings } from "./token-lookup";
 import { frequencyTerm } from "@/core/frequency-term";
 import type { DictionaryEntry, Token } from "@/core/types";
 import { mergeDictionaryCompounds } from "@/dictionary/compound";
@@ -56,6 +58,40 @@ describe("Anime subtitle frequency", () => {
       expect(actual).toBe(expected);
     },
   );
+
+  it("keeps 階 unranked until the learner selects the floor reading", async () => {
+    const original = segment("よかったら俺の階に遊びに来る？").find(t => t.surface === "階")!;
+    const entries = ["かい", "きざはし"].map((reading, index) => ({
+      headword: "階", reading, common: !index, partOfSpeech: ["n"],
+      senses: [{ glosses: [index ? "stairs" : "floor"] }],
+    }));
+    const lookup = (t: Token) => lookupTokenReadings(t, () => entries, () => null);
+    const { entry, choices } = await lookup(original);
+    expect(entry?.reading).toBe("きざはし");
+    expect(shownRank(original, anime)).toBe("-");
+    const floor = choices.find(c => c.token.reading === "かい")!;
+    expect(shownRank(floor.token, anime)).toBe("4421");
+    const memory = new CueReadings();
+    const cue = { id: "1", text: "階と階", start: 5, end: 6 };
+    memory.setSession("episode A");
+    memory.remember(cue, { ...floor.token, startOffset: 2, endOffset: 3 });
+    const repeated = [0, 2].map(startOffset => ({ ...original, startOffset, endOffset: startOffset + 1 }));
+    const replay = (line = cue) => memory.restore(line, repeated).map(t => shownRank(t, anime));
+    memory.setSession("episode A");
+    expect(replay({ ...cue, end: 7 })).toEqual(["-", "4421"]);
+    expect(replay({ ...cue, id: "2", start: 11 })).toEqual(["-", "-"]);
+    memory.setSession("episode B");
+    expect(replay()).toEqual(["-", "-"]);
+    expect((await lookup(floor.token)).entry?.senses[0]?.glosses).toEqual(["floor"]);
+    expect(shownRank(original, anime)).toBe("-");
+  });
+
+  it("does not give an explicitly chosen わたくし the rank of わたし", () => {
+    const pronoun = segment("私は")[0]!;
+    expect(shownRank(pronoun, anime)).toBe("27");
+    expect(shownRank(withChosenReading(pronoun, "わたくし"), anime)).toBe("-");
+    expect(shownRank(withChosenReading(pronoun, "わたし"), anime)).toBe("27");
+  });
 
   it("uses a stable batch key for every inflection of the same word", () => {
     const key = (word: string) => {
