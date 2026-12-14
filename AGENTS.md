@@ -9,6 +9,8 @@
 ## Développement
 
 - En linguistique, privilégier les règles générales et les ressources lexicales existantes. Justifier toute exception mot par mot.
+- À chaque modification, considérer ce que le besoin révèle du métier et réévaluer la représentation du problème dans le code. Repérer les conditions et exceptions qui s’accumulent, les règles dupliquées, les états incohérents possibles et les concepts dont la définition est dispersée.
+- Prendre l’initiative des petits refactorings qui simplifient cette représentation et facilitent la modification tout en préservant les comportements existants. S’appuyer sur les besoins observés et éviter les abstractions spéculatives. Si le modèle mérite une remise en question plus profonde, la signaler et expliquer pourquoi.
 - Avant une refonte, anticiper les effets de bord. Signaler spontanément les régressions avérées ou possibles, même hors périmètre. Par exemple, vérifier sur le corpus que les mots connus ou ignorés conservent leur statut après un changement de découpage.
 
 - Lire les documents pertinents dans `docs/` en commençant par `architecture.md`. Pour l’interface, l’overlay, le mining ou les cartes Anki, lire aussi `PRODUCT.md` et `DESIGN.md`. Documenter uniquement les changements durables.
