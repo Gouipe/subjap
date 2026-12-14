@@ -52,6 +52,7 @@ export const JMDICT_PACKS: [JmdictPack, JmdictPack] = [
 // ── Raw jmdict-simplified shapes ──────────────────────────────────────────
 
 interface JmdictSurface {
+  appliesToKanji?: string[];
   common: boolean;
   text: string;
   tags: string[];
@@ -63,6 +64,8 @@ interface JmdictGloss {
 }
 
 interface JmdictSense {
+  appliesToKana?: string[];
+  appliesToKanji?: string[];
   partOfSpeech?: string[];
   gloss?: (string | JmdictGloss)[];
   tags?: string[];
@@ -102,7 +105,13 @@ export function convertJmdictWord(word: JmdictWord): DictionaryEntry | null {
     (word.kanji?.some((k) => k.common) ?? false) ||
     word.kana.some((k) => k.common);
 
+  const restricted = (forms?: string[]) => forms?.length && !forms.includes("*");
+  const readingSpellings = Object.fromEntries(
+    word.kana.filter(k => restricted(k.appliesToKanji)).map(k => [k.text, k.appliesToKanji!]),
+  );
   const senses = (word.sense ?? []).map((sense) => ({
+    ...(restricted(sense.appliesToKana) ? { appliesToKana: sense.appliesToKana } : {}),
+    ...(restricted(sense.appliesToKanji) ? { appliesToKanji: sense.appliesToKanji } : {}),
     glosses: (sense.gloss ?? [])
       .map((g) => (typeof g === "string" ? g : g.text))
       .filter((text) => text.length > 0),
@@ -113,6 +122,7 @@ export function convertJmdictWord(word: JmdictWord): DictionaryEntry | null {
     headword,
     reading,
     spellings: word.kanji?.length ? word.kanji.map((form) => form.text) : word.kana.map((form) => form.text),
+    ...(Object.keys(readingSpellings).length ? { readingSpellings } : {}),
     readings: word.kana.map((form) => form.text),
     ...(aliases.length > 0 ? { aliases } : undefined),
     partOfSpeech: [...new Set(word.sense.flatMap((sense) => sense.partOfSpeech ?? []))],

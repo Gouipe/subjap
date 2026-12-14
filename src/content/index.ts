@@ -26,7 +26,8 @@ import { dictionaryExpressionLookupTerms, mergeDictionaryExpressions } from "@/d
 import { DICTIONARY_REVISION_STORAGE_KEY } from "@/dictionary/revision";
 import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { dictionaryReadingForToken } from "@/dictionary/match";
-import { lookupTokenDictionaryEntry } from "@/dictionary/token-lookup";
+import { CueReadings } from "@/dictionary/cue-readings";
+import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
 import { CONVERSATION_STATUS_KEY, effectiveWordState } from "@/core/frequency";
 import { politeFormula } from "@/core/polite-formulas";
 import { confirmedBaseReading, tokenHonorificBase } from "@/core/honorifics";
@@ -337,6 +338,8 @@ let lastRenderedCues: RenderedCue[] = [];
 
 /** Mining modal singleton (created on demand, destroyed on video swap). */
 let miningModal: MiningModal | null = null;
+
+const chosenReadings = new CueReadings();
 
 /** Global token index → { cue, token } for the currently rendered cues. */
 const spanRegistry = new Map<number, { cue: SubtitleCue; token: Token }>();
@@ -930,6 +933,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
 
   tokenizedCues = await resolveDictionaryCompounds(tokenizedCues);
   if (revision !== cueRevision) return;
+  for (const item of tokenizedCues) item.tokens = chosenReadings.restore(item.cue, item.tokens);
   const [frequencyRanks, resolvedKnownWordCount] = await loadVocabularyMetadata(
     tokenizedCues.flatMap(({ tokens }) => tokens),
     revision,
@@ -1014,6 +1018,7 @@ function rememberNavigationCues(): boolean {
     cueNavigationSessionId !== null &&
     sessionId !== cueNavigationSessionId;
   if (changed) cueNavigator.reset();
+  chosenReadings.setSession(sessionId ?? location.href);
   if (sessionId !== null) cueNavigationSessionId = sessionId;
   cueNavigator.remember(adapter.getNavigationCues?.() ?? []);
   return changed;
@@ -1358,8 +1363,10 @@ function onOverlayMouseOut(event: MouseEvent): void {
  */
 async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<void> {
   let dictEntry: DictionaryEntry | null = null;
+  let choices: ReadingChoice[] = [];
+  let ranks = new Map<Token, FrequencyRanks>();
   try {
-    dictEntry = await lookupTokenDictionaryEntry(
+    const result = await lookupTokenReadings(
       token,
       lookupCandidates,
       async (term, options) => {
@@ -1367,6 +1374,9 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
         return response.entries ?? response.entry;
       },
     );
+    dictEntry = result.entry;
+    choices = result.choices;
+    if (choices.length) ranks = await getFrequencyRanks(choices.map(c => c.token), cueRevision);
   } catch (err: unknown) {
     console.warn(`[SubJap] dict:lookup failed for "${tokenDictionaryForm(token)}":`, err);
     handleRuntimeError(err);
@@ -1378,22 +1388,42 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
   if (!anchor.isConnected) return;
   if (hoveredToken && hoveredToken.token !== token) return;
 
-  const renderedSpan = lastRenderedCues
-    .flatMap((cue) => cue.spans)
-    .find((span) => span.token === token);
-  // A formula can inherit in one occurrence and remain unknown in the next.
-  const wordState = renderedSpan?.wordState;
-  showPopover({
-    anchor,
-    token,
-    entry: dictEntry,
-    wordStatus: wordState?.status ?? null,
-    inheritedFrom: wordState?.source === "default" ? politeFormula(token)?.base : undefined,
-    frequencyRanks: renderedSpan?.frequencyRanks,
-    ankiNoteCount: renderedSpan?.ankiNoteCount ?? 0,
-    ankiYoung: wordState?.young === true,
-    minedLater: minedLaterByLemma.get(tokenVocabularyKey(token)) === true,
-  });
+  const index = Number(anchor.dataset.index);
+  const registered = spanRegistry.get(index);
+  const span = lastRenderedCues.flatMap(cue => cue.spans).find(st => st.index === index);
+  if (!registered || !span || span.token !== token) return;
+  const wordState = span.wordState;
+  const options = choices.map(choice => ({ ...choice, ranks: ranks.get(choice.token) }));
+  const present = (element: HTMLElement, entry: DictionaryEntry | null) => {
+    showPopover({
+      anchor: element,
+      token: span.token,
+      entry,
+      wordStatus: wordState?.status ?? null,
+      inheritedFrom: wordState?.source === "default" ? politeFormula(span.token)?.base : undefined,
+      frequencyRanks: span.frequencyRanks,
+      ankiNoteCount: span.ankiNoteCount ?? 0,
+      ankiYoung: wordState?.young === true,
+      minedLater: minedLaterByLemma.get(tokenVocabularyKey(span.token)) === true,
+      readings: span.isPending ? [] : options,
+      onSelectReading: choice => {
+        if (!element.isConnected || spanRegistry.get(index) !== registered) return;
+        popoverPinned = true;
+        chosenReadings.remember(registered.cue, choice.token);
+        registered.token = choice.token;
+        span.token = choice.token;
+        span.frequencyRanks = choice.ranks;
+        overlay?.updateCues(lastRenderedCues);
+        const next = document.querySelector<HTMLElement>(
+          '#subjap-overlay-container .subjap-token[data-index="' + index + '"]',
+        );
+        if (!next) return hidePopover();
+        if (hoveredToken?.span === element) hoveredToken = { span: next, token: choice.token };
+        present(next, choice.entry);
+      },
+    });
+  };
+  present(anchor, dictEntry);
   // The capture may have stopped since: correct « Miner » while it shows.
   void isMiningCaptureActive();
 }
@@ -3046,6 +3076,7 @@ function disable(): void {
   spanRegistry.clear();
   lastRenderedCues = [];
   cueNavigationSessionId = null;
+  chosenReadings.setSession(null);
   clearHoverTimer();
   clearHideTimer();
   hoveredToken = null;

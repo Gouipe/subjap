@@ -15,6 +15,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Dans la fiche d’un mot, changez sa lecture pour adapter les sens, les fréquences et la carte Anki à cette réplique.
 - En début de phrase ou après une pause, っていうか et というか se consultent en un clic et partagent le même statut.
 - Un clic suffit pour どうでもいい, どうやら, それなのに et いくらなんでも. とは限らない indique une négation partielle.
 - La fiche indique quand une formule polie comme ありがとうございます reprend le statut de sa base. Vous pouvez l’apprendre séparément.

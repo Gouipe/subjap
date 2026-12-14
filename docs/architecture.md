@@ -434,6 +434,17 @@ Les erreurs asynchrones des handlers sont encapsulées par le marqueur
 `__subjapError` afin que `sendMessage()` rejette réellement la promesse au
 lieu de renvoyer `undefined`.
 
+### Choix de lecture dans une réplique
+
+La fiche propose les lectures de la graphie exacte lorsque la forme affichée
+correspond à celle du dictionnaire. Les packs nouvellement importés conservent
+les restrictions JMdict par graphie et par sens. Le rang Anime ordonne les
+alternatives après la lecture active sans modifier le choix initial.
+[Les choix manuels](../src/dictionary/cue-readings.ts) restent en mémoire pour
+la session de sous-titres, par cue et offsets du mot. Ils sont réappliqués
+après les composés, avant les fréquences. Le rendu et les deux parcours de
+mining partagent le token choisi. La clé de vocabulaire reste inchangée.
+
 ### Classements de fréquence
 
 [`video-frequency.ts`](../src/background/video-frequency.ts) indexe séparément
