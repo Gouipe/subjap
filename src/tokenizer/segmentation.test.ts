@@ -88,3 +88,39 @@ describe("lexical candidates before verb grouping", () => {
     expect(html.replace("<br>", "\n").replace(/<[^>]+>/gu, "")).toBe(text);
   });
 });
+
+describe("なきゃ after a て auxiliary", () => {
+  it.each([
+    ["持ってなきゃ\nいけない", "て", "action en cours", "obligation"],
+    ["持ってなきゃ いけない", "て", "action en cours", "obligation"],
+    ["安静にしてなきゃダメだ", "て", "action en cours", "obligation"],
+    ["させてもらわなきゃならない", "てもらわ", "faveur reçue", "obligation"],
+    ["していかなきゃいけません", "ていか", "évolution", "forme polie"],
+    ["殺されてなきゃいいけど", "て", "état résultant", "condition négative"],
+    ["いてくれなきゃ 困る", "てくれ", "faveur", "condition négative"],
+    ["やってみなきゃ", "てみ", "essayer", "suite sous-entendue"],
+    ["寝てなきゃ！", "て", "état résultant", "suite sous-entendue"],
+  ])("separates the auxiliary meaning and the condition in %s", (text, link, meaning, label) => {
+    const token = segment(text).find(t => t.surface.endsWith("なきゃ"))!;
+    expect(token.grammar?.slice(-2)).toMatchObject([
+      { surface: link, label: expect.stringContaining(meaning) },
+      { surface: "なきゃ", label: expect.stringContaining(label) },
+    ]);
+    expect(token.grammar?.at(-2)?.label).not.toContain("négation");
+    expect(token.segments?.join("")).toBe(token.surface);
+  });
+
+  it("keeps the following obligation word and its key across a visual break", () => {
+    const [head, tail] = segment("持ってなきゃ\nいけない");
+    expect(head).toMatchObject({ surface: "持ってなきゃ", endOffset: 6, reading: "もってなきゃ" });
+    expect(tail).toMatchObject({ surface: "いけない", startOffset: 7 });
+    expect(tokenStateLookupTerms(head!)).toEqual(["持つ"]);
+    expect(tokenStateLookupTerms(tail!)).toContain("行けない");
+  });
+
+  it("leaves ordinary negation attached to the auxiliary", () => {
+    expect(segment("読んでない")[0]?.grammar).toMatchObject([
+      { surface: "でない", label: "action en cours / état résultant, négation" },
+    ]);
+  });
+});

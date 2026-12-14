@@ -132,6 +132,12 @@ polie `なさいませ` (従いなさい, 休みなさいませ), et sa forme or
 finale pour UniDic (食べな). Après la forme du dictionnaire, `な` est une
 défense (食べるな) et reste séparé.
 
+Après un auxiliaire en て ou で, même contracté, なきゃ a sa propre explication
+dans la fiche. Une suite en いけない, ならない ou だめ signale l’obligation et
+garde son clic et son statut. Devant un autre verbe autonome ou un adjectif
+en い, la fiche indique la condition négative. En cas de doute, elle rappelle
+les deux lectures possibles, notamment pour やってみなきゃ en fin de réplique.
+
 Avant ces règles, une courte liste tenue à la main
 ([`split-words.ts`](../src/tokenizer/split-words.ts)) recolle les mots
 courants qu'UniDic coupe en deux. Une règle tirée de JMdict fusionnerait aussi

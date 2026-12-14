@@ -268,14 +268,17 @@ function consumeTeAuxiliaryChain(
     } else continue;
 
     if (continueChain) end = consumeInflectionalTail(tokens, end);
+    const condition = auxiliaryIndex >= 0 ? auxiliaryNakya(tokens, auxiliaryIndex, end) : null;
+    const auxiliaryEnd = condition?.start ?? end;
     blocks.push({
       start: blockStart,
-      end,
+      end: auxiliaryEnd,
       label:
         auxiliaryIndex < 0
           ? "liaison en て / で"
-          : teAuxiliaryLabel(tokens[auxiliaryIndex]!, tokens.slice(auxiliaryIndex + 1, end)),
+          : teAuxiliaryLabel(tokens[auxiliaryIndex]!, tokens.slice(auxiliaryIndex + 1, auxiliaryEnd)),
     });
+    if (condition) blocks.push(condition);
   }
 
   return consumed ? end : start;
@@ -302,6 +305,8 @@ function isConjunctiveParticle(token: Token | undefined, surfaces: string[]): bo
   );
 }
 
+const ELLIPTICAL_CONDITION = "si … ne … pas ; seul : devoir … (suite sous-entendue)";
+const NEGATIVE_CONDITION = "condition négative (si … ne … pas)";
 const OBLIGATION_VERBS = new Set(["いける", "行ける", "なる", "成る"]);
 const OBLIGATION_ADJECTIVES = new Set(["だめ", "駄目", "ダメ"]);
 
@@ -329,6 +334,25 @@ interface PredicateExpression {
 function obligationLabel(base: string, tail: Token[]): string {
   // The negative of いけない / ならない is part of the expression itself.
   return [base, ...tailQualifiers(tail).filter((label) => label !== "négation")].join(", ");
+}
+
+function obligationAfter(tokens: Token[], start: number): PredicateExpression | null {
+  const end = obligationEnd(tokens, start);
+  if (end === start) return null;
+  return { start, end, label: obligationLabel("obligation (devoir …)", tokens.slice(start, end)) };
+}
+
+// Read the continuation for meaning, preserving its independent click and state.
+function auxiliaryNakya(tokens: Token[], auxiliary: number, end: number): PredicateExpression | null {
+  const last = tokens[end - 1];
+  if (end <= auxiliary + 1 || last?.surface !== "なきゃ" || !isNegative(last)) return null;
+
+  const nextIndex = tokens[end]?.surface === " " ? end + 1 : end;
+  const next = tokens[nextIndex];
+  const consequence = next && (isIndependentVerb(next) || next.partOfSpeech.includes("形容詞"));
+  const label = obligationAfter(tokens, nextIndex)?.label ??
+    (consequence ? NEGATIVE_CONDITION : ELLIPTICAL_CONDITION);
+  return { start: end - 1, end, label };
 }
 
 /**
@@ -370,21 +394,13 @@ function conditionalExpression(
 
   if (!negative) return { start: end, end: markerEnd, label: "condition (si …)" };
 
-  const obligation = obligationEnd(tokens, markerEnd);
-  if (obligation > markerEnd) {
-    return {
-      start: end - 1,
-      end: obligation,
-      label: obligationLabel("obligation (devoir …)", tokens.slice(markerEnd, obligation)),
-    };
-  }
+  const obligation = obligationAfter(tokens, markerEnd);
+  if (obligation) return { ...obligation, start: end - 1 };
   if (requiresObligation) return null;
   return {
     start: end - 1,
     end: markerEnd,
-    label: impliesObligation
-      ? "si … ne … pas ; seul : devoir … (suite sous-entendue)"
-      : "condition négative (si … ne … pas)",
+    label: impliesObligation ? ELLIPTICAL_CONDITION : NEGATIVE_CONDITION,
   };
 }
 

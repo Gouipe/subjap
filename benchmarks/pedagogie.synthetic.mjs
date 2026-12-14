@@ -94,6 +94,8 @@ const context = {
   partielle: ["bleu"],
   modalité: ["gris"],
   bloqué: ["gris", "blanc"],
+  "auxiliaire-devoir": ["bleu"],
+  "auxiliaire-condition": ["bleu"],
 };
 const cases = [];
 function add(family, id, a) {
@@ -465,4 +467,34 @@ for (const [session, state] of [
     form: "って言うか", base: "っていうか", anime: 15944,
   });
 }
+const knownVerb = {
+  pos: "動詞", status: "known", source: "import", count: 1, color: "blanc",
+};
+add("oral", "auxiliaire-devoir", {
+  ...knownVerb,
+  marked: "[持ってなきゃ]\nいけない",
+  parts: "持っ|て|なきゃ",
+  form: "持つ", base: "もつ", reading: "もってなきゃ",
+  sense: "to hold (in one's hand)", anime: 116,
+  states: [known("持つ")],
+  label: "obligation (devoir …)",
+});
+add("oral", "auxiliaire-condition", {
+  ...knownVerb,
+  marked: "[寝てなきゃ]困る",
+  parts: "寝|て|なきゃ",
+  form: "寝る", base: "ねる", reading: "ねてなきゃ",
+  sense: "to sleep (lying down)", anime: 386,
+  states: [known("寝る")],
+  label: "condition négative",
+});
+add("oral", "auxiliaire-suspendu", {
+  marked: "[やってみなきゃ]",
+  parts: "やっ|て|み|なきゃ",
+  form: "やる", head: "遣る", lexeme: "遣る", keys: ["遣る", "やる"],
+  pos: "動詞", base: "やる", reading: "やってみなきゃ",
+  sense: "to do", anime: 43,
+  states: [ignore("遣る")], status: "ignored", source: "manual", color: "blanc",
+  label: "suite sous-entendue",
+});
 export default cases;

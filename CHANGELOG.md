@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Après un auxiliaire en て, la fiche distingue la condition de l’obligation en なきゃ, comme dans 持ってなきゃいけない.
 - Connaître 懸かる ou 架かる ne suffit plus à faire apparaître かかる en blanc dans une question de durée.
 
 ### Fonctionnalités
