@@ -3,7 +3,8 @@
 ## Collaboration
 
 - Priorité à l’apprentissage avant le confort et l’esthétique. Signaler les compromis et justifier brièvement les choix utiles par les sciences de l’apprentissage (charge cognitive, attention à la forme, génération, répétition espacée, expertise).
-- Pour ajouter ou modifier une fonctionnalité, définir ensemble le comportement attendu avant de coder. Poser une seule question à la fois. Une capture montre l’existant par défaut.
+- Avant d’ajouter ou de modifier une fonctionnalité, clarifier ensemble le comportement attendu si nécessaire. Si le besoin est clair, coder directement. Si une clarification suffit, poser la question directement. Si plusieurs arbitrages significatifs restent ouverts, utiliser la skill `grilling`.
+- Poser une seule question à la fois, y compris avec `grilling`. Une capture montre l’existant par défaut.
 - Concevoir d’abord pour Re:ANIME (Artplayer, Jimaku). Préserver Netflix, YouTube et la fixture.
 
 ## Développement
