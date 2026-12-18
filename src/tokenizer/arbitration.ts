@@ -133,6 +133,7 @@ function materialize(tokens: Token[], choice: Choice): Token {
     reading: parts.map(t => t.reading).join("").replaceAll(" ", ""), dictionaryReading: reading,
     lemma: entry.headword, canonicalKey: entry.headword, dictionaryForm: entry.headword,
     partOfSpeech: [choice.pos], dictionaryCompound: true, lexicalEntry: entry,
+    ...(entry.partOfSpeech.includes("exp") && !label ? { expressionWords: parts } : {}),
     components: parts.flatMap(t => t.components ?? [t]),
     ...(label ? { grammarOnly: true, grammar: [{ surface, kind: "other", label }] } : {}),
   };

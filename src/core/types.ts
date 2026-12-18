@@ -159,6 +159,8 @@ export interface Token {
   conjugationForm?: string;
   /** Morphological tokens represented by one pedagogical display unit. */
   components?: Token[];
+  /** Words before expression merging, preserving inflected units for subtitle colour. */
+  expressionWords?: Token[];
   /** Learner-facing blocks shown instead of the raw components (話さ + なければいけない). */
   segments?: string[];
   /** True when adjacent UniDic fragments match one exact JMdict spelling. */
@@ -663,6 +665,7 @@ export interface SpanToken {
   wordState: WordState | null;
   /** True while frequency and vocabulary metadata are still loading. */
   isPending?: boolean;
+  expressionWordsKnown?: boolean;
   /** True when the token belongs to a complete parenthetical expression. */
   isParenthetical?: boolean;
   /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */

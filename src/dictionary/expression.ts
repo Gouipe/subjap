@@ -263,6 +263,7 @@ function createExpressionToken(candidate: ExpressionCandidate, entry: Dictionary
     dictionaryReading,
     ...(noun.startOffset !== undefined ? { startOffset: noun.startOffset } : undefined),
     ...(verb.endOffset !== undefined ? { endOffset: verb.endOffset } : undefined),
+    expressionWords: [noun, verb],
     partOfSpeech: verb.partOfSpeech,
     ...(verb.partOfSpeechDetails ? { partOfSpeechDetails: verb.partOfSpeechDetails } : undefined),
     components: parts.flatMap((part) => part.components ?? [part]),

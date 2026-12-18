@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Les expressions dont tous les mots sont connus ou ignorés apparaissent en blanc dans les sous-titres.
 - Gemini Helium explique les phrases et les mots et enrichit les cartes Anki.
 
 ## 2026-12-14

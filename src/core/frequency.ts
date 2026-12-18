@@ -159,11 +159,13 @@ function rankHighlight(
 
 /** Known and ignored stay white. An existing or pending card blocks mining. */
 export function getFrequencyHighlight(
-  span: Pick<SpanToken, "wordState" | "frequencyRanks" | "ankiNoteCount" | "minedLater">,
+  span: Pick<SpanToken, "wordState" | "frequencyRanks" | "ankiNoteCount" | "minedLater" | "expressionWordsKnown">,
   thresholds: FrequencyThresholds,
 ): FrequencyHighlight {
   const status = span.wordState?.status;
   if (status === "known" || status === "ignored") return status;
   if (status === "learning" || (span.ankiNoteCount ?? 0) > 0 || span.minedLater) return "learning";
+  // Only the colour and i+1 selection inherit the components' familiarity.
+  if (span.expressionWordsKnown) return "ignored";
   return rankHighlight(span.frequencyRanks, thresholds);
 }

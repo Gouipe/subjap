@@ -29,7 +29,7 @@ import { dictionaryReadingForToken } from "@/dictionary/match";
 import { eligibleNoun, resolveEnglishReading } from "@/dictionary/english-reading";
 import { CueReadings } from "@/dictionary/cue-readings";
 import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
-import { CONVERSATION_STATUS_KEY, effectiveWordState } from "@/core/frequency";
+import { CONVERSATION_STATUS_KEY, effectiveWordState, isFunctionWordToken, isNonLexicalToken } from "@/core/frequency";
 import { politeFormula } from "@/core/polite-formulas";
 import { confirmedBaseReading, tokenHonorificBase } from "@/core/honorifics";
 import { frequencyTerm } from "@/core/frequency-term";
@@ -856,7 +856,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
         const index = globalIndex++;
         registry.set(index, { cue, token });
         const lexicalKey = tokenVocabularyKey(token);
-        const storedState = wordStateByLemma.get(lexicalKey) ?? null;
+        const words = pending ? [] : expressionWords(token);
         const ankiNoteCount = ankiNoteCountByLemma.get(lexicalKey) ?? 0;
         const minedLater = minedLaterByLemma.get(lexicalKey) === true;
         return {
@@ -864,12 +864,12 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
           token,
           // Metadata is not loaded yet while pending: wait before defaulting.
           wordState: pending
-            ? storedState
-            : effectiveWordState(
-                token, storedState, ankiNoteCount + (minedLater ? 1 : 0),
-                politeFormula(token) ? formulaStates : wordStateByLemma,
-                queriedAliasesByLemma.has(lexicalKey) ? cueText : undefined,
-              ),
+            ? wordStateByLemma.get(lexicalKey) ?? null
+            : subtitleWordState(token, cueText),
+          expressionWordsKnown: words.length > 0 && words.every(word => {
+            const status = subtitleWordState(word, cueText)?.status;
+            return status === "known" || status === "ignored";
+          }),
           isPending: pending,
           isParenthetical: parentheticalFlags[tokenIndex],
           ankiNoteCount,
@@ -985,6 +985,23 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   prefetchUpcomingCues(japaneseCues, readyTokenizer, revision);
 }
 
+function expressionWords(token: Token): Token[] {
+  const words = token.expressionWords?.filter(
+    word => !isNonLexicalToken(word) && !isFunctionWordToken(word) && !word.grammarOnly,
+  );
+  return words && words.length >= 2 ? words : [];
+}
+
+function subtitleWordState(token: Token, cueText: string): WordState | null {
+  const key = tokenVocabularyKey(token);
+  return effectiveWordState(
+    token, wordStateByLemma.get(key) ?? null,
+    (ankiNoteCountByLemma.get(key) ?? 0) + (minedLaterByLemma.get(key) ? 1 : 0),
+    politeFormula(token) ? formulaStates : wordStateByLemma,
+    queriedAliasesByLemma.has(key) ? cueText : undefined,
+  );
+}
+
 /** Fill the frequency, known-count and word-state caches for these tokens. */
 async function loadVocabularyMetadata(
   tokens: Token[],
@@ -992,7 +1009,7 @@ async function loadVocabularyMetadata(
 ): Promise<[Map<Token, FrequencyRanks>, number]> {
   const wordLookups = [];
   const formulaKeys = new Set<string>();
-  for (const token of tokens) {
+  for (const token of tokens.flatMap(t => [t, ...expressionWords(t)])) {
     wordLookups.push({ key: tokenVocabularyKey(token), aliases: tokenStateLookupTerms(token) });
     // Never use the base as an alias: its cards and edits stay independent.
     const base = tokenHonorificBase(token);
