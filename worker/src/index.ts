@@ -3,12 +3,13 @@ type GeminiSettings = {
   apiModel: string;
   maxOutputTokens: number;
   temperature?: number;
+  thinkingLevel?: string;
 };
 type OpenAISettings = {
   provider: "openai";
   apiModel: string;
   maxOutputTokens: number;
-  reasoningEffort: "medium";
+  reasoningEffort?: string;
 };
 type ModelSettings = GeminiSettings | OpenAISettings;
 
@@ -154,11 +155,12 @@ async function generateOpenAI(
   request: EnrichmentRequest,
   settings: OpenAISettings,
   env: Env,
+  transport: typeof fetch,
 ): Promise<{ text: string; model: string }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), OPENAI_TIMEOUT_MS);
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const response = await transport("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -167,7 +169,7 @@ async function generateOpenAI(
       body: JSON.stringify({
         model: settings.apiModel,
         input: request.prompt,
-        reasoning: { effort: settings.reasoningEffort },
+        reasoning: settings.reasoningEffort ? { effort: settings.reasoningEffort } : undefined,
         max_output_tokens: settings.maxOutputTokens,
         store: false,
         text: {
@@ -203,18 +205,22 @@ async function generateOpenAI(
   }
 }
 
-async function generate(
+export function productionSettings(model?: string): ModelSettings {
+  return MODELS[isModel(model) ? model : DEFAULT_MODEL];
+}
+
+export async function generate(
   request: EnrichmentRequest,
   env: Env,
+  settings: ModelSettings = productionSettings(request.model),
+  transport: typeof fetch = fetch,
 ): Promise<{ text: string; model: string }> {
-  const model = isModel(request.model) ? request.model : DEFAULT_MODEL;
-  const settings = MODELS[model];
-  if (settings.provider === "openai") return generateOpenAI(request, settings, env);
+  if (settings.provider === "openai") return generateOpenAI(request, settings, env, transport);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
   const call = (): Promise<Response> =>
-    fetch(`https://generativelanguage.googleapis.com/v1beta/models/${settings.apiModel}:generateContent`, {
+    transport(`https://generativelanguage.googleapis.com/v1beta/models/${settings.apiModel}:generateContent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -226,6 +232,7 @@ async function generate(
           responseMimeType: "application/json",
           responseSchema: toGeminiSchema(request.responseSchema),
           maxOutputTokens: settings.maxOutputTokens,
+          thinkingConfig: settings.thinkingLevel ? { thinkingLevel: settings.thinkingLevel } : undefined,
           ...(settings.temperature === undefined ? {} : { temperature: settings.temperature }),
         },
       }),
