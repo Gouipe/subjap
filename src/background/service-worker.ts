@@ -171,7 +171,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // ---------------------------------------------------------------------------
 
 const ANKI_CONNECT_URL = "http://127.0.0.1:8765";
-const DEFAULT_AI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_AI_MODEL = "gemini-helium";
 const AI_ENDPOINT = import.meta.env.VITE_SUBJAP_AI_ENDPOINT?.trim() ?? "";
 /** Slightly above the Worker's own limit, so its clearer timeout answer arrives first. */
 const AI_TIMEOUT_MS = 27_000;

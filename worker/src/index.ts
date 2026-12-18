@@ -13,30 +13,24 @@ type OpenAISettings = {
 };
 type ModelSettings = GeminiSettings | OpenAISettings;
 
-const SOL_SETTINGS: OpenAISettings = {
-  provider: "openai",
-  apiModel: "gpt-6.2-sol",
+const EXPLANATION: GeminiSettings = {
+  provider: "gemini",
+  apiModel: "gemini-helium",
   maxOutputTokens: 16_384,
-  reasoningEffort: "medium",
+  thinkingLevel: "MINIMAL",
 };
+const ENRICHMENT: GeminiSettings = { ...EXPLANATION, thinkingLevel: "LOW" };
 
-/**
- * Models the extension may ask for. Keep the old Hydrogen name as an alias so
- * already-installed SubJap copies switch providers when this Worker is deployed.
- */
+// Older extensions select the task by sending the former model identifier.
 const MODELS = {
-  // Kanji, synonyms and association: tightly framed, the cheap model suffices.
-  "gemini-3.5-flash-lite": {
-    provider: "gemini",
-    apiModel: "gemini-3.5-flash-lite",
-    maxOutputTokens: 900,
-    temperature: 0.2,
-  },
-  "gemini-4-hydrogen": SOL_SETTINGS,
-  "gpt-6.2-sol": SOL_SETTINGS,
+  explanation: EXPLANATION,
+  enrichment: ENRICHMENT,
+  "gemini-4-hydrogen": EXPLANATION,
+  "gpt-6.2-sol": EXPLANATION,
+  "gemini-3.5-flash-lite": ENRICHMENT,
 } satisfies Record<string, ModelSettings>;
 type AiModel = keyof typeof MODELS;
-const DEFAULT_MODEL: AiModel = "gemini-3.5-flash-lite";
+const DEFAULT_MODEL: AiModel = "enrichment";
 const MAX_PROMPT_LENGTH = 20_000;
 const MAX_SCHEMA_LENGTH = 20_000;
 const GEMINI_TIMEOUT_MS = 25_000;
@@ -278,8 +272,7 @@ export default {
       return json(request, env, { error: "Requête d’enrichissement invalide." }, 400);
     }
 
-    const model = isModel(payload.model) ? payload.model : DEFAULT_MODEL;
-    const settings = MODELS[model];
+    const settings = productionSettings(payload.model);
     if (settings.provider === "openai" && !env.OPENAI_API_KEY) {
       return json(request, env, { error: "OPENAI_API_KEY est absent du Worker." }, 500);
     }
@@ -288,7 +281,7 @@ export default {
     }
 
     try {
-      return json(request, env, await generate(payload, env));
+      return json(request, env, await generate(payload, env, settings));
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         const timeoutMs = settings.provider === "openai" ? OPENAI_TIMEOUT_MS : GEMINI_TIMEOUT_MS;

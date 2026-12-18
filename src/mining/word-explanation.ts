@@ -39,7 +39,7 @@ export interface WordExplanation {
 
 const MAX_POINTS = 5;
 /** Must be one of the Worker's MODELS (worker/src/index.ts). */
-const WORD_MODEL = "gpt-6.2-sol";
+const WORD_MODEL = "explanation";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";

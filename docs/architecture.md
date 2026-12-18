@@ -559,7 +559,7 @@ glosses au plus par sens),
 vignette de l’image, phrase surlignée, audio et traduction, puis Notes. Le modal
 peut :
 
-- enrichir manuellement `Notes` avec Gemini 3.5 Flash-Lite via un endpoint
+- enrichir manuellement `Notes` avec Gemini Helium (effort `low`) via un endpoint
   Cloudflare Worker ; sa clé reste dans le secret du Worker ;
 - découper l’audio réel du lecteur dans `AudioPhrase` quand le navigateur
   expose le flux audio ; la relecture couvre 300 ms avant le début de la cue et
@@ -597,7 +597,7 @@ mots candidats par kanji. Il ne retient que le vocabulaire `known`, puis
 JMdict. La liste complète du vocabulaire n’est jamais donnée au modèle.
 
 [`src/mining/ai-enrichment.ts`](../src/mining/ai-enrichment.ts) demande ensuite
-une réponse JSON contrainte à Gemini 3.5 Flash-Lite : synonymes importants, définition en
+une réponse JSON contrainte à Gemini Helium (effort `low`) : synonymes importants, définition en
 un mot de chaque kanji, au plus deux exemples familiers de même lecture et une
 phrase mnémotechnique d’association lorsque le mot possède plusieurs kanjis.
 Après génération, SubJap rejette les exemples absents de la liste locale et les
@@ -611,11 +611,9 @@ tuiles, et placé avant les Notes personnelles seulement lors de la sauvegarde. 
 seconde génération remplace uniquement ce texte IA.
 
 « Expliquer la phrase » et « Expliquer le mot » passent aussi par le Worker,
-avec GPT‑6.2 Sol en effort `medium` et une sortie JSON contrainte. Le Worker
-conserve Gemini pour l’enrichissement des cartes ; ses secrets `OPENAI_API_KEY`
-et `GEMINI_API_KEY` ne sont jamais envoyés à l’extension. L’ancien identifiant
-`gemini-4-hydrogen` reste accepté comme alias pour que les extensions déjà
-installées bénéficient du changement dès le déploiement du Worker.
+avec Gemini Helium en effort `minimal` et une sortie JSON contrainte. Le Worker
+choisit le modèle selon la tâche et reconnaît les anciens identifiants de modèle
+pour les extensions déjà installées. Les clés restent dans Cloudflare.
 
 La carte locale, y compris ses Notes combinées, reste la source de vérité : une
 indisponibilité d’Anki ne fait pas perdre le mining. Le modal conserve alors la

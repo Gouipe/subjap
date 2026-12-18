@@ -113,7 +113,7 @@ export function explanationBlocks(explanation: SentenceExplanation): SentenceChu
 const MAX_CLAUSES = 6;
 const MAX_CLAUSE_CHUNKS = 8;
 /** Must be one of the Worker's MODELS (worker/src/index.ts). */
-const SENTENCE_MODEL = "gpt-6.2-sol";
+const SENTENCE_MODEL = "explanation";
 
 const NO_ROMAJI =
   "En français. Tout mot ou toute lecture japonaise s'écrit en kana ou en kanji, jamais en rōmaji.";

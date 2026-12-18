@@ -1,27 +1,23 @@
 # Endpoint IA de SubJap
 
 Ce Worker relaie les demandes IA de SubJap sans placer de clé API dans
-l’extension. Il utilise Gemini 3.5 Flash-Lite pour l’enrichissement des notes,
-et GPT‑6.2 Sol avec l’effort de raisonnement `medium` pour « Expliquer la
-phrase » et « Expliquer le mot ». L’ancien identifiant `gemini-4-hydrogen`
-reste accepté comme alias : après le déploiement du Worker, les installations
-existantes utilisent aussi GPT‑6.2 Sol sans réinstallation.
+l’extension. Gemini Helium utilise l’effort `minimal` pour les explications
+(`explanation`) et `low` pour les notes Anki (par défaut, correction comprise).
+Les anciens identifiants Sol et Hydrogen sélectionnent les explications,
+Flash-Lite sélectionne les notes. Les installations existantes en bénéficient
+dès le déploiement.
 
-Les clés restent dans les secrets Cloudflare. Comme Gemini est déjà configuré,
-la bascule demande seulement d’ajouter la clé OpenAI puis de redéployer :
+Les deux secrets restent configurés pour le [benchmark](../docs/benchmark-ia.md).
+Seule la clé Google sert aux requêtes de production. Pour une première installation :
 
 ```powershell
 npx.cmd wrangler login
+npx.cmd wrangler secret put GEMINI_API_KEY --config worker/wrangler.toml
 npx.cmd wrangler secret put OPENAI_API_KEY --config worker/wrangler.toml
 npx.cmd wrangler deploy --config worker/wrangler.toml
 ```
 
-Si le Worker est installé de zéro, ajouter aussi `GEMINI_API_KEY` avant le
-déploiement, car l’enrichissement des cartes l’utilise encore. La clé OpenAI se
-crée sur la [plateforme API OpenAI](https://platform.openai.com/api-keys). Elle
-n’est pas la clé Google, et l’abonnement ChatGPT ne couvre pas automatiquement
-les dépenses API.
-Ne pas la mettre dans `.env.local`, le code de l’extension ou un message à la
+Ne mettre aucune clé dans `.env.local`, le code de l’extension ou un message à la
 personne avec qui l’on partage SubJap.
 
 Copier l’URL `workers.dev` affichée dans un fichier `.env.local` à la racine :

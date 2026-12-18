@@ -494,7 +494,7 @@ export interface MessageMap {
   "ai:generateEnrichment": {
     prompt: string;
     responseSchema: Record<string, unknown>;
-    /** Model the Worker should use; its default (Flash-Lite) when absent. */
+    /** Worker task selector; defaults to card enrichment. */
     model?: string;
   };
   "ai:generateEnrichmentResult": { text: string; model: string };

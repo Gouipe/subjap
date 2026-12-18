@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-18
+
+### Fonctionnalités
+
+- Gemini Helium explique les phrases et les mots et enrichit les cartes Anki.
+
 ## 2026-12-14
 
 ### Corrections
@@ -39,7 +45,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- « Expliquer la phrase » et « Expliquer le mot » utilisent GPT‑6.2 Sol et détaillent les formations grammaticales utiles, comme うまい → うま + そう.
+- « Expliquer la phrase » et « Expliquer le mot » détaillent les formations grammaticales utiles, comme うまい → うま + そう.
 
 ## 2026-11-22
 
