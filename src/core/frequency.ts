@@ -88,18 +88,26 @@ export function effectiveWordState(
   return { key, status: "known", source: "default" };
 }
 
-/** Return true when every lexical word is known or ignored. */
+type SubtitleWord = Pick<SpanToken, "wordState" | "ankiNoteCount" | "minedLater" | "expressionWordsKnown">;
+
+function subtitleStatus(span: SubtitleWord) {
+  const status = span.wordState?.status;
+  if (status === "known" || status === "ignored") return status;
+  if (status === "learning" || (span.ankiNoteCount ?? 0) > 0 || span.minedLater) return "learning";
+  return span.expressionWordsKnown ? "ignored" : "unknown";
+}
+
+/** Return true when every lexical word is white in the subtitles. */
 export function isAllKnownOrIgnored(spans: readonly SpanToken[]): boolean {
   const lexicalSpans = spans.filter(
     (span) => !span.isParenthetical && !isNonLexicalToken(span.token),
   );
   return (
     lexicalSpans.length > 0 &&
-    lexicalSpans.every(
-      (span) =>
-        span.wordState?.status === "known" ||
-        span.wordState?.status === "ignored",
-    )
+    lexicalSpans.every((span) => {
+      const status = subtitleStatus(span);
+      return status === "known" || status === "ignored";
+    })
   );
 }
 
@@ -159,13 +167,9 @@ function rankHighlight(
 
 /** Known and ignored stay white. An existing or pending card blocks mining. */
 export function getFrequencyHighlight(
-  span: Pick<SpanToken, "wordState" | "frequencyRanks" | "ankiNoteCount" | "minedLater" | "expressionWordsKnown">,
+  span: SubtitleWord & Pick<SpanToken, "frequencyRanks">,
   thresholds: FrequencyThresholds,
 ): FrequencyHighlight {
-  const status = span.wordState?.status;
-  if (status === "known" || status === "ignored") return status;
-  if (status === "learning" || (span.ankiNoteCount ?? 0) > 0 || span.minedLater) return "learning";
-  // Only the colour and i+1 selection inherit the components' familiarity.
-  if (span.expressionWordsKnown) return "ignored";
-  return rankHighlight(span.frequencyRanks, thresholds);
+  const status = subtitleStatus(span);
+  return status === "unknown" ? rankHighlight(span.frequencyRanks, thresholds) : status;
 }

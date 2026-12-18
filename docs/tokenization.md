@@ -227,7 +227,7 @@ Avant les composés, l’arbitre utilise les graphies et lectures JMdict embarqu
 - いくら何でも (2056860) exprime une concession. Un espace après いくら ou 幾ら peut appartenir à cette seule expression. Il reste dans la surface et les composants. La lecture et la clé de graphie l’omettent. Un changement de locuteur sans marque reste ambigu.
 - とは限らない (2070730) porte la négation partielle. La fiche grammaticale laisse le prédicat précédent accessible et ne prend pas le statut de 限る.
 
-Les expressions dont au moins deux mots lexicaux sont présents et tous connus ou ignorés apparaissent en blanc et ne bloquent pas le repérage i+1. Les particules et auxiliaires ne comptent pas. Une expression en apprentissage ou en attente de mining garde son affichage. Le statut de l’expression reste indépendant pour la fiche et le masquage des phrases connues.
+Quand une expression contient au moins deux mots lexicaux et que tous sont connus ou ignorés, elle apparaît en blanc et ne bloque ni le repérage i+1 ni le masquage des phrases connues. Les particules et auxiliaires ne comptent pas. Une expression en apprentissage ou en attente de mining garde la phrase visible. La fiche conserve le statut propre à l’expression.
 
 ## Sélection dictionnaire
 
