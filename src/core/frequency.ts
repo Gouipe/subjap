@@ -1,6 +1,6 @@
 import { inheritedFormulaState } from "./polite-formulas";
 import type { FrequencyRanks, MiningSelectivity, SpanToken, Token, WordState } from "./types";
-import { confirmedBaseReading, tokenHonorificBase } from "./honorifics";
+import { matchesBaseReading, tokenHonorificBase } from "./honorifics";
 
 export const CONVERSATION_STATUS_KEY = "subjap_conversation_status";
 
@@ -83,9 +83,9 @@ export function effectiveWordState(
   const base = tokenHonorificBase(token);
   if (!base) return cueText ? inheritedFormulaState(token, cueText, states) : null;
   const state = states.get(base);
-  if (state?.key !== base || state.status !== "known") return null;
-  if (!confirmedBaseReading(base, state.knownBaseReading)) return null;
-  return { key, status: "known", source: "default" };
+  if (state?.key !== base || (state.status !== "known" && state.status !== "ignored")) return null;
+  if (state.knownBaseReading && !matchesBaseReading(base, state.knownBaseReading)) return null;
+  return { key, status: state.status, source: "default" };
 }
 
 type SubtitleWord = Pick<SpanToken, "wordState" | "ankiNoteCount" | "minedLater" | "expressionWordsKnown">;

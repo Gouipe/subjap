@@ -648,11 +648,11 @@ production seules ne suffisent pas. Le résultat rejoint les tags dans une seule
 lexicale : un mot appris et tagué `KNOWN` ne compte qu'une fois.
 
 Pour les bases des [noms vérifiés](../src/core/honorifics.ts), `knownBaseReading`
-retient localement la lecture confirmée par le champ `Lecture` de la note qui
-justifie l’acquisition, par le tri ou par un marquage manuel sur un sous-titre.
-La synchronisation Anki réévalue cette lecture même à statut inchangé. Les
-anciennes décisions manuelles et celles reçues du compte sans lecture ne
-suffisent pas à établir la correspondance. Le content script demande la base
+retient localement la lecture du nom connu ou ignoré, même si elle diffère de
+celle attendue. Sans lecture (anciennes décisions, synchronisation du compte),
+le nom préfixé hérite aussi du statut. Une lecture incompatible bloque cet
+héritage. Dans Anki, seules les notes portant le statut prioritaire comptent
+et une lecture compatible parmi elles suffit. Le content script demande la base
 séparément dans le même lot et calcule le statut du composé au rendu, même si
 le CEJC est indisponible. Aucun état supplémentaire n’est enregistré pour le
 composé. Son état propre, ses cartes et ses mises de côté restent prioritaires.

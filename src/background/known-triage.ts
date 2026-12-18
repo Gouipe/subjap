@@ -9,7 +9,7 @@
 // in the triage.
 
 import { db } from "@/core/db";
-import { confirmedBaseReading } from "@/core/honorifics";
+import { honorificBaseReading } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 import { canonicalizeLexicalKey, lexicalKeyCandidates } from "@/core/lexical-key";
 import { selectDictionaryEntry } from "@/dictionary/match";
@@ -174,7 +174,7 @@ export async function commitKnownTriage(
         status: "known" as const,
         source: "manual" as const,
         knownAt,
-        knownBaseReading: confirmedBaseReading(key, readings[key]),
+        knownBaseReading: honorificBaseReading(key, readings[key]),
       })),
     );
     await db.settings.put({

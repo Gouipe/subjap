@@ -38,10 +38,14 @@ describe("known nouns with お and ご", () => {
     expect(effectiveWordState(story, null, 1, states)).toBeNull();
   });
 
-  it("requires a confirmed reading, a reviewed noun and a known base", () => {
+  it("accepts missing readings for reviewed nouns but rejects conflicting readings", () => {
+    for (const status of ["known", "ignored"] as const) {
+      const base = { ...known, status, knownBaseReading: undefined };
+      expect(effectiveWordState(story, null, 0, new Map([["話", base]]))?.status).toBe(status);
+    }
     for (const change of [
-      { knownBaseReading: undefined }, { knownBaseReading: "わ" },
-      { status: "ignored" }, { status: "learning" }, { status: "unknown" },
+      { knownBaseReading: "わ" }, { status: "ignored", knownBaseReading: "わ" },
+      { status: "learning" }, { status: "unknown" },
     ] as const) {
       expect(effectiveWordState(story, null, 0, new Map([["話", { ...known, ...change }]]))).toBeNull();
     }

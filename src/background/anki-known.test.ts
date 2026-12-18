@@ -32,14 +32,14 @@ describe("Anki word-state import", () => {
       tags: [tag],
     });
     const notes = [shop(1, "てん", "KNOWN"), shop(2, "みせ", "UNKNOWN")];
-    expect(extractAnkiWordStates(notes)).toEqual([{ key: "店", status: "known" }]);
+    expect(extractAnkiWordStates(notes)).toEqual([{ key: "店", status: "known", knownBaseReading: "てん" }]);
     for (const order of [notes, [...notes].reverse()]) {
       expect(extractAnkiWordStates(order, new Set([2]))).toEqual([
         { key: "店", status: "known", knownBaseReading: "みせ" },
       ]);
     }
     expect(extractAnkiWordStates([...notes, shop(3, "みせ", "IGNORED")], new Set([2])))
-      .toEqual([{ key: "店", status: "ignored" }]);
+      .toEqual([{ key: "店", status: "ignored", knownBaseReading: "みせ" }]);
   });
 
   it("partage l’identité UniDic entre les graphies d’un même lexème", () => {

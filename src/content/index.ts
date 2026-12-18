@@ -31,7 +31,7 @@ import { CueReadings } from "@/dictionary/cue-readings";
 import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
 import { CONVERSATION_STATUS_KEY, effectiveWordState, isFunctionWordToken, isNonLexicalToken } from "@/core/frequency";
 import { politeFormula } from "@/core/polite-formulas";
-import { confirmedBaseReading, tokenHonorificBase } from "@/core/honorifics";
+import { honorificBaseReading, tokenHonorificBase } from "@/core/honorifics";
 import { frequencyTerm } from "@/core/frequency-term";
 import { MiningModal, VideoAudioCapture } from "@/mining";
 import { captureCleanFrame } from "@/mining/capture";
@@ -2131,7 +2131,7 @@ function onToggleKnown(lemma: string, currentStatus: WordStatus | null, token: T
     unsetWordState(lemma, "known", token);
     return;
   }
-  const knownBaseReading = confirmedBaseReading(lemma, tokenDictionaryReading(token));
+  const knownBaseReading = honorificBaseReading(lemma, tokenDictionaryReading(token));
   setWordState({
     key: lemma,
     status: "known",
@@ -2146,7 +2146,10 @@ function onToggleIgnored(lemma: string, currentStatus: WordStatus | null, token:
     unsetWordState(lemma, "ignored", token);
     return;
   }
-  setWordState({ key: lemma, status: "ignored", source: "manual" });
+  setWordState({
+    key: lemma, status: "ignored", source: "manual",
+    knownBaseReading: honorificBaseReading(lemma, tokenDictionaryReading(token)),
+  });
 }
 
 /** Re-render immediately; the known count is refreshed once the write settles. */

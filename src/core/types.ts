@@ -271,7 +271,7 @@ export type WordStatus = "known" | "unknown" | "learning" | "ignored";
 export interface WordState {
   key: string; // canonical lexeme identity
   status: WordStatus;
-  /** Confirmed reading of a known noun eligible for お / ご inheritance. */
+  /** Observed reading of a known or ignored noun eligible for お / ご inheritance. */
   knownBaseReading?: string;
   knownAt?: number;
   /** Last manual change, used to settle a conflict between two PCs. */

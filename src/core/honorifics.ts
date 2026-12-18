@@ -63,11 +63,14 @@ const BASE_READINGS = new Map(
   [...HONORIFIC_NOUNS].map(([form, reading]) => [form.slice(1), reading.slice(1)]),
 );
 
-/** Match only affirmative evidence for this reading, never just the kanji. */
-export function confirmedBaseReading(key: string, reading?: string): string | undefined {
-  const expected = BASE_READINGS.get(key);
-  if (!expected || typeof reading !== "string") return undefined;
-  return toHiragana(reading.normalize("NFKC").trim()) === expected ? expected : undefined;
+/** Keep conflicting readings too: missing evidence permits inheritance. */
+export function honorificBaseReading(key: string, reading?: string): string | undefined {
+  if (!BASE_READINGS.has(key) || typeof reading !== "string") return undefined;
+  return toHiragana(reading.normalize("NFKC").trim()) || undefined;
+}
+
+export function matchesBaseReading(key: string, reading: string): boolean {
+  return BASE_READINGS.has(key) && honorificBaseReading(key, reading) === BASE_READINGS.get(key);
 }
 
 export function honorificBase(form: string, reading: string, pos: string): string | undefined {

@@ -1,6 +1,6 @@
 import type { AnkiWordPresence, WordState, WordStatus } from "@/core/types";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
-import { confirmedBaseReading } from "@/core/honorifics";
+import { honorificBaseReading, matchesBaseReading } from "@/core/honorifics";
 
 export interface AnkiNoteInfoForWordStates {
   noteId?: number;
@@ -38,8 +38,8 @@ export const WORD_STATUS_PRIORITY: Record<WordStatus, number> = {
 };
 
 /** Normalize Migaku bracket syntax and SubJap/Anki ruby HTML to a lemma key. */
-export function normalizeAnkiWord(value: string): string {
-  const normalized = value
+function cleanAnkiField(value: string): string {
+  return value
     .normalize("NFC")
     .replace(/<rt\b[^>]*>[\s\S]*?<\/rt>/gi, "")
     .replace(/<[^>]*>/g, "")
@@ -55,7 +55,10 @@ export function normalizeAnkiWord(value: string): string {
     .replace(/^["'“”‘’「」『』（）()【】、。！？!?.,，．…]+/, "")
     .replace(/["'“”‘’「」『』（）()【】、。！？!?.,，．…]+$/, "")
     .trim();
-  return canonicalizeLexicalKey(normalized);
+}
+
+export function normalizeAnkiWord(value: string): string {
+  return canonicalizeLexicalKey(cleanAnkiField(value));
 }
 
 export function extractAnkiWordStates(
@@ -64,7 +67,7 @@ export function extractAnkiWordStates(
   youngNoteIds: ReadonlySet<number> = new Set(),
 ): ImportedAnkiWordState[] {
   const byWord = new Map<string, WordStatus>();
-  const knownReadings = new Map<string, string>();
+  const baseReadings = new Map<string, string>();
   // A word is young when a studied card is not mature yet and nothing else
   // (a mature card, a KNOWN tag) says it is firmly known.
   const youngWords = new Set<string>();
@@ -83,14 +86,17 @@ export function extractAnkiWordStates(
     }
     // Test the reading on this very note. Another note with the same spelling
     // can be known under a different reading (店: てん vs みせ).
-    if (statuses.includes("known")) {
-      const reading = confirmedBaseReading(key, normalizeAnkiWord(note.fields.Lecture?.value ?? ""));
-      if (reading) knownReadings.set(key, reading);
-    }
     for (const status of statuses) {
       const current = byWord.get(key);
       if (!current || WORD_STATUS_PRIORITY[status] > WORD_STATUS_PRIORITY[current]) {
         byWord.set(key, status);
+        baseReadings.delete(key);
+      }
+      if (status !== byWord.get(key) || (status !== "known" && status !== "ignored")) continue;
+      const reading = honorificBaseReading(key, cleanAnkiField(note.fields.Lecture?.value ?? ""));
+      // Among notes with the winning status, one matching reading is sufficient.
+      if (reading && (!baseReadings.has(key) || matchesBaseReading(key, reading))) {
+        baseReadings.set(key, reading);
       }
     }
   }
@@ -98,9 +104,9 @@ export function extractAnkiWordStates(
     const state: ImportedAnkiWordState = { key, status };
     if (status === "known") {
       if (youngWords.has(key) && !firmlyKnownWords.has(key)) state.young = true;
-      const reading = knownReadings.get(key);
-      if (reading) state.knownBaseReading = reading;
     }
+    const reading = baseReadings.get(key);
+    if (reading) state.knownBaseReading = reading;
     return state;
   });
 }

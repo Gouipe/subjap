@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Les noms vérifiés en お ou ご apparaissent en blanc si le nom simple est connu ou ignoré, sauf si sa lecture est incompatible.
 - Les expressions dont tous les mots sont connus ou ignorés apparaissent en blanc et ne bloquent plus le masquage des phrases connues.
 - Gemini Helium explique les phrases et les mots et enrichit les cartes Anki.
 
