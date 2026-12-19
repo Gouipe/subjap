@@ -173,6 +173,7 @@ function SubtitlePanel(props: {
 
 function OffsetRow(props: {
   label: string;
+  linked: boolean;
   input: string;
   value: number;
   disabled: boolean;
@@ -183,7 +184,7 @@ function OffsetRow(props: {
   const reset = `Remettre à zéro le décalage · ${props.label}`;
   return (
     <div style={styles.offsetRow}>
-      <span style={styles.offsetRowLabel}>{props.label}</span>
+      {!props.linked && <span style={styles.offsetRowLabel}>{props.label}</span>}
       <button style={styles.smallButton} disabled={props.disabled}
         aria-label={`${props.label} · 0,1 s plus tôt`} onClick={() => props.onCommit(props.value - 0.1)}>
         −0,1
@@ -1349,6 +1350,7 @@ const Popup: React.FC = () => {
             {(showTranslationOffset && !linked ? LOCAL_SUBTITLE_ROLES : ["primary" as const]).map((role) => (
               <OffsetRow
                 key={role}
+                linked={linked}
                 label={linked ? "Les deux pistes" : role === "primary" ? "Japonais" : "Traduction"}
                 input={offsetInputs[role]}
                 value={trackOffset(role)}
