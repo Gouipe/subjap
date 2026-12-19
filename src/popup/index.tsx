@@ -292,10 +292,10 @@ function ConversationStatus(): JSX.Element | null {
   return (
     <div role="status" style={{ ...styles.cardRow, ...styles.disclosureContent }}>
       {status === "loading" ? (
-        <span style={styles.audioHint}>Chargement des fréquences de conversation…</span>
+        <span style={styles.conversationHint}>Chargement des fréquences de conversation…</span>
       ) : (
         <>
-          <span style={{ ...styles.audioHint, color: "var(--sj-danger)" }}>
+          <span style={{ ...styles.conversationHint, color: "var(--sj-danger)" }}>
             Fréquences de conversation indisponibles.
           </span>
           <button type="button" style={styles.secondaryButton} onClick={() => void retry()}>
@@ -1430,13 +1430,8 @@ const Popup: React.FC = () => {
           <h2 style={styles.groupLabel}>Mining</h2>
           <div className="settings-group" style={styles.card}>
             {hasVideo && (
-              <div style={{ ...styles.cardRow, paddingBlock: 4 }}>
-                <div style={styles.audioText}>
-                  <span style={styles.audioLabel}>Audio de l’onglet</span>
-                  {captureStatus !== "active" && (
-                    <span style={styles.audioHint}>Pour enregistrer les phrases minées.</span>
-                  )}
-                </div>
+              <div style={styles.cardRow}>
+                <span>Audio de l’onglet</span>
                 {captureStatus === "active" ? (
                   <span style={styles.audioActive}>✓ Actif</span>
                 ) : (
@@ -1788,15 +1783,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "var(--sj-size-label)",
     lineHeight: 1.45,
   },
-  audioText: {
-    display: "grid",
-    gap: 2,
-    minWidth: 0,
-  },
-  audioLabel: {
-    fontSize: "var(--sj-size-compact)",
-  },
-  audioHint: {
+  conversationHint: {
     color: "var(--sj-muted)",
     fontSize: "var(--sj-size-small)",
     lineHeight: 1.35,
