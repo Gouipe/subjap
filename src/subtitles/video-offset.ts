@@ -12,7 +12,10 @@
 
 import type { SubtitleCue } from "@/core/types";
 import { announceAutoSync, estimateSubtitleSync, estimateTranslationShift, syncReference } from "./auto-sync";
-import { getLocalSubtitle, saveLocalSubtitle, syncSegmentOffset, type SyncSegment } from "./local-storage";
+import {
+  getLocalSubtitle, localSubtitleStorageKey, saveLocalSubtitle, syncSegmentOffset,
+  type LocalSubtitleRecord, type LocalSubtitleRole, type SyncSegment,
+} from "./local-storage";
 
 const TRANSLATION_PREFIX = "subjap_translation_offset_";
 const TRANSLATION_CHECKED_PREFIX = "subjap_translation_offset_checked_";
@@ -57,18 +60,9 @@ async function readOffset(key: string): Promise<number> {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-async function writeOffset(key: string, seconds: number): Promise<void> {
-  if (seconds === 0) await chrome.storage.local.remove(key);
-  else await chrome.storage.local.set({ [key]: Math.round(seconds * 100) / 100 });
-}
-
 /** Seconds added to the player's translation of this video; 0 when unset. */
 export function getTranslationOffset(videoId: string): Promise<number> {
   return readOffset(translationOffsetStorageKey(videoId));
-}
-
-export function saveTranslationOffset(videoId: string, seconds: number): Promise<void> {
-  return writeOffset(translationOffsetStorageKey(videoId), seconds);
 }
 
 /**
@@ -106,11 +100,6 @@ export async function isTranslationOffsetAutomatic(videoId: string): Promise<boo
   return (await translationOffsetOrigin(videoId)) === "auto";
 }
 
-/** The user set the translation's offset: it is never set automatically again. */
-export async function markTranslationOffsetSetByUser(videoId: string): Promise<void> {
-  await chrome.storage.local.set({ [translationOffsetCheckedStorageKey(videoId)]: "user" });
-}
-
 /** True when a change of storage may change whether the offset is automatic. */
 export function isTranslationOffsetOriginChange(
   changes: Record<string, chrome.storage.StorageChange>,
@@ -122,10 +111,6 @@ export function isTranslationOffsetOriginChange(
 /** Seconds added to the player's Japanese track of this video; 0 when unset. */
 export function getJapaneseOffset(videoId: string): Promise<number> {
   return readOffset(japaneseOffsetStorageKey(videoId));
-}
-
-export function saveJapaneseOffset(videoId: string, seconds: number): Promise<void> {
-  return writeOffset(japaneseOffsetStorageKey(videoId), seconds);
 }
 
 /**
@@ -177,10 +162,27 @@ export async function cancelPlayerJapaneseSync(videoId: string): Promise<void> {
   await chrome.storage.local.set({ [japaneseSyncStorageKey(videoId)]: { track: stored.track, segments: [] } });
 }
 
-/** The user set the Japanese offset first: the player's track is never aligned. */
-export async function markJapaneseOffsetSetByUser(videoId: string): Promise<void> {
-  if (await readPlayerJapaneseSync(videoId)) return;
-  await chrome.storage.local.set({ [japaneseSyncStorageKey(videoId)]: { track: null, segments: [] } });
+/** Store both sides of a linked adjustment in one write, including mixed file/player tracks. */
+export async function saveManualOffsets(
+  videoId: string,
+  changes: ReadonlyArray<{ role: LocalSubtitleRole; seconds: number; file: LocalSubtitleRecord | null }>,
+): Promise<void> {
+  const values: Record<string, unknown> = {};
+  for (const { role, seconds, file } of changes) {
+    if (file) {
+      values[localSubtitleStorageKey(videoId, role)] = file;
+    } else if (role === "primary") {
+      values[japaneseOffsetStorageKey(videoId)] = seconds;
+      // Preserve existing alignment segments, but prevent a first automatic adjustment.
+      if (!(await readPlayerJapaneseSync(videoId))) {
+        values[japaneseSyncStorageKey(videoId)] = { track: null, segments: [] };
+      }
+    } else {
+      values[translationOffsetStorageKey(videoId)] = seconds;
+      values[translationOffsetCheckedStorageKey(videoId)] = "user";
+    }
+  }
+  await chrome.storage.local.set(values);
 }
 
 /**

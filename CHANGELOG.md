@@ -13,10 +13,12 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Quand les pistes sont liées, ↺ remet les deux décalages à zéro.
 - La popup reconnaît l’audio déjà actif sur l’onglet et ne propose plus de le réactiver.
 
 ### Refonte
 
+- Pistes et Décalage ont chacun leur volet dans la popup. Un réglage commun préserve l’écart entre les pistes liées.
 - La popup gagne en compacité et regroupe les réglages par usage (écoute, sous-titres et mining).
 - La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.
 - La flèche de « Connu » donne accès à « Ignorer ». Le bouton « Plus tard » disparaît de la fiche.

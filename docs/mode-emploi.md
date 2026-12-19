@@ -285,19 +285,25 @@ dans ce cas, SubJap conserve l’accès aux sous-titres natifs.
 ### Importer des sous-titres locaux
 
 1. Ouvrir une page web avec un lecteur vidéo HTML5 visible, puis la popup SubJap.
-2. Dans le menu **Pistes et décalage** de la popup, importer le fichier japonais
+2. Dans **Pistes** de la popup, ouvrir **⋯** puis importer le fichier japonais
    sur la ligne **Japonais**. SubJap le traite comme du japonais pour l’overlay,
    la navigation et le mining.
 3. Facultativement, importer une traduction sur la ligne **Traduction**.
 
-Dans ce même menu, sous **Décalage**, chaque piste a son propre décalage au centième de seconde,
-qu’elle vienne d’un fichier ou du lecteur (Re:ANIME, Netflix, YouTube) ; une
-valeur positive l’affiche plus tard, les boutons ajustent de 0,1 s et ↺ remet
-à zéro. Le décalage d’une piste du lecteur est mémorisé par vidéo ; celui d’un
-fichier, avec le fichier. Avec **Décaler les deux ensemble** coché (choix
-mémorisé pour toutes les vidéos), modifier une piste décale l’autre d’autant,
-par exemple quand toute la vidéo est en avance sur ses sous-titres ; ↺ ne
-remet à zéro que sa propre piste. Sur Netflix et YouTube, quand le japonais
+Dans le volet **Décalage**, chaque piste a son propre décalage au centième de
+seconde, qu’elle vienne d’un fichier ou du lecteur (Re:ANIME, Netflix, YouTube).
+Une valeur positive l’affiche plus tard. Les boutons ajustent de 0,1 s.
+Le décalage d’une piste du lecteur est mémorisé par vidéo, celui d’un fichier
+avec le fichier.
+
+**Lier les pistes** est mémorisé pour toutes les vidéos. Le champ commun
+indique le décalage du japonais. Modifier sa valeur déplace la traduction
+d’autant et conserve l’écart entre les pistes. Par exemple, avec +0,20 s et
+−0,10 s, un clic sur +0,1 donne +0,30 s et 0,00 s. **↺ remet les deux
+décalages à zéro** et efface donc l’écart. Pour ne réinitialiser qu’une
+piste, désactive d’abord **Lier les pistes**.
+
+Sur Netflix et YouTube, quand le japonais
 vient du site, la première fois qu’une vidéo est lue, le
 décalage de la traduction du lecteur est réglé automatiquement pour que ses
 lignes commencent avec les lignes japonaises, sauf si tu l’as déjà modifié ;
@@ -320,7 +326,7 @@ que le japonais soit en avance ou en retard, s’il ne fait aucun doute. La
 traduction n’est alors jamais décalée automatiquement. Quand le fichier vient d’un autre montage
 de l’épisode (générique d’une autre longueur, coupure), il est synchronisé par
 parties, chacune avec son décalage. Un bandeau l’indique, avec **Annuler la
-synchro** ; la popup le rappelle dans **Pistes et décalage** (« Synchronisé · Annuler ») et permet aussi de
+synchro** ; la popup le rappelle dans **Pistes** (« Synchronisé · Annuler ») et permet aussi de
 l’annuler. Le décalage réglé à la main s’ajoute à cette synchronisation. Un fichier dont
 le décalage a été réglé à la main avant toute synchronisation (y compris
 ↺) n’est jamais synchronisé.
@@ -383,7 +389,7 @@ fichier choisi dans la popup n’est jamais remplacé. Le bandeau propose alors 
 quand d’autres fichiers de l’épisode sont proposés dans la popup : une piste désinstallée depuis le
 bandeau n’est plus réinstallée automatiquement pour cette vidéo : le bandeau
 « Pas de sous-titres japonais » et la popup proposent alors **Installer depuis
-Jimaku**, qui relance l’installation automatique. Dans la popup, **Pistes et décalage**
+Jimaku**, qui relance l’installation automatique. Dans la popup, **Pistes**
 affiche « Jimaku · 4 autres fichiers » sous le fichier japonais installé : la liste
 des fichiers de l’épisode s’y déplie, l’actuel encadré, et un clic installe
 celui choisi. Supprimée depuis la
@@ -403,7 +409,7 @@ fichier devient la piste de traduction locale de la vidéo et se recale une
 fois sur le japonais, dès 0,25 s d’écart dans un sens comme dans l’autre ; le bandeau le dit, avec **Annuler la synchro** et
 **Désinstaller**. Une clé gratuite permet 5 téléchargements par jour : SubJap
 n’en télécharge qu’un par épisode. Les autres fichiers de l’épisode restent
-au choix dans **Pistes et décalage** (« OpenSubtitles · 3 autres fichiers »),
+au choix dans **Pistes** (« OpenSubtitles · 3 autres fichiers »),
 chacun comptant pour un téléchargement. Une traduction désinstallée depuis le
 bandeau n’est plus réinstallée pour cette vidéo ; la popup propose alors
 **Installer depuis OpenSubtitles**.

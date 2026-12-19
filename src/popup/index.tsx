@@ -34,11 +34,8 @@ import {
   isPlayerJapaneseSyncChange,
   isTranslationOffsetAutomatic,
   isTranslationOffsetOriginChange,
-  markJapaneseOffsetSetByUser,
-  markTranslationOffsetSetByUser,
-  saveJapaneseOffset,
   saveLinkedOffsets,
-  saveTranslationOffset,
+  saveManualOffsets,
   translationOffsetStorageKey,
 } from "@/subtitles/video-offset";
 import {
@@ -88,6 +85,7 @@ const KNOWN_WORDS_LINK_THRESHOLD = 100;
 
 const LOCAL_SUBTITLE_ROLES: LocalSubtitleRole[] = ["primary", "secondary"];
 /** The offset menu reopens as the user last left it. */
+const TRACK_MENU_OPEN_KEY = "subjap_popup_tracks_open";
 const OFFSET_MENU_OPEN_KEY = "subjap_popup_offset_open";
 const EMPTY_LOCAL_SUBTITLES: Record<LocalSubtitleRole, LocalSubtitleRecord | null> = {
   primary: null,
@@ -136,7 +134,43 @@ const SHORTCUT_GUIDE = [
   { key: "X", action: "Révéler le sous-titre masqué" },
 ] as const;
 
-/** Offset of one subtitle track on one line: typed value, ±0.1 s steps and reset. */
+function formatOffset(seconds: number): string {
+  return `${seconds > 0 ? "+" : ""}${seconds.toFixed(2).replace(".", ",")} s`;
+}
+
+function SubtitlePanel(props: {
+  title: string;
+  summary: string;
+  storageKey: string;
+  children: React.ReactNode;
+}): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const { storageKey } = props;
+  useEffect(() => {
+    void chrome.storage.local.get(storageKey).then((stored) => {
+      if (stored[storageKey] === true) setOpen(true);
+    }, () => undefined);
+  }, [storageKey]);
+
+  return (
+    <details open={open} onToggle={(event) => {
+      const next = event.currentTarget.open;
+      if (next === open) return;
+      setOpen(next);
+      void chrome.storage.local.set({ [storageKey]: next }).catch(() => undefined);
+    }}>
+      <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary }}>
+        {props.title}
+        <span style={styles.summaryEnd}>
+          {!open && <span style={styles.summaryValue}>{props.summary}</span>}
+          <span aria-hidden="true" style={{ ...styles.chevron, transform: open ? "rotate(90deg)" : "none" }}>›</span>
+        </span>
+      </summary>
+      <div style={styles.disclosureContent}>{props.children}</div>
+    </details>
+  );
+}
+
 function OffsetRow(props: {
   label: string;
   input: string;
@@ -144,41 +178,79 @@ function OffsetRow(props: {
   disabled: boolean;
   onInput: (value: string) => void;
   onCommit: (seconds: number) => void;
-  /** Back to 0 for this track only, even when the offsets are linked. */
   onReset: () => void;
 }): JSX.Element {
+  const reset = `Remettre à zéro le décalage · ${props.label}`;
   return (
     <div style={styles.offsetRow}>
       <span style={styles.offsetRowLabel}>{props.label}</span>
-      <input
-        style={styles.offsetInput}
-        type="text"
-        inputMode="decimal"
-        aria-label={`Décalage ${props.label.toLowerCase()} (s)`}
-        value={props.input.replace(".", ",")}
-        disabled={props.disabled}
-        onChange={(event) => props.onInput(event.target.value)}
-        onBlur={() => props.onCommit(Number(props.input.replace(",", ".")))}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-      />
-      <button style={styles.smallButton} disabled={props.disabled} onClick={() => props.onCommit(props.value - 0.1)}>
+      <button style={styles.smallButton} disabled={props.disabled}
+        aria-label={`${props.label} · 0,1 s plus tôt`} onClick={() => props.onCommit(props.value - 0.1)}>
         −0,1
       </button>
-      <button style={styles.smallButton} disabled={props.disabled} onClick={() => props.onCommit(props.value + 0.1)}>
+      <label style={styles.offsetField}>
+        <input
+          style={styles.offsetInput}
+          type="text"
+          inputMode="decimal"
+          aria-label={`Décalage en secondes · ${props.label}`}
+          value={props.input.replace(".", ",")}
+          disabled={props.disabled}
+          onChange={(event) => props.onInput(event.target.value)}
+          onBlur={() => props.onCommit(Number(props.input.replace(",", ".")))}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+        s
+      </label>
+      <button style={styles.smallButton} disabled={props.disabled}
+        aria-label={`${props.label} · 0,1 s plus tard`} onClick={() => props.onCommit(props.value + 0.1)}>
         +0,1
       </button>
-      <button
-        style={styles.smallButton}
-        disabled={props.disabled}
-        title="Réinitialiser"
-        aria-label={`Réinitialiser le décalage ${props.label.toLowerCase()}`}
-        onClick={props.onReset}
-      >
+      <button style={styles.smallButton} disabled={props.disabled} title={reset} aria-label={reset} onClick={props.onReset}>
         <span style={styles.resetGlyph}>↺</span>
       </button>
     </div>
+  );
+}
+
+function TrackActions(props: {
+  label: string;
+  busy: boolean;
+  onImport: (file: File) => void;
+  onDelete?: () => void;
+}): JSX.Element {
+  const input = React.useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button style={styles.moreButton} disabled={props.busy} aria-label={`Gérer la piste · ${props.label}`}
+        aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      <input ref={input} hidden type="file" accept=".srt,.vtt,.webvtt,.ass,.ssa"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) props.onImport(file);
+        }}
+      />
+      {open && (
+        <div style={styles.fileActions}>
+          <button style={styles.compactButton} disabled={props.busy} onClick={() => {
+            input.current?.click();
+            setOpen(false);
+          }}>
+            {props.onDelete ? "Remplacer" : "Importer un fichier"}
+          </button>
+          {props.onDelete && (
+            <button style={styles.dangerButton} disabled={props.busy} onClick={() => {
+              setOpen(false);
+              props.onDelete?.();
+            }}>Supprimer</button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -255,7 +327,6 @@ const Popup: React.FC = () => {
   const [videoId, setVideoId] = useState<string | null>(null);
   const [hasVideo, setHasVideo] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [offsetOpen, setOffsetOpen] = useState(false);
   const [display, setDisplay] = useState<DisplayOptions | null>(null);
   const [localSubtitles, setLocalSubtitles] = useState(EMPTY_LOCAL_SUBTITLES);
   const [offsetInputs, setOffsetInputs] = useState<Record<LocalSubtitleRole, string>>({
@@ -325,14 +396,6 @@ const Popup: React.FC = () => {
     void isSubJapEnabled().then(setEnabled, () => setEnabled(true));
   }, []);
 
-  useEffect(() => {
-    void chrome.storage.local.get(OFFSET_MENU_OPEN_KEY).then((stored) => {
-      if (stored[OFFSET_MENU_OPEN_KEY] === true) setOffsetOpen(true);
-    }, () => {
-      // Unknown state: the menu stays folded.
-    });
-  }, []);
-
   // The translation's offset can be set automatically while the popup is open.
   useEffect(() => {
     if (!videoId) return;
@@ -356,13 +419,6 @@ const Popup: React.FC = () => {
     chrome.storage.onChanged.addListener(onChange);
     return () => chrome.storage.onChanged.removeListener(onChange);
   }, [localSubtitles.secondary, videoId]);
-
-  const toggleOffsetMenu = useCallback((open: boolean) => {
-    setOffsetOpen(open);
-    void chrome.storage.local.set({ [OFFSET_MENU_OPEN_KEY]: open }).catch(() => {
-      // Not remembered: the menu still opens and closes.
-    });
-  }, []);
 
   const toggleEnabled = useCallback(async (next: boolean) => {
     setEnabled(next);
@@ -416,7 +472,6 @@ const Popup: React.FC = () => {
       }
       const currentVideoId = hasVisibleVideo ? localSubtitleVideoId(tab.url) : null;
       setHasVideo(hasVisibleVideo);
-      setVideoId(currentVideoId);
       setTabId(tab.id);
       if (!currentVideoId) return;
       void getJimakuApiKey().then((key) => setHasJimakuKey(!!key), () => undefined);
@@ -443,6 +498,7 @@ const Popup: React.FC = () => {
         isTranslationOffsetAutomatic(currentVideoId),
         getPlayerJapaneseSync(currentVideoId),
       ]);
+      setVideoId(currentVideoId);
       setTranslationOffsetAutomatic(automatic);
       setPlayerJapaneseSync(japaneseSync);
       setLocalSubtitles({ primary, secondary });
@@ -493,65 +549,51 @@ const Popup: React.FC = () => {
     [localSubtitles, playerOffsets],
   );
 
-  const persistOffset = useCallback(
-    async (role: LocalSubtitleRole, seconds: number) => {
-      if (!videoId) return;
-      const localSubtitle = localSubtitles[role];
-      setOffsetInputs((current) => ({ ...current, [role]: seconds.toFixed(2) }));
-      if (localSubtitle) {
-        // An offset the user set is never replaced by the automatic alignment.
-        const next = { ...localSubtitle, offsetSeconds: seconds, syncChecked: true };
-        setLocalSubtitles((current) => ({ ...current, [role]: next }));
-        await saveLocalSubtitle(videoId, next, role);
-      } else {
-        setPlayerOffsets((current) => ({ ...current, [role]: seconds }));
-        // Set before any alignment, the player's Japanese track is never aligned.
-        if (role === "primary") await markJapaneseOffsetSetByUser(videoId);
-        await (role === "primary" ? saveJapaneseOffset : saveTranslationOffset)(videoId, seconds);
-      }
-    },
-    [localSubtitles, videoId],
-  );
-
   const showTranslationOffset = !!localSubtitles.secondary || secondarySubtitleLanguage !== "none";
 
-  /** What the folded « Pistes et décalage » row hides, when it departs from the player. */
-  const trackSummary = [
-    localSubtitles.primary ? "Fichier japonais" : null,
-    trackOffset("primary") !== 0 || (showTranslationOffset && trackOffset("secondary") !== 0)
-      ? "Décalé"
-      : null,
-  ].filter(Boolean).join(", ");
+  const linked = linkedOffsets && showTranslationOffset;
+  const primaryOffset = trackOffset("primary");
+  const secondaryOffset = trackOffset("secondary");
+  const trackSummary = localSubtitles.primary && localSubtitles.secondary ? "Deux fichiers"
+    : localSubtitles.primary ? "Fichier japonais" : localSubtitles.secondary ? "Fichier de traduction" : "";
+  const offsetSummary = showTranslationOffset && secondaryOffset !== primaryOffset
+    ? `${formatOffset(primaryOffset)} / ${formatOffset(secondaryOffset)}`
+    : primaryOffset ? formatOffset(primaryOffset) : "";
 
-  /** Sets one track's offset; linked, the other moves by as much unless `alone`. */
-  const changeOffset = useCallback(
-    async (role: LocalSubtitleRole, value: number, alone = false) => {
-      if (!Number.isFinite(value)) {
-        setOffsetInputs((current) => ({ ...current, [role]: trackOffset(role).toFixed(2) }));
-        return;
+  // A typed value is absolute for the visible reference. Move its partner by
+  // the same number of hundredths. Only an explicit reset discards the gap.
+  const changeOffset = async (role: LocalSubtitleRole, value: number | "reset") => {
+    if (!videoId) return;
+    const reset = value === "reset";
+    const delta = reset ? 0 : Math.round(value * 100) - Math.round(trackOffset(role) * 100);
+    if (!reset && (!Number.isSafeInteger(delta) || delta === 0)) {
+      setOffsetInputs((current) => ({ ...current, [role]: trackOffset(role).toFixed(2) }));
+      return;
+    }
+    const changes = (linked ? LOCAL_SUBTITLE_ROLES : [role]).map((target) => {
+      const seconds = reset ? 0 : (Math.round(trackOffset(target) * 100) + delta) / 100;
+      const file = localSubtitles[target];
+      return {
+        role: target, seconds,
+        file: file ? { ...file, offsetSeconds: seconds, syncChecked: true } : null,
+      };
+    });
+    setLocalSubtitleBusy(true);
+    setLocalSubtitleError(null);
+    try {
+      await saveManualOffsets(videoId, changes);
+      for (const { role: target, seconds, file } of changes) {
+        if (file) setLocalSubtitles((current) => ({ ...current, [target]: file }));
+        else setPlayerOffsets((current) => ({ ...current, [target]: seconds }));
+        setOffsetInputs((current) => ({ ...current, [target]: seconds.toFixed(2) }));
       }
-      const rounded = Math.round(value * 100) / 100;
-      const delta = rounded - trackOffset(role);
-      const other: LocalSubtitleRole = role === "primary" ? "secondary" : "primary";
-      setLocalSubtitleBusy(true);
-      setLocalSubtitleError(null);
-      try {
-        // The user's own translation offset is never replaced automatically.
-        if (role === "secondary" && videoId) await markTranslationOffsetSetByUser(videoId);
-        await Promise.all([
-          persistOffset(role, rounded),
-          linkedOffsets && !alone && showTranslationOffset && delta !== 0
-            ? persistOffset(other, Math.round((trackOffset(other) + delta) * 100) / 100)
-            : Promise.resolve(),
-        ]);
-      } catch (err: unknown) {
-        setLocalSubtitleError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setLocalSubtitleBusy(false);
-      }
-    },
-    [linkedOffsets, persistOffset, showTranslationOffset, trackOffset, videoId],
-  );
+    } catch (err: unknown) {
+      setOffsetInputs((current) => ({ ...current, [role]: trackOffset(role).toFixed(2) }));
+      setLocalSubtitleError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLocalSubtitleBusy(false);
+    }
+  };
 
   const chooseLinkedOffsets = useCallback(async (linked: boolean) => {
     setLinkedOffsets(linked);
@@ -1173,195 +1215,160 @@ const Popup: React.FC = () => {
           </select>
         </label>
         {videoId && (
-          <details open={offsetOpen} onToggle={(event) => toggleOffsetMenu(event.currentTarget.open)}>
-            <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary }}>
-              <span>Pistes et décalage</span>
-              <span style={styles.summaryEnd}>
-                {!offsetOpen && trackSummary && <span style={styles.summaryValue}>{trackSummary}</span>}
-                <span
-                  aria-hidden="true"
-                  style={{
-                    ...styles.chevron,
-                    transform: offsetOpen ? "rotate(90deg)" : "none",
-                  }}
-                >
-                  ›
-                </span>
-              </span>
-            </summary>
-            <div style={styles.disclosureContent}>
-              {LOCAL_SUBTITLE_ROLES.map((role) => {
-                const localSubtitle = localSubtitles[role];
-                const syncSegments = localSubtitle
-                  ? localSubtitle.syncSegments
-                  : role === "primary" ? playerJapaneseSync : undefined;
-                const playerTrack = role === "primary"
-                  ? "Piste du lecteur"
-                  : secondarySubtitleLanguage === "none" ? "Aucune" : "Traduction du lecteur";
-                return (
-                  <div key={role} style={styles.trackRow}>
+          <SubtitlePanel title="Pistes" summary={trackSummary} storageKey={TRACK_MENU_OPEN_KEY}>
+            {LOCAL_SUBTITLE_ROLES.map((role) => {
+              const localSubtitle = localSubtitles[role];
+              const syncSegments = localSubtitle
+                ? localSubtitle.syncSegments
+                : role === "primary" ? playerJapaneseSync : undefined;
+              const label = role === "primary" ? "Japonais" : "Traduction";
+              const playerTrack = role === "primary" ? "Piste du lecteur"
+                : secondarySubtitleLanguage === "none" ? "Aucune" : "Traduction du lecteur";
+              return (
+                <div key={role} style={styles.trackRow}>
+                  <div style={styles.trackBody}>
                     <span
                       style={styles.trackLabel}
                       title={role === "primary"
-                        ? "Traitée comme du japonais ; sur Netflix et YouTube, elle remplace la piste japonaise native."
-                        : "Affichée avec le japonais ; sur Netflix et YouTube, elle remplace la traduction native."}
+                        ? "Sur Netflix et YouTube, le fichier remplace la piste japonaise native."
+                        : "Sur Netflix et YouTube, le fichier remplace la traduction native."}
                     >
-                      {role === "primary" ? "Japonais" : "Traduction"}
+                      {label}
                     </span>
-                    <div style={styles.trackBody}>
-                      <span
-                        style={localSubtitle ? styles.fileName : styles.playerTrackName}
-                        title={localSubtitle?.fileName}
-                      >
-                        {localSubtitle?.fileName ?? playerTrack}
-                      </span>
-                      {role === "primary" && localSubtitle?.jimakuChoices && localSubtitle.jimakuChoices.length > 1 ? (
-                        <p style={styles.trackHint}>
-                          Jimaku{" · "}
-                          <button
-                            style={styles.inlineLink}
-                            disabled={localSubtitleBusy}
-                            aria-expanded={jimakuListOpen}
-                            onClick={() => setJimakuListOpen((open) => !open)}
-                          >
-                            {localSubtitle.jimakuChoices.length - 1}{" "}
-                            {localSubtitle.jimakuChoices.length > 2 ? "autres fichiers" : "autre fichier"}
-                          </button>
-                        </p>
-                      ) : null}
-                      {role === "primary" && jimakuListOpen && localSubtitle?.jimakuChoices ? (
-                        <div style={styles.jimakuChoices}>
-                          {localSubtitle.jimakuChoices.slice(0, 8).map((choice) => {
-                            const current = choice.name === localSubtitle.fileName;
-                            return (
-                              <button
-                                key={`${choice.url}|${choice.inner ?? ""}`}
-                                style={current ? { ...styles.jimakuChoice, ...styles.jimakuChoiceCurrent } : styles.jimakuChoice}
-                                title={choice.name}
-                                aria-current={current ? "true" : undefined}
-                                disabled={localSubtitleBusy || current}
-                                onClick={() => void chooseJimakuVersion(choice)}
-                              >
-                                {current ? `✓ ${choice.name}` : choice.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                      {role === "secondary" && localSubtitle?.openSubtitlesChoices &&
-                        localSubtitle.openSubtitlesChoices.length > 1 ? (
-                        <p style={styles.trackHint}>
-                          OpenSubtitles{" · "}
-                          <button
-                            style={styles.inlineLink}
-                            disabled={localSubtitleBusy}
-                            aria-expanded={openSubtitlesListOpen}
-                            title="Chaque fichier installé compte dans le quota quotidien d’OpenSubtitles."
-                            onClick={() => setOpenSubtitlesListOpen((open) => !open)}
-                          >
-                            {localSubtitle.openSubtitlesChoices.length - 1}{" "}
-                            {localSubtitle.openSubtitlesChoices.length > 2 ? "autres fichiers" : "autre fichier"}
-                          </button>
-                        </p>
-                      ) : null}
-                      {role === "secondary" && openSubtitlesListOpen && localSubtitle?.openSubtitlesChoices ? (
-                        <div style={styles.jimakuChoices}>
-                          {localSubtitle.openSubtitlesChoices.slice(0, 8).map((choice) => {
-                            const current = localSubtitle.fileName === choice.name ||
-                              localSubtitle.fileName === `${choice.name}.srt`;
-                            const label = `${choice.language.toUpperCase()} · ${choice.name}`;
-                            return (
-                              <button
-                                key={choice.fileId}
-                                style={current ? { ...styles.jimakuChoice, ...styles.jimakuChoiceCurrent } : styles.jimakuChoice}
-                                title={label}
-                                aria-current={current ? "true" : undefined}
-                                disabled={localSubtitleBusy || current}
-                                onClick={() => void installOpenSubtitles({ choice })}
-                              >
-                                {current ? `✓ ${label}` : label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                      {syncSegments?.length ? (
-                        <p style={styles.trackHint}>
-                          Synchronisé{syncSegments.length > 1 ? " par parties" : ""}
-                          {" · "}
-                          <button
-                            style={styles.inlineLink}
-                            disabled={localSubtitleBusy}
-                            onClick={() => void removeAutoSync(role)}
-                          >
-                            Annuler
-                          </button>
-                        </p>
-                      ) : null}
-                      <div style={styles.fileActions}>
-                        <label style={styles.compactButton}>
-                          {localSubtitleBusy
-                            ? "Chargement…"
-                            : localSubtitle ? "Remplacer" : "Importer un fichier"}
-                          <input
-                            type="file"
-                            accept=".srt,.vtt,.webvtt,.ass,.ssa"
-                            hidden
-                            disabled={localSubtitleBusy}
-                            onChange={(event) => {
-                              void importLocalSubtitle(role, event.target.files?.[0]);
-                              event.target.value = "";
-                            }}
-                          />
-                        </label>
-                        {localSubtitle && (
-                          <button
-                            style={styles.dangerButton}
-                            disabled={localSubtitleBusy}
-                            onClick={() => void deleteLocalSubtitle(role)}
-                          >
-                            Supprimer
-                          </button>
-                        )}
+                    <span style={styles.fileName} title={localSubtitle?.fileName}>
+                      {localSubtitle?.fileName ?? playerTrack}
+                    </span>
+                    {role === "primary" && localSubtitle?.jimakuChoices && localSubtitle.jimakuChoices.length > 1 ? (
+                      <p style={styles.trackHint}>
+                        Jimaku{" · "}
+                        <button
+                          style={styles.inlineLink}
+                          disabled={localSubtitleBusy}
+                          aria-expanded={jimakuListOpen}
+                          onClick={() => setJimakuListOpen((open) => !open)}
+                        >
+                          {localSubtitle.jimakuChoices.length - 1}{" "}
+                          {localSubtitle.jimakuChoices.length > 2 ? "autres fichiers" : "autre fichier"}
+                        </button>
+                      </p>
+                    ) : null}
+                    {role === "primary" && jimakuListOpen && localSubtitle?.jimakuChoices ? (
+                      <div style={styles.jimakuChoices}>
+                        {localSubtitle.jimakuChoices.slice(0, 8).map((choice) => {
+                          const current = choice.name === localSubtitle.fileName;
+                          return (
+                            <button
+                              key={`${choice.url}|${choice.inner ?? ""}`}
+                              style={current ? { ...styles.jimakuChoice, ...styles.jimakuChoiceCurrent } : styles.jimakuChoice}
+                              title={choice.name}
+                              aria-current={current ? "true" : undefined}
+                              disabled={localSubtitleBusy || current}
+                              onClick={() => void chooseJimakuVersion(choice)}
+                            >
+                              {current ? `✓ ${choice.name}` : choice.name}
+                            </button>
+                          );
+                        })}
                       </div>
-                    </div>
+                    ) : null}
+                    {role === "secondary" && localSubtitle?.openSubtitlesChoices &&
+                      localSubtitle.openSubtitlesChoices.length > 1 ? (
+                      <p style={styles.trackHint}>
+                        OpenSubtitles{" · "}
+                        <button
+                          style={styles.inlineLink}
+                          disabled={localSubtitleBusy}
+                          aria-expanded={openSubtitlesListOpen}
+                          title="Chaque fichier installé compte dans le quota quotidien d’OpenSubtitles."
+                          onClick={() => setOpenSubtitlesListOpen((open) => !open)}
+                        >
+                          {localSubtitle.openSubtitlesChoices.length - 1}{" "}
+                          {localSubtitle.openSubtitlesChoices.length > 2 ? "autres fichiers" : "autre fichier"}
+                        </button>
+                      </p>
+                    ) : null}
+                    {role === "secondary" && openSubtitlesListOpen && localSubtitle?.openSubtitlesChoices ? (
+                      <div style={styles.jimakuChoices}>
+                        {localSubtitle.openSubtitlesChoices.slice(0, 8).map((choice) => {
+                          const current = localSubtitle.fileName === choice.name ||
+                            localSubtitle.fileName === `${choice.name}.srt`;
+                          const label = `${choice.language.toUpperCase()} · ${choice.name}`;
+                          return (
+                            <button
+                              key={choice.fileId}
+                              style={current ? { ...styles.jimakuChoice, ...styles.jimakuChoiceCurrent } : styles.jimakuChoice}
+                              title={label}
+                              aria-current={current ? "true" : undefined}
+                              disabled={localSubtitleBusy || current}
+                              onClick={() => void installOpenSubtitles({ choice })}
+                            >
+                              {current ? `✓ ${label}` : label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                    {syncSegments?.length ? (
+                      <p style={styles.trackHint}>
+                        Synchronisé{syncSegments.length > 1 ? " par parties" : ""}
+                        {" · "}
+                        <button
+                          style={styles.inlineLink}
+                          disabled={localSubtitleBusy}
+                          onClick={() => void removeAutoSync(role)}
+                        >
+                          Annuler
+                        </button>
+                      </p>
+                    ) : null}
                   </div>
-                );
-              })}
-
-              <h3 style={styles.subheading}>Décalage</h3>
-              <div style={styles.offsetPanel}>
-                {(showTranslationOffset ? LOCAL_SUBTITLE_ROLES : ["primary" as const]).map((role) => (
-                  <OffsetRow
-                    key={role}
-                    label={role === "primary" ? "Japonais" : "Traduction"}
-                    input={offsetInputs[role]}
-                    value={trackOffset(role)}
-                    disabled={localSubtitleBusy}
-                    onInput={(value) => setOffsetInputs((current) => ({ ...current, [role]: value }))}
-                    onCommit={(value) => void changeOffset(role, value)}
-                    onReset={() => void changeOffset(role, 0, true)}
+                  <TrackActions
+                    label={label}
+                    busy={localSubtitleBusy}
+                    onImport={(file) => void importLocalSubtitle(role, file)}
+                    onDelete={localSubtitle ? () => void deleteLocalSubtitle(role) : undefined}
                   />
-                ))}
-                {showTranslationOffset && (
-                  <label style={styles.checkboxRow}>
-                    <input
-                      type="checkbox"
-                      checked={linkedOffsets}
-                      onChange={(event) => void chooseLinkedOffsets(event.target.checked)}
-                    />
-                    <span>Décaler les deux ensemble</span>
-                  </label>
-                )}
+                </div>
+              );
+            })}
+          </SubtitlePanel>
+        )}
+        {videoId && (
+          <SubtitlePanel title="Décalage" summary={offsetSummary} storageKey={OFFSET_MENU_OPEN_KEY}>
+            {showTranslationOffset && (
+              <div style={styles.linkRow}>
+                <Switch
+                  label="Lier les pistes"
+                  ariaLabel="Lier les pistes"
+                  checked={linked}
+                  disabled={localSubtitleBusy}
+                  onChange={(next) => void chooseLinkedOffsets(next)}
+                />
               </div>
-              {showTranslationOffset && translationOffsetAutomatic && !localSubtitles.secondary && (
-                <p style={styles.offsetHint}>Traduction synchronisée automatiquement.</p>
-              )}
+            )}
+            {(showTranslationOffset && !linked ? LOCAL_SUBTITLE_ROLES : ["primary" as const]).map((role) => (
+              <OffsetRow
+                key={role}
+                label={linked ? "Les deux pistes" : role === "primary" ? "Japonais" : "Traduction"}
+                input={offsetInputs[role]}
+                value={trackOffset(role)}
+                disabled={localSubtitleBusy}
+                onInput={(value) => setOffsetInputs((current) => ({ ...current, [role]: value }))}
+                onCommit={(value) => void changeOffset(role, value)}
+                onReset={() => void changeOffset(role, "reset")}
+              />
+            ))}
+            {linked && primaryOffset !== secondaryOffset && (
               <p style={styles.offsetHint}>
-                Valeur positive : le sous-titre s’affiche plus tard.
+                Le champ indique le japonais. Traduction {formatOffset(secondaryOffset)}.
+                {" "}↺ remet les deux pistes à zéro.
               </p>
-            </div>
-          </details>
+            )}
+            {showTranslationOffset && translationOffsetAutomatic && !localSubtitles.secondary && (
+              <p style={styles.offsetHint}>Traduction synchronisée automatiquement.</p>
+            )}
+            <p style={styles.offsetHint}>− Plus tôt · + Plus tard</p>
+          </SubtitlePanel>
         )}
         {display && (
           <>
@@ -1807,7 +1814,7 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   groupLabel: {
-    margin: "11px 2px 5px",
+    margin: "9px 2px 4px",
     color: "var(--sj-text)",
     fontSize: "var(--sj-size-body)",
     lineHeight: "18px",
@@ -1840,6 +1847,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderTop: "1px solid var(--sj-hairline-soft)",
   },
   cardSummary: {
+    minHeight: 32,
     cursor: "pointer",
     listStyle: "none",
   },
@@ -1907,33 +1915,33 @@ const styles: Record<string, React.CSSProperties> = {
     padding: "4px 12px 12px",
   },
   trackRow: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) 34px",
+    alignItems: "start",
     gap: 8,
-    padding: "8px 0",
+    padding: "7px 0",
   },
   trackLabel: {
-    flex: "0 0 70px",
-    paddingTop: 1,
-    color: "var(--sj-muted)",
-    fontSize: "var(--sj-size-label)",
+    display: "block",
+    fontWeight: 600,
+    marginBottom: 3,
   },
   trackBody: {
-    flex: 1,
     minWidth: 0,
   },
   fileName: {
     display: "block",
     overflow: "hidden",
-    color: "var(--sj-text)",
+    color: "var(--sj-muted)",
     fontSize: "var(--sj-size-label)",
-    fontWeight: 500,
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  playerTrackName: {
-    display: "block",
-    color: "var(--sj-text)",
-    fontSize: "var(--sj-size-label)",
+  moreButton: {
+    ...control,
+    height: 30,
+    fontSize: 18,
+    lineHeight: 1,
   },
   trackHint: {
     margin: "4px 0 0",
@@ -1942,9 +1950,9 @@ const styles: Record<string, React.CSSProperties> = {
     color: "var(--sj-muted)",
   },
   fileActions: {
+    gridColumn: "1 / -1",
     display: "flex",
     gap: 6,
-    marginTop: 8,
   },
   compactButton: {
     ...control,
@@ -1988,66 +1996,52 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 6,
     marginTop: 10,
   },
-  subheading: {
-    margin: "10px 0 6px",
-    paddingTop: 10,
-    borderTop: "1px solid var(--sj-hairline-soft)",
-    color: "var(--sj-muted)",
-    fontSize: "var(--sj-size-label)",
-    fontWeight: 500,
+  linkRow: {
+    display: "flex",
+    justifyContent: "flex-end",
   },
   offsetRow: {
-    display: "flex",
+    display: "grid",
+    gridTemplateColumns: "1fr 1.4fr 1fr 36px",
     alignItems: "center",
-    gap: 4,
-    marginBottom: 6,
+    gap: 6,
+    marginBottom: 8,
   },
   offsetRowLabel: {
-    flex: "0 0 70px",
-    color: "var(--sj-text)",
-    fontSize: "var(--sj-size-label)",
+    gridColumn: "1 / -1",
+    fontWeight: 600,
   },
-  offsetInput: {
-    width: 60,
-    flex: "0 0 auto",
-    minHeight: 28,
-    padding: "4px 6px",
-    boxSizing: "border-box",
+  offsetField: {
+    display: "flex",
+    alignItems: "center",
+    gap: 5,
+    paddingRight: 10,
     border: "1px solid var(--sj-hairline)",
     borderRadius: "var(--sj-radius-control)",
     background: "var(--sj-input)",
+    color: "var(--sj-muted)",
+  },
+  offsetInput: {
+    width: "100%",
+    minWidth: 0,
+    height: 30,
+    boxSizing: "border-box",
+    border: "none",
+    background: "transparent",
     color: "var(--sj-text)",
-    fontSize: "var(--sj-size-compact)",
+    fontSize: "var(--sj-size-body)",
     fontVariantNumeric: "tabular-nums",
     textAlign: "right",
   },
   smallButton: {
     ...control,
-    flex: 1,
-    minHeight: 28,
+    minHeight: 32,
     padding: "4px 3px",
-    fontWeight: 400,
     fontVariantNumeric: "tabular-nums",
   },
   resetGlyph: {
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: 1,
-  },
-  offsetPanel: {
-    padding: "8px 8px 6px",
-    border: "1px solid var(--sj-hairline)",
-    borderRadius: "var(--sj-radius-dense)",
-    background: "var(--sj-input)",
-  },
-  checkboxRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 6,
-    borderTop: "1px solid var(--sj-hairline-soft)",
-    color: "var(--sj-text)",
-    fontSize: "var(--sj-size-label)",
-    cursor: "pointer",
   },
   offsetHint: {
     margin: "6px 2px 0",
