@@ -9,64 +9,20 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Avec S, la deuxième réécoute ralentit à 0,85×. La popup permet de ralentir une fois sur deux ou jamais.
-
-### Corrections
-
-- La popup ne se décale plus quand la barre de défilement apparaît.
-- Quand les pistes sont liées, ↺ remet les deux décalages à zéro.
-- La popup reconnaît l’audio déjà actif sur l’onglet et ne propose plus de le réactiver.
+- Pour plus de définitions, ouvrez Options → Dictionnaire, choisissez « Complet » puis « Réinstaller ».
+- Avec `S`, la deuxième réécoute de la même réplique ralentit à 0,85×.
+- Avant de miner, comparez les fréquences « Anime » et « Conversation ».
+- Trop de suggestions ? Ajustez « Sélectivité » dans la fenêtre SubJap.
+- Lecture incorrecte ? Corrigez-la dans la fiche avant de créer la carte Anki. Ce choix vaut pour cette réplique uniquement.
 
 ### Refonte
 
-- Pistes et Décalage ont chacun leur volet dans la popup. Un réglage commun préserve l’écart entre les pistes liées.
-- La popup regroupe les réglages par usage et met en évidence les volets ouverts.
-- La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.
-- La flèche de « Connu » donne accès à « Ignorer ». Le bouton « Plus tard » disparaît de la fiche.
-
-## 2026-12-18
-
-### Fonctionnalités
-
-- Les noms vérifiés en お ou ご apparaissent en blanc si le nom simple est connu ou ignoré, sauf si sa lecture est incompatible.
-- Les expressions dont tous les mots sont connus ou ignorés apparaissent en blanc et ne bloquent plus le masquage des phrases connues.
-- Gemini Helium explique les phrases et les mots et enrichit les cartes Anki.
-
-## 2026-12-14
+- Pour ignorer un mot, ouvrez la flèche à côté de « Connu ».
+- Une expression en blanc peut simplement indiquer que tous ses mots sont connus ou ignorés.
 
 ### Corrections
 
-- La traduction anglaise et la fréquence aident à choisir la lecture, comme かい pour 階 (« floor »).
-- 見たくねえ et les autres formes en たくねえ se lisent en un clic avec la négation du souhait.
-- Après un auxiliaire en て, la fiche distingue la condition de l’obligation en なきゃ, comme dans 持ってなきゃいけない.
-- Connaître 懸かる ou 架かる ne suffit plus à faire apparaître かかる en blanc dans une question de durée.
-
-### Fonctionnalités
-
-- Dans la fiche d’un mot, changez sa lecture pour adapter les sens, les fréquences et la carte Anki à cette réplique.
-- En début de phrase ou après une pause, っていうか et というか se consultent en un clic et partagent le même statut.
-- Un clic suffit pour どうでもいい, どうやら, それなのに et いくらなんでも. とは限らない indique une négation partielle.
-- La fiche indique quand une formule polie comme ありがとうございます reprend le statut de sa base. Vous pouvez l’apprendre séparément.
-- SubJap reconnaît certains noms en お ou ご si vous connaissez déjà leur base.
-
-## 2026-12-13
-
-### Corrections
-
-- Les expressions comme もしかして retrouvent leur statut connu ou ignoré quand leur graphie identifie une seule entrée du dictionnaire.
-- Dans おいでよ, la fiche d’invitation porte sur おいで seul.
-
-### Fonctionnalités
-
-- SubJap reconnaît davantage de tournures comme こういう et ごめんなさい, et indique la possibilité dans かもしれない.
-- Dans Options → Dictionnaire, choisissez « Complet » puis « Réinstaller » pour obtenir plus de définitions.
-- Comparez les fréquences Anime et Conversation et ajustez la sélectivité du mining.
-
-## 2026-11-24
-
-### Fonctionnalités
-
-- « Expliquer la phrase » et « Expliquer le mot » détaillent les formations grammaticales utiles, comme うまい → うま + そう.
+- Pistes liées ? ↺ remet les deux décalages à zéro.
 
 ## 2026-11-22
 
