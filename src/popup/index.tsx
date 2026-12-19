@@ -13,6 +13,7 @@ import {
   PAUSE_MIN_MEANINGFUL_WORDS_MIN,
   SUBTITLE_SCALE_MAX,
   SUBTITLE_SCALE_MIN,
+  SLOW_REPLAY_SPEED,
 } from "@/core/options";
 import { isSubJapEnabled, setSubJapEnabled } from "@/core/enabled";
 import { CONVERSATION_STATUS_KEY } from "@/core/frequency";
@@ -60,6 +61,7 @@ import {
 } from "@/subtitles/opensubtitles";
 import {
   KNOWN_SENTENCE_CHOICES,
+  SLOW_REPLAY_CHOICES,
   PAUSE_AFTER_HIDDEN_SENTENCE_LABEL,
   PAUSE_MIN_WORDS_HINT,
   PAUSE_MIN_WORDS_LABEL,
@@ -78,7 +80,7 @@ interface DictStatus {
   installed: boolean;
 }
 
-type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana" | "miningSelectivity">;
+type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana" | "miningSelectivity" | "slowReplay">;
 
 const SUBTITLE_SCALE_STEP = 10;
 /** Below this many known words, the popup points to the known-word triage. */
@@ -310,6 +312,7 @@ const Popup: React.FC = () => {
     setPauseMinMeaningfulWords(optionsResult.pauseMinMeaningfulWords);
     setSecondarySubtitleLanguage(optionsResult.secondarySubtitleLanguage);
     setDisplay({
+      slowReplay: optionsResult.slowReplay,
       subtitleScale: optionsResult.subtitleScale,
       showFurigana: optionsResult.showFurigana,
       miningSelectivity: optionsResult.miningSelectivity,
@@ -949,30 +952,96 @@ const Popup: React.FC = () => {
         </div>
       )}
 
-      {hasVideo && (
-        <div style={styles.audioRow}>
-          <div style={styles.audioText}>
-            <span style={styles.audioLabel}>Audio de l’onglet</span>
-            <span style={styles.audioHint}>
-              {captureStatus === "active"
-                ? "Les phrases minées sont enregistrées."
-                : "Nécessaire pour enregistrer la phrase d’un mot miné."}
-            </span>
+      <h2 style={styles.groupLabel}>Écoute</h2>
+      <div style={styles.card}>
+        <label style={styles.cardRow}>
+          <span>Phrases connues</span>
+          <select
+            style={styles.select}
+            value={knownSentenceSubtitles}
+            disabled={savingSubtitlePreference}
+            onChange={(event) =>
+              void chooseKnownSentenceSubtitles(
+                event.target.value as KnownSentenceSubtitles,
+              )
+            }
+          >
+            {KNOWN_SENTENCE_CHOICES.map((choice) => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
+        {knownSentenceSubtitles !== "show" && (
+          <div
+            style={{ ...styles.cardRow, ...styles.cardRowDivided }}
+            title="À la fin d’une phrase masquée : X révèle, S rejoue."
+          >
+            <span>{PAUSE_AFTER_HIDDEN_SENTENCE_LABEL}</span>
+            <Switch
+              checked={pauseAfterHiddenSentence}
+              disabled={savingSubtitlePreference}
+              ariaLabel={PAUSE_AFTER_HIDDEN_SENTENCE_LABEL}
+              onChange={(next) => void choosePauseAfterHiddenSentence(next)}
+            />
           </div>
-          {captureStatus === "active" ? (
-            <span style={styles.audioActive}>✓ Actif</span>
-          ) : (
-            <button
-              style={styles.secondaryButton}
-              onClick={() => void activateCapture()}
-              disabled={captureStatus !== "idle"}
+        )}
+        {knownSentenceSubtitles !== "show" && pauseAfterHiddenSentence && (
+          <div
+            style={{ ...styles.cardRow, ...styles.cardRowDivided }}
+            title={PAUSE_MIN_WORDS_HINT}
+          >
+            <span>{PAUSE_MIN_WORDS_LABEL}</span>
+            <div style={styles.stepper}>
+              <button
+                type="button"
+                style={styles.stepperButton}
+                aria-label="Moins de mots"
+                disabled={
+                  savingSubtitlePreference ||
+                  pauseMinMeaningfulWords <= PAUSE_MIN_MEANINGFUL_WORDS_MIN
+                }
+                onClick={() => void choosePauseMinMeaningfulWords(pauseMinMeaningfulWords - 1)}
+              >
+                −
+              </button>
+              <span style={styles.stepperValue}>{wordCountLabel(pauseMinMeaningfulWords)}</span>
+              <button
+                type="button"
+                style={styles.stepperButton}
+                aria-label="Plus de mots"
+                disabled={
+                  savingSubtitlePreference ||
+                  pauseMinMeaningfulWords >= PAUSE_MIN_MEANINGFUL_WORDS_MAX
+                }
+                onClick={() => void choosePauseMinMeaningfulWords(pauseMinMeaningfulWords + 1)}
+              >
+                +
+              </button>
+            </div>
+          </div>
+        )}
+        {display && (
+          <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
+            <span style={styles.replayLabel}>
+              <kbd style={styles.guideKey}>S</kbd>
+              Ralenti {SLOW_REPLAY_SPEED}
+            </span>
+            <select
+              style={styles.select}
+              aria-label={`Réécoute au ralenti à ${SLOW_REPLAY_SPEED} avec S`}
+              value={display.slowReplay}
+              disabled={savingSubtitlePreference}
+              onChange={(event) =>
+                void updateDisplay({ slowReplay: event.target.value as OverlayOptions["slowReplay"] })
+              }
             >
-              {captureStatus === "activating" ? "Activation…" : "Activer"}
-            </button>
-          )}
-        </div>
-      )}
-      {captureError && <p style={styles.inlineError}>{captureError}</p>}
+              {SLOW_REPLAY_CHOICES.map((choice) => (
+                <option key={choice.value} value={choice.value}>{choice.label}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
 
       <h2 style={styles.groupLabel}>Sous-titres</h2>
       <div style={styles.card}>
@@ -1077,72 +1146,6 @@ const Popup: React.FC = () => {
             ))}
           </select>
         </label>
-        <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
-          <span>Phrases connues</span>
-          <select
-            style={styles.select}
-            value={knownSentenceSubtitles}
-            disabled={savingSubtitlePreference}
-            onChange={(event) =>
-              void chooseKnownSentenceSubtitles(
-                event.target.value as KnownSentenceSubtitles,
-              )
-            }
-          >
-            {KNOWN_SENTENCE_CHOICES.map((choice) => (
-              <option key={choice.value} value={choice.value}>{choice.label}</option>
-            ))}
-          </select>
-        </label>
-        {knownSentenceSubtitles !== "show" && (
-          <div
-            style={{ ...styles.cardRow, ...styles.cardRowDivided }}
-            title="À la fin d’une phrase masquée : X révèle, S rejoue."
-          >
-            <span>{PAUSE_AFTER_HIDDEN_SENTENCE_LABEL}</span>
-            <Switch
-              checked={pauseAfterHiddenSentence}
-              disabled={savingSubtitlePreference}
-              ariaLabel={PAUSE_AFTER_HIDDEN_SENTENCE_LABEL}
-              onChange={(next) => void choosePauseAfterHiddenSentence(next)}
-            />
-          </div>
-        )}
-        {knownSentenceSubtitles !== "show" && pauseAfterHiddenSentence && (
-          <div
-            style={{ ...styles.cardRow, ...styles.cardRowDivided }}
-            title={PAUSE_MIN_WORDS_HINT}
-          >
-            <span>{PAUSE_MIN_WORDS_LABEL}</span>
-            <div style={styles.stepper}>
-              <button
-                type="button"
-                style={styles.stepperButton}
-                aria-label="Moins de mots"
-                disabled={
-                  savingSubtitlePreference ||
-                  pauseMinMeaningfulWords <= PAUSE_MIN_MEANINGFUL_WORDS_MIN
-                }
-                onClick={() => void choosePauseMinMeaningfulWords(pauseMinMeaningfulWords - 1)}
-              >
-                −
-              </button>
-              <span style={styles.stepperValue}>{wordCountLabel(pauseMinMeaningfulWords)}</span>
-              <button
-                type="button"
-                style={styles.stepperButton}
-                aria-label="Plus de mots"
-                disabled={
-                  savingSubtitlePreference ||
-                  pauseMinMeaningfulWords >= PAUSE_MIN_MEANINGFUL_WORDS_MAX
-                }
-                onClick={() => void choosePauseMinMeaningfulWords(pauseMinMeaningfulWords + 1)}
-              >
-                +
-              </button>
-            </div>
-          </div>
-        )}
         {videoId && (
           <details open={offsetOpen} onToggle={(event) => toggleOffsetMenu(event.currentTarget.open)}>
             <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary }}>
@@ -1338,14 +1341,9 @@ const Popup: React.FC = () => {
             </div>
           </details>
         )}
-      </div>
-      {localSubtitleError && <p style={styles.inlineError}>{localSubtitleError}</p>}
-
-      {display && (
-        <>
-          <h2 style={styles.groupLabel}>Affichage</h2>
-          <div style={styles.card}>
-            <div style={styles.cardRow}>
+        {display && (
+          <>
+            <div style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
               <span>Taille</span>
               <div style={styles.stepper}>
                 <button
@@ -1391,20 +1389,55 @@ const Popup: React.FC = () => {
                 onChange={(next) => void updateDisplay({ showFurigana: next })}
               />
             </div>
-            <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
-              <span>Sélectivité du mining</span>
-              <select
-                style={{ ...styles.select, width: 156 }}
-                value={display.miningSelectivity}
-                onChange={(event) =>
-                  void updateDisplay({ miningSelectivity: event.target.value as MiningSelectivity })
-                }
-              >
-                <option value="strict">Stricte</option>
-                <option value="balanced">Équilibrée</option>
-                <option value="relaxed">Souple</option>
-              </select>
-            </label>
+          </>
+        )}
+      </div>
+      {localSubtitleError && <p style={styles.inlineError}>{localSubtitleError}</p>}
+
+      {(display || hasVideo) && (
+        <>
+          <h2 style={styles.groupLabel}>Mining</h2>
+          <div style={styles.card}>
+            {hasVideo && (
+              <div style={styles.audioRow}>
+                <div style={styles.audioText}>
+                  <span style={styles.audioLabel}>Audio de l’onglet</span>
+                  <span style={styles.audioHint}>
+                    {captureStatus === "active"
+                      ? "Les phrases minées sont enregistrées."
+                      : "Nécessaire pour enregistrer la phrase d’un mot miné."}
+                  </span>
+                </div>
+                {captureStatus === "active" ? (
+                  <span style={styles.audioActive}>✓ Actif</span>
+                ) : (
+                  <button
+                    style={styles.secondaryButton}
+                    onClick={() => void activateCapture()}
+                    disabled={captureStatus !== "idle"}
+                  >
+                    {captureStatus === "activating" ? "Activation…" : "Activer"}
+                  </button>
+                )}
+              </div>
+            )}
+            {captureError && <p style={styles.inlineError}>{captureError}</p>}
+            {display && (
+              <label style={{ ...styles.cardRow, ...(hasVideo ? styles.cardRowDivided : {}) }}>
+                <span>Sélectivité</span>
+                <select
+                  style={styles.select}
+                  value={display.miningSelectivity}
+                  onChange={(event) =>
+                    void updateDisplay({ miningSelectivity: event.target.value as MiningSelectivity })
+                  }
+                >
+                  <option value="strict">Stricte</option>
+                  <option value="balanced">Équilibrée</option>
+                  <option value="relaxed">Souple</option>
+                </select>
+              </label>
+            )}
             <ConversationStatus />
           </div>
         </>
@@ -1501,6 +1534,11 @@ const Popup: React.FC = () => {
                 tous leurs mots sont connus ou ignorés. Survol ou X pour révéler : le japonais
                 d’abord, puis la traduction.
               </dd>
+              <dt style={styles.guideTerm}>Réécoute au ralenti</dt>
+              <dd style={styles.guideDefinition}>
+                S rejoue la réplique à la vitesse habituelle, puis à {SLOW_REPLAY_SPEED} selon le réglage.
+                « Une fois sur deux » ralentit les réécoutes paires (2, 4, 6…).
+              </dd>
               <dt style={styles.guideTerm}>YouTube</dt>
               <dd style={styles.guideDefinition}>
                 sous-titres japonais du créateur en priorité, automatiques en repli.
@@ -1576,8 +1614,8 @@ const control: React.CSSProperties = {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
-    width: 360,
-    padding: "16px 16px 14px",
+    width: 380,
+    padding: "14px 16px 10px",
     boxSizing: "border-box",
     fontFamily: "var(--sj-font)",
     backgroundColor: "var(--sj-canvas)",
@@ -1637,6 +1675,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: "var(--sj-danger)",
   },
   switchButton: {
+    minHeight: 28,
     display: "inline-flex",
     alignItems: "center",
     gap: 8,
@@ -1724,10 +1763,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    padding: "10px 12px",
-    border: "1px solid var(--sj-hairline)",
-    borderRadius: "var(--sj-radius-dense)",
-    background: "var(--sj-surface)",
+    padding: "8px 12px",
   },
   audioText: {
     display: "grid",
@@ -1756,10 +1792,16 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   groupLabel: {
-    margin: "18px 2px 6px",
+    margin: "14px 2px 6px",
     color: "var(--sj-muted)",
-    fontSize: "var(--sj-size-label)",
-    fontWeight: 500,
+    fontSize: "var(--sj-size-compact)",
+    fontWeight: 600,
+  },
+  replayLabel: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 7,
+    whiteSpace: "nowrap",
   },
   card: {
     border: "1px solid var(--sj-hairline)",
@@ -1772,7 +1814,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    minHeight: 42,
+    minHeight: 40,
     padding: "0 12px",
     boxSizing: "border-box",
     color: "var(--sj-text)",
@@ -1800,6 +1842,8 @@ const styles: Record<string, React.CSSProperties> = {
     whiteSpace: "nowrap",
   },
   select: {
+    cursor: "pointer",
+    flexShrink: 0,
     width: 176,
     padding: "5px 6px",
     border: "1px solid var(--sj-hairline)",
@@ -2075,6 +2119,7 @@ const styles: Record<string, React.CSSProperties> = {
     flexShrink: 0,
   },
   footerLink: {
+    minHeight: 30,
     padding: 0,
     border: "none",
     background: "transparent",

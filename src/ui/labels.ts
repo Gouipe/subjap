@@ -2,7 +2,7 @@
 // Wording shared by the popup and the options: one setting, one name.
 // ---------------------------------------------------------------------------
 
-import type { KnownSentenceSubtitles, SecondarySubtitleLanguage } from "@/core/types";
+import type { KnownSentenceSubtitles, OverlayOptions, SecondarySubtitleLanguage } from "@/core/types";
 
 export const SECONDARY_LANGUAGE_CHOICES: ReadonlyArray<{
   value: SecondarySubtitleLanguage;
@@ -20,6 +20,15 @@ export const KNOWN_SENTENCE_CHOICES: ReadonlyArray<{
   { value: "show", label: "Tout afficher" },
   { value: "hide-translation", label: "Masquer la traduction" },
   { value: "hide-all", label: "Tout masquer (écoute)" },
+];
+
+export const SLOW_REPLAY_CHOICES: ReadonlyArray<{
+  value: OverlayOptions["slowReplay"];
+  label: string;
+}> = [
+  { value: "off", label: "Jamais" },
+  { value: "second", label: "Deuxième uniquement" },
+  { value: "alternate", label: "Une fois sur deux" },
 ];
 
 /** Pause at the end of a sentence hidden by « Phrases connues ». */

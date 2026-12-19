@@ -21,6 +21,7 @@ import {
   SUBTITLE_HEIGHT_RATIO,
   SUBTITLE_SCALE_MAX,
   SUBTITLE_SCALE_MIN,
+  SLOW_REPLAY_SPEED,
 } from "@/core/options";
 import {
   DEFAULT_ENRICHMENT_PROMPT,
@@ -48,6 +49,7 @@ import { getJimakuApiKey, saveJimakuApiKey } from "@/subtitles/jimaku";
 import { getOpenSubtitlesApiKey, saveOpenSubtitlesApiKey } from "@/subtitles/opensubtitles";
 import {
   KNOWN_SENTENCE_CHOICES,
+  SLOW_REPLAY_CHOICES,
   PAUSE_AFTER_HIDDEN_SENTENCE_LABEL,
   PAUSE_MIN_WORDS_HINT,
   PAUSE_MIN_WORDS_LABEL,
@@ -1859,7 +1861,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 )}
                 <Row
                   label="Réécoute au ralenti"
-                  hint="Avec S, la première réécoute reste à votre vitesse habituelle. Le ralenti à 0,8× commence à la deuxième réécoute de la même réplique."
+                  hint={`Avec S, la première réécoute reste à votre vitesse habituelle. Le ralenti à ${SLOW_REPLAY_SPEED} commence à la deuxième réécoute de la même réplique.`}
                 >
                   <select
                     aria-label="Réécoute au ralenti"
@@ -1869,9 +1871,9 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                       void updateOptions({ slowReplay: value === "off" || value === "alternate" ? value : "second" })
                     }
                   >
-                    <option value="off">Jamais</option>
-                    <option value="second">Deuxième uniquement</option>
-                    <option value="alternate">Une fois sur deux</option>
+                    {SLOW_REPLAY_CHOICES.map((choice) => (
+                      <option key={choice.value} value={choice.value}>{choice.label}</option>
+                    ))}
                   </select>
                 </Row>
               </>

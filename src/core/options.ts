@@ -11,6 +11,9 @@ import type { OverlayOptions } from "@/core/types";
 
 export const OPTIONS_STORAGE_KEY = "subjap_options";
 
+export const SLOW_REPLAY_RATE = 0.85;
+export const SLOW_REPLAY_SPEED = SLOW_REPLAY_RATE.toLocaleString("fr-FR") + "×";
+
 export const SUBTITLE_SCALE_MIN = 50;
 export const SUBTITLE_SCALE_MAX = 200;
 /** Japanese line height at 100 %, as a share of the player height. */

@@ -9,10 +9,11 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Avec S, la deuxième réécoute ralentit à 0,8×. Les options permettent de ralentir une fois sur deux ou jamais.
+- Avec S, la deuxième réécoute ralentit à 0,85×. La popup permet de ralentir une fois sur deux ou jamais.
 
 ### Refonte
 
+- La popup regroupe les réglages par usage (écoute, sous-titres et mining).
 - La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.
 - La flèche de « Connu » donne accès à « Ignorer ». Le bouton « Plus tard » disparaît de la fiche.
 

@@ -1,3 +1,4 @@
+import { SLOW_REPLAY_RATE, SLOW_REPLAY_SPEED } from "@/core/options";
 import type { OverlayOptions, PlatformAdapter, SubtitleCue } from "@/core/types";
 import { normalizeCueText } from "@/subtitles";
 import { primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
@@ -45,11 +46,11 @@ export class CueNavigator {
     if (!slow || cue.endConfirmed === false || !(cue.end > cue.start)) return;
 
     const originalRate = video.playbackRate;
-    if (originalRate <= 0.8) return;
-    video.playbackRate = 0.8;
+    if (originalRate <= SLOW_REPLAY_RATE) return;
+    video.playbackRate = SLOW_REPLAY_RATE;
     const doc = video.ownerDocument;
     const badge = shortcutFeedback(doc);
-    badge.textContent = "×0,8";
+    badge.textContent = SLOW_REPLAY_SPEED;
     (doc.fullscreenElement ?? doc.body).appendChild(badge);
 
     const stop = (): void => {
@@ -60,11 +61,11 @@ export class CueNavigator {
       badge.remove();
       this.stopSlowReplay = null;
       // A manual speed change takes precedence.
-      if (video.playbackRate === 0.8) video.playbackRate = originalRate;
+      if (video.playbackRate === SLOW_REPLAY_RATE) video.playbackRate = originalRate;
     };
     const checkPlayback = (): void => {
       const time = video.currentTime;
-      if (video.playbackRate !== 0.8 || isHolding() ||
+      if (video.playbackRate !== SLOW_REPLAY_RATE || isHolding() ||
           (!video.seeking && (time < cue.start - 0.05 || time >= cue.end))) {
         stop();
       }
