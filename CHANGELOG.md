@@ -19,7 +19,7 @@ elle serait annoncée à nouveau.
 ### Refonte
 
 - Pistes et Décalage ont chacun leur volet dans la popup. Un réglage commun préserve l’écart entre les pistes liées.
-- La popup distingue mieux les réglages et leurs sous-options dans trois sections compactes (écoute, sous-titres et mining).
+- La popup regroupe les réglages par usage et met en évidence les volets ouverts.
 - La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.
 - La flèche de « Connu » donne accès à « Ignorer ». Le bouton « Plus tard » disparaît de la fiche.
 

@@ -153,7 +153,7 @@ function SubtitlePanel(props: {
   }, [storageKey]);
 
   return (
-    <details style={open ? styles.openPanel : undefined} open={open} onToggle={(event) => {
+    <details open={open} onToggle={(event) => {
       const next = event.currentTarget.open;
       if (next === open) return;
       setOpen(next);
@@ -1022,7 +1022,7 @@ const Popup: React.FC = () => {
       )}
 
       <h2 style={styles.groupLabel}>Écoute</h2>
-      <div style={styles.card}>
+      <div className="settings-group" style={styles.card}>
         <label style={styles.cardRow}>
           <span>Phrases connues</span>
           <select
@@ -1113,7 +1113,7 @@ const Popup: React.FC = () => {
       </div>
 
       <h2 style={styles.groupLabel}>Sous-titres</h2>
-      <div style={styles.card}>
+      <div className="settings-group" style={styles.card}>
         {missingJapanese && videoId && (
           <div style={styles.missingJapanese}>
             <p style={styles.missingJapaneseText}>Pas de sous-titres japonais pour cette vidéo.</p>
@@ -1428,7 +1428,7 @@ const Popup: React.FC = () => {
       {(display || hasVideo) && (
         <>
           <h2 style={styles.groupLabel}>Mining</h2>
-          <div style={styles.card}>
+          <div className="settings-group" style={styles.card}>
             {hasVideo && (
               <div style={{ ...styles.cardRow, paddingBlock: 4 }}>
                 <div style={styles.audioText}>
@@ -1917,9 +1917,6 @@ const styles: Record<string, React.CSSProperties> = {
     lineHeight: 1,
     textAlign: "center",
     transition: "transform 160ms var(--sj-ease)",
-  },
-  openPanel: {
-    background: "var(--sj-input)",
   },
   openSummary: {
     color: "var(--sj-text)",
