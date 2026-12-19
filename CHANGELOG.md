@@ -12,6 +12,8 @@ elle serait annoncée à nouveau.
 - Le dictionnaire « Complet » offre plus de définitions. Il s’installe via Options → Dictionnaire → Complet → Réinstaller.
 - Avec `S`, seule la deuxième réécoute de la même réplique passe à 0,85× par défaut. La fenêtre SubJap permet de ralentir une fois sur deux ou de désactiver le ralenti.
 - La fiche d’un mot affiche ses rangs de fréquence en anime et en conversation.
+- 🟢 Vert : mot fréquent en anime et en conversation, à miner en priorité.
+- 🔵 Bleu : mot très fréquent dans l’un des deux contextes.
 - Le réglage « Sélectivité » de la fenêtre SubJap permet d’afficher plus ou moins de suggestions de mining.
 
 ### Refonte
