@@ -20,13 +20,9 @@
       .settings-group > details[open] {
         background-color: var(--sj-surface-raised);
       }
-      #root:has(.settings-group > details[open]) .settings-group
-        > :is(label, div, details):not([open], [role="status"], :hover, :focus-within) {
-        opacity: 0.75;
-      }
       @media (prefers-reduced-motion: no-preference) {
-        .settings-group > :is(label, div, details) {
-          transition: opacity 160ms var(--sj-ease), background-color 160ms var(--sj-ease);
+        .settings-group > details {
+          transition: background-color 160ms var(--sj-ease);
         }
       }
       select:enabled:hover {
