@@ -243,7 +243,7 @@ const Popup: React.FC = () => {
   const [downloading, setDownloading] = useState(false);
   const [onboarded, setOnboarded] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [captureStatus, setCaptureStatus] = useState<"idle" | "activating" | "active">("idle");
+  const [captureStatus, setCaptureStatus] = useState<"checking" | "idle" | "activating" | "active" | "unknown">("checking");
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [secondarySubtitleLanguage, setSecondarySubtitleLanguage] =
     useState<SecondarySubtitleLanguage>("fr");
@@ -803,6 +803,37 @@ const Popup: React.FC = () => {
     [secondarySubtitleLanguage],
   );
 
+  useEffect(() => {
+    if (!hasVideo || tabId == null) return;
+    // A live event supersedes the snapshot requested when the popup opened.
+    let acceptSnapshot = true;
+    const update = (capture?: chrome.tabCapture.CaptureInfo) => {
+      const status = capture?.status;
+      setCaptureStatus(status === "active" ? "active" : status === "pending" ? "activating" : "idle");
+      if (status === "active" || status === "pending") setCaptureError(null);
+    };
+    const onChange = (capture: chrome.tabCapture.CaptureInfo) => {
+      if (capture.tabId !== tabId) return;
+      acceptSnapshot = false;
+      update(capture);
+    };
+    chrome.tabCapture.onStatusChanged.addListener(onChange);
+    chrome.tabCapture.getCapturedTabs((tabs) => {
+      const error = chrome.runtime.lastError;
+      if (!acceptSnapshot) return;
+      if (error) {
+        setCaptureStatus("unknown");
+        setCaptureError("Impossible de vérifier l’audio. Rouvrez la popup pour réessayer.");
+        return;
+      }
+      update(tabs.find((tab) => tab.tabId === tabId));
+    });
+    return () => {
+      acceptSnapshot = false;
+      chrome.tabCapture.onStatusChanged.removeListener(onChange);
+    };
+  }, [hasVideo, tabId]);
+
   const activateCapture = useCallback(async () => {
     setCaptureStatus("activating");
     setCaptureError(null);
@@ -828,13 +859,8 @@ const Popup: React.FC = () => {
       // offscreen document for both playback and phrase recording.
       const offscreenStreamId = await getStreamId();
       await sendMessage("tabCapture:offscreen", { streamId: offscreenStreamId, tabId: tab.id });
-      // Same badge as the service worker: the words set aside, else "ON".
-      const { ids } = await sendMessage("mineLater:list", {});
-      await chrome.action.setBadgeText({ tabId: tab.id, text: ids.length > 0 ? String(ids.length) : "ON" });
-      await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#78d6a3" });
-      setCaptureStatus("active");
     } catch (err: unknown) {
-      setCaptureStatus("idle");
+      setCaptureStatus((status) => status === "active" ? status : "idle");
       setCaptureError(err instanceof Error ? err.message : String(err));
     }
   }, []);
@@ -1416,7 +1442,9 @@ const Popup: React.FC = () => {
                     onClick={() => void activateCapture()}
                     disabled={captureStatus !== "idle"}
                   >
-                    {captureStatus === "activating" ? "Activation…" : "Activer"}
+                    {captureStatus === "checking" ? "Vérification…"
+                      : captureStatus === "unknown" ? "Indisponible"
+                      : captureStatus === "activating" ? "Activation…" : "Activer"}
                   </button>
                 )}
               </div>

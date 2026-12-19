@@ -11,6 +11,10 @@ elle serait annoncée à nouveau.
 
 - Avec S, la deuxième réécoute ralentit à 0,85×. La popup permet de ralentir une fois sur deux ou jamais.
 
+### Corrections
+
+- La popup reconnaît l’audio déjà actif sur l’onglet et ne propose plus de le réactiver.
+
 ### Refonte
 
 - La popup regroupe les réglages par usage (écoute, sous-titres et mining).

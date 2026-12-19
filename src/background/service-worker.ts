@@ -907,6 +907,7 @@ async function startOffscreenCapture(streamId: string, tabId: number): Promise<v
     func: installFullscreenReporter,
   }).catch(() => undefined);
   notifyTabCaptureChanged(tabId, true);
+  refreshBadge();
 }
 
 /** Lets the tab's frames update « Miner » and resume a pending mining. */
@@ -930,7 +931,6 @@ chrome.commands.onCommand.addListener((command, tab) => {
   void (async () => {
     if (await isTabCaptured(tabId)) return;
     await startOffscreenCapture(await getTabCaptureStreamId(tabId), tabId);
-    refreshBadge();
   })().catch((err: unknown) => {
     console.warn("[SubJap] Tab audio activation failed:", err);
   });
