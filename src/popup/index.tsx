@@ -1645,7 +1645,6 @@ const control: React.CSSProperties = {
 
 const styles: Record<string, React.CSSProperties> = {
   container: {
-    width: 380,
     padding: "12px 16px 6px",
     boxSizing: "border-box",
     fontFamily: "var(--sj-font)",
