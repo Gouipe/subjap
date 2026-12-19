@@ -9,20 +9,19 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Pour plus de définitions, ouvrez Options → Dictionnaire, choisissez « Complet » puis « Réinstaller ».
-- Avec `S`, la deuxième réécoute de la même réplique ralentit à 0,85×.
-- Avant de miner, comparez les fréquences « Anime » et « Conversation ».
-- Trop de suggestions ? Ajustez « Sélectivité » dans la fenêtre SubJap.
-- Lecture incorrecte ? Corrigez-la dans la fiche avant de créer la carte Anki. Ce choix vaut pour cette réplique uniquement.
+- Le dictionnaire « Complet » offre plus de définitions. Il s’installe via Options → Dictionnaire → Complet → Réinstaller.
+- Avec `S`, seule la deuxième réécoute de la même réplique passe à 0,85× par défaut. La fenêtre SubJap permet de ralentir une fois sur deux ou de désactiver le ralenti.
+- La fiche d’un mot affiche ses rangs de fréquence en anime et en conversation.
+- Le réglage « Sélectivité » de la fenêtre SubJap permet d’afficher plus ou moins de suggestions de mining.
 
 ### Refonte
 
-- Pour ignorer un mot, ouvrez la flèche à côté de « Connu ».
-- Une expression en blanc peut simplement indiquer que tous ses mots sont connus ou ignorés.
+- « Ignorer » se trouve désormais dans le menu à côté de « Connu ».
+- Une expression apparaît en blanc si tous les mots qui la composent sont connus ou ignorés.
 
 ### Corrections
 
-- Pistes liées ? ↺ remet les deux décalages à zéro.
+- Quand les pistes sont liées, ↺ remet les deux décalages à zéro.
 
 ## 2026-11-22
 
