@@ -1641,6 +1641,8 @@ const control: React.CSSProperties = {
 const styles: Record<string, React.CSSProperties> = {
   container: {
     padding: "12px 16px 6px",
+    // The reserved scrollbar gutter already occupies part of the right margin.
+    paddingRight: "max(4px, 16px - (var(--popup-width) - 100%))",
     boxSizing: "border-box",
     fontFamily: "var(--sj-font)",
     backgroundColor: "var(--sj-canvas)",

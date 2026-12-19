@@ -16,7 +16,8 @@
       /* Keep scrolling inside the popup so Chrome never adds a viewport
          scrollbar to the width of the extension window. */
       :root #root {
-        width: 390px;
+        --popup-width: 390px;
+        width: var(--popup-width);
         max-height: 600px;
         overflow-y: auto;
         scrollbar-gutter: stable;
