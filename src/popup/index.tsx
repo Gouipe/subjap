@@ -153,13 +153,13 @@ function SubtitlePanel(props: {
   }, [storageKey]);
 
   return (
-    <details open={open} onToggle={(event) => {
+    <details style={open ? styles.openPanel : undefined} open={open} onToggle={(event) => {
       const next = event.currentTarget.open;
       if (next === open) return;
       setOpen(next);
       void chrome.storage.local.set({ [storageKey]: next }).catch(() => undefined);
     }}>
-      <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary }}>
+      <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary, ...(open ? styles.openSummary : {}) }}>
         {props.title}
         <span style={styles.summaryEnd}>
           {!open && <span style={styles.summaryValue}>{props.summary}</span>}
@@ -1055,7 +1055,7 @@ const Popup: React.FC = () => {
         )}
         {knownSentenceSubtitles !== "show" && pauseAfterHiddenSentence && (
           <div
-            style={{ ...styles.cardRow, ...styles.cardRowDivided }}
+            style={{ ...styles.cardRow, ...styles.pauseThreshold }}
             title={PAUSE_MIN_WORDS_HINT}
           >
             <span>{PAUSE_MIN_WORDS_LABEL}</span>
@@ -1336,15 +1336,15 @@ const Popup: React.FC = () => {
         {videoId && (
           <SubtitlePanel title="Décalage" summary={offsetSummary} storageKey={OFFSET_MENU_OPEN_KEY}>
             {showTranslationOffset && (
-              <div style={styles.linkRow}>
+              <label style={styles.linkRow}>
+                <span>Lier les pistes</span>
                 <Switch
-                  label="Lier les pistes"
                   ariaLabel="Lier les pistes"
                   checked={linked}
                   disabled={localSubtitleBusy}
                   onChange={(next) => void chooseLinkedOffsets(next)}
                 />
-              </div>
+              </label>
             )}
             {(showTranslationOffset && !linked ? LOCAL_SUBTITLE_ROLES : ["primary" as const]).map((role) => (
               <OffsetRow
@@ -1367,7 +1367,7 @@ const Popup: React.FC = () => {
             {showTranslationOffset && translationOffsetAutomatic && !localSubtitles.secondary && (
               <p style={styles.offsetHint}>Traduction synchronisée automatiquement.</p>
             )}
-            <p style={styles.offsetHint}>− Plus tôt · + Plus tard</p>
+            <p style={styles.offsetHint}>− Afficher plus tôt · + Afficher plus tard</p>
           </SubtitlePanel>
         )}
         {display && (
@@ -1814,9 +1814,9 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   groupLabel: {
-    margin: "9px 2px 4px",
+    margin: "12px 2px 4px",
     color: "var(--sj-text)",
-    fontSize: "var(--sj-size-body)",
+    fontSize: 15,
     lineHeight: "18px",
     fontWeight: 600,
   },
@@ -1837,11 +1837,15 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    minHeight: 38,
+    minHeight: 36,
     padding: "0 12px",
     boxSizing: "border-box",
-    color: "var(--sj-text)",
+    color: "color-mix(in srgb, var(--sj-text) 60%, var(--sj-muted))",
     fontSize: "var(--sj-size-compact)",
+  },
+  pauseThreshold: {
+    paddingLeft: 26,
+    color: "var(--sj-muted)",
   },
   cardRowDivided: {
     borderTop: "1px solid var(--sj-hairline-soft)",
@@ -1897,6 +1901,7 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: "pointer",
   },
   stepperValue: {
+    color: "var(--sj-text)",
     flex: 1,
     textAlign: "center",
     fontSize: "var(--sj-size-label)",
@@ -1910,6 +1915,13 @@ const styles: Record<string, React.CSSProperties> = {
     lineHeight: 1,
     textAlign: "center",
     transition: "transform 160ms var(--sj-ease)",
+  },
+  openPanel: {
+    background: "var(--sj-input)",
+  },
+  openSummary: {
+    color: "var(--sj-text)",
+    fontWeight: 600,
   },
   disclosureContent: {
     padding: "4px 12px 12px",
@@ -1997,8 +2009,11 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 10,
   },
   linkRow: {
+    cursor: "pointer",
     display: "flex",
-    justifyContent: "flex-end",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
   },
   offsetRow: {
     display: "grid",
@@ -2009,7 +2024,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   offsetRowLabel: {
     gridColumn: "1 / -1",
-    fontWeight: 600,
+    color: "var(--sj-muted)",
+    fontWeight: 500,
   },
   offsetField: {
     display: "flex",
@@ -2044,9 +2060,9 @@ const styles: Record<string, React.CSSProperties> = {
     lineHeight: 1,
   },
   offsetHint: {
-    margin: "6px 2px 0",
+    margin: "6px 0 0",
     color: "var(--sj-muted)",
-    fontSize: "var(--sj-size-small)",
+    fontSize: "var(--sj-size-label)",
     lineHeight: 1.35,
   },
   inlineLink: {
@@ -2107,8 +2123,8 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "baseline",
     justifyContent: "space-between",
     gap: 8,
-    marginTop: 8,
-    paddingTop: 4,
+    marginTop: 6,
+    paddingTop: 2,
     borderTop: "1px solid var(--sj-hairline-soft)",
     fontSize: "var(--sj-size-label)",
   },
