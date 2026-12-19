@@ -689,6 +689,7 @@ export interface OverlayOptions {
   secondarySubtitleLanguage: SecondarySubtitleLanguage;
   /** What to hide when every lexical word of the displayed sentence is known/ignored. */
   knownSentenceSubtitles: KnownSentenceSubtitles;
+  slowReplay: "off" | "second" | "alternate";
   /** Pause at the end of a sentence still hidden by `knownSentenceSubtitles`. */
   pauseAfterHiddenSentence: boolean;
   /** Hidden sentences with fewer meaningful words than this play through. */

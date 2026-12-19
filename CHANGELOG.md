@@ -7,6 +7,10 @@ elle serait annoncée à nouveau.
 
 ## 2026-12-19
 
+### Fonctionnalités
+
+- Avec S, la deuxième réécoute ralentit à 0,8×. Les options permettent de ralentir une fois sur deux ou jamais.
+
 ### Refonte
 
 - La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.

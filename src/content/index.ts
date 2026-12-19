@@ -2551,6 +2551,7 @@ function installShortcuts(): () => void {
     adapter,
     cueNavigator,
     () => hiddenSentenceAutoPause.isHolding(),
+    () => overlayOptions.slowReplay,
   );
   const removeSubtitleCopyShortcut = installSubtitleCopyShortcut(document, {
     getText: () => {
@@ -3205,6 +3206,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (!change) return;
 
   void getOptions().then((opts) => {
+    if (opts.slowReplay !== overlayOptions.slowReplay) cueNavigator.resetReplays();
     overlayOptions = opts;
     if (!enabled) return;
     adapter.setSecondarySubtitleLanguage?.(opts.secondarySubtitleLanguage);

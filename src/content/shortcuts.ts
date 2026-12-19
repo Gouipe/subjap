@@ -1,4 +1,4 @@
-import type { PlatformAdapter, SubtitleCue } from "@/core/types";
+import type { OverlayOptions, PlatformAdapter, SubtitleCue } from "@/core/types";
 import { normalizeCueText } from "@/subtitles";
 import { primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
 
@@ -17,8 +17,74 @@ export class CueNavigator {
   private pending: { cue: SubtitleCue; issuedAtMs: number } | null = null;
   private lastRememberedCues: SubtitleCue[] | null = null;
 
+  private replayKey: string | null = null;
+  private replayCount = 0;
+  private stopSlowReplay: (() => void) | null = null;
+
+  get pendingCue(): SubtitleCue | null {
+    return this.pending?.cue ?? null;
+  }
+
+  resetReplays(): void {
+    this.stopSlowReplay?.();
+    this.replayKey = null;
+    this.replayCount = 0;
+  }
+
+  replayAccepted(
+    cue: SubtitleCue,
+    video: HTMLVideoElement,
+    mode: OverlayOptions["slowReplay"],
+    isHolding: () => boolean,
+  ): void {
+    this.stopSlowReplay?.();
+    const key = subtitleCueKey(cue);
+    this.replayCount = key === this.replayKey ? this.replayCount + 1 : 1;
+    this.replayKey = key;
+    const slow = mode === "alternate" ? this.replayCount % 2 === 0 : mode === "second" && this.replayCount === 2;
+    if (!slow || cue.endConfirmed === false || !(cue.end > cue.start)) return;
+
+    const originalRate = video.playbackRate;
+    if (originalRate <= 0.8) return;
+    video.playbackRate = 0.8;
+    const doc = video.ownerDocument;
+    const badge = shortcutFeedback(doc);
+    badge.textContent = "×0,8";
+    (doc.fullscreenElement ?? doc.body).appendChild(badge);
+
+    const stop = (): void => {
+      cancelAnimationFrame(frame);
+      video.removeEventListener("timeupdate", checkPlayback);
+      video.removeEventListener("emptied", stop);
+      video.removeEventListener("ended", stop);
+      badge.remove();
+      this.stopSlowReplay = null;
+      // A manual speed change takes precedence.
+      if (video.playbackRate === 0.8) video.playbackRate = originalRate;
+    };
+    const checkPlayback = (): void => {
+      const time = video.currentTime;
+      if (video.playbackRate !== 0.8 || isHolding() ||
+          (!video.seeking && (time < cue.start - 0.05 || time >= cue.end))) {
+        stop();
+      }
+    };
+    const tick = (): void => {
+      checkPlayback();
+      if (this.stopSlowReplay === stop) frame = requestAnimationFrame(tick);
+    };
+    let frame = requestAnimationFrame(tick);
+    // Background tabs can suspend animation frames while audio continues.
+    video.addEventListener("timeupdate", checkPlayback);
+    video.addEventListener("emptied", stop);
+    video.addEventListener("ended", stop);
+    this.stopSlowReplay = stop;
+  }
+
   observe(cues: SubtitleCue[]): void {
     this.displayed = cues.filter((cue) => normalizeCueText(cue.text).length > 0);
+    const current = primarySubtitleCue(this.displayed);
+    if (current && this.replayKey && subtitleCueKey(current) !== this.replayKey) this.resetReplays();
     // Adapters without a complete timeline (generic HTML5) retain ID-based
     // history. Netflix owns its canonical track / DOM history itself.
     if (!this.lastRememberedCues?.length) {
@@ -44,6 +110,7 @@ export class CueNavigator {
   }
 
   reset(): void {
+    this.resetReplays();
     this.cues = [];
     this.displayed = [];
     this.pending = null;
@@ -245,18 +312,8 @@ function copyWithCommand(doc: Document, text: string): boolean {
   }
 }
 
-/** Install the plain-C copy shortcut and return its cleanup function. */
-export function installSubtitleCopyShortcut(
-  doc: Document,
-  options: SubtitleCopyShortcutOptions,
-): () => void {
-  let removed = false;
-  let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let copyQueue: Promise<void> = Promise.resolve();
-
+function shortcutFeedback(doc: Document): HTMLDivElement {
   const feedback = doc.createElement("div");
-  feedback.id = COPY_FEEDBACK_ID;
-  feedback.hidden = true;
   feedback.setAttribute("role", "status");
   feedback.setAttribute("aria-live", "polite");
   Object.assign(feedback.style, {
@@ -273,6 +330,22 @@ export function installSubtitleCopyShortcut(
     boxShadow: "0 6px 8px rgba(0, 0, 0, 0.35)",
     pointerEvents: "none",
   });
+
+  return feedback;
+}
+
+/** Install the plain-C copy shortcut and return its cleanup function. */
+export function installSubtitleCopyShortcut(
+  doc: Document,
+  options: SubtitleCopyShortcutOptions,
+): () => void {
+  let removed = false;
+  let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let copyQueue: Promise<void> = Promise.resolve();
+
+  const feedback = shortcutFeedback(doc);
+  feedback.id = COPY_FEEDBACK_ID;
+  feedback.hidden = true;
 
   const showFeedback = (message: string, failed = false): void => {
     if (removed) return;
@@ -352,6 +425,7 @@ export function installPlaybackShortcuts(
   navigator: CueNavigator,
   /** A pause SubJap made itself: navigating resumes playback. */
   resumeWhenPaused: () => boolean = () => false,
+  slowReplay: () => OverlayOptions["slowReplay"] = () => "second",
 ): () => void {
   let removed = false;
   let seekQueue: Promise<void> = Promise.resolve();
@@ -378,6 +452,7 @@ export function installPlaybackShortcuts(
     // Queuing transport must not change the meaning of a queued key press.
     const seekTime = navigator.getSeekTime(action, pressedAt);
     if (seekTime === null) return;
+    const replay = action === "current" ? navigator.pendingCue : null;
     const sessionId = adapter.getNavigationSessionId?.();
     const runSeek = async (): Promise<void> => {
       if (removed || sessionId !== adapter.getNavigationSessionId?.()) return;
@@ -386,6 +461,9 @@ export function installPlaybackShortcuts(
         const accepted = await adapter.seekTo(seekTime, resume);
         if (removed || sessionId !== adapter.getNavigationSessionId?.()) return;
         if (accepted) {
+          const video = adapter.getVideoElement?.();
+          if (replay && video) navigator.replayAccepted(replay, video, slowReplay(), resumeWhenPaused);
+          else navigator.resetReplays();
           return;
         }
         navigator.cancelPendingSeek();
@@ -400,6 +478,7 @@ export function installPlaybackShortcuts(
 
   keyTarget(doc).addEventListener("keydown", onKeydown, true);
   return () => {
+    navigator.resetReplays();
     removed = true;
     keyTarget(doc).removeEventListener("keydown", onKeydown, true);
   };

@@ -1857,6 +1857,23 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                     </div>
                   </Row>
                 )}
+                <Row
+                  label="Réécoute au ralenti"
+                  hint="Avec S, la première réécoute reste à votre vitesse habituelle. Le ralenti à 0,8× commence à la deuxième réécoute de la même réplique."
+                >
+                  <select
+                    aria-label="Réécoute au ralenti"
+                    style={s.select}
+                    value={options.slowReplay}
+                    onChange={({ target: { value } }) =>
+                      void updateOptions({ slowReplay: value === "off" || value === "alternate" ? value : "second" })
+                    }
+                  >
+                    <option value="off">Jamais</option>
+                    <option value="second">Deuxième uniquement</option>
+                    <option value="alternate">Une fois sur deux</option>
+                  </select>
+                </Row>
               </>
             )}
           </Section>
