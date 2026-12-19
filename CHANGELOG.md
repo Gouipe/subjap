@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- La popup ne se décale plus quand la barre de défilement apparaît.
 - Quand les pistes sont liées, ↺ remet les deux décalages à zéro.
 - La popup reconnaît l’audio déjà actif sur l’onglet et ne propose plus de le réactiver.
 
