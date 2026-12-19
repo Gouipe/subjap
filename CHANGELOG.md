@@ -17,7 +17,7 @@ elle serait annoncée à nouveau.
 
 ### Refonte
 
-- La popup regroupe les réglages par usage (écoute, sous-titres et mining).
+- La popup gagne en compacité et regroupe les réglages par usage (écoute, sous-titres et mining).
 - La fiche affiche le mot et ses définitions en plus grand et réserve le bouton « Miner » vermillon aux mots i+1 à découvrir.
 - La flèche de « Connu » donne accès à « Ignorer ». Le bouton « Plus tard » disparaît de la fiche.
 

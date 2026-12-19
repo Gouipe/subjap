@@ -1049,8 +1049,8 @@ const Popup: React.FC = () => {
         {display && (
           <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
             <span style={styles.replayLabel}>
-              <kbd style={styles.guideKey}>S</kbd>
               Ralenti {SLOW_REPLAY_SPEED}
+              <kbd style={{ ...styles.guideKey, boxSizing: "border-box" }}>S</kbd>
             </span>
             <select
               style={styles.select}
@@ -1330,11 +1330,7 @@ const Popup: React.FC = () => {
               })}
 
               <h3 style={styles.subheading}>Décalage</h3>
-              {/* Linked offsets share one outlined panel, so the link is visible. */}
-              <div style={{
-                ...styles.offsetPanel,
-                ...(linkedOffsets && showTranslationOffset ? styles.offsetPanelLinked : {}),
-              }}>
+              <div style={styles.offsetPanel}>
                 {(showTranslationOffset ? LOCAL_SUBTITLE_ROLES : ["primary" as const]).map((role) => (
                   <OffsetRow
                     key={role}
@@ -1425,14 +1421,12 @@ const Popup: React.FC = () => {
           <h2 style={styles.groupLabel}>Mining</h2>
           <div style={styles.card}>
             {hasVideo && (
-              <div style={styles.audioRow}>
+              <div style={{ ...styles.cardRow, paddingBlock: 4 }}>
                 <div style={styles.audioText}>
                   <span style={styles.audioLabel}>Audio de l’onglet</span>
-                  <span style={styles.audioHint}>
-                    {captureStatus === "active"
-                      ? "Les phrases minées sont enregistrées."
-                      : "Nécessaire pour enregistrer la phrase d’un mot miné."}
-                  </span>
+                  {captureStatus !== "active" && (
+                    <span style={styles.audioHint}>Pour enregistrer les phrases minées.</span>
+                  )}
                 </div>
                 {captureStatus === "active" ? (
                   <span style={styles.audioActive}>✓ Actif</span>
@@ -1643,7 +1637,7 @@ const control: React.CSSProperties = {
 const styles: Record<string, React.CSSProperties> = {
   container: {
     width: 380,
-    padding: "14px 16px 10px",
+    padding: "12px 16px 6px",
     boxSizing: "border-box",
     fontFamily: "var(--sj-font)",
     backgroundColor: "var(--sj-canvas)",
@@ -1655,7 +1649,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   brandLockup: {
     display: "flex",
@@ -1786,13 +1780,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "var(--sj-size-label)",
     lineHeight: 1.45,
   },
-  audioRow: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    padding: "8px 12px",
-  },
   audioText: {
     display: "grid",
     gap: 2,
@@ -1820,9 +1807,10 @@ const styles: Record<string, React.CSSProperties> = {
     wordBreak: "break-word",
   },
   groupLabel: {
-    margin: "14px 2px 6px",
-    color: "var(--sj-muted)",
-    fontSize: "var(--sj-size-compact)",
+    margin: "11px 2px 5px",
+    color: "var(--sj-text)",
+    fontSize: "var(--sj-size-body)",
+    lineHeight: "18px",
     fontWeight: 600,
   },
   replayLabel: {
@@ -1842,7 +1830,7 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    minHeight: 40,
+    minHeight: 38,
     padding: "0 12px",
     boxSizing: "border-box",
     color: "var(--sj-text)",
@@ -1881,6 +1869,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: "var(--sj-size-label)",
   },
   stepper: {
+    boxSizing: "border-box",
     display: "flex",
     alignItems: "center",
     width: 176,
@@ -2050,9 +2039,6 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "var(--sj-radius-dense)",
     background: "var(--sj-input)",
   },
-  offsetPanelLinked: {
-    borderColor: "rgb(255 98 77 / 60%)",
-  },
   checkboxRow: {
     display: "flex",
     alignItems: "center",
@@ -2127,8 +2113,8 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "baseline",
     justifyContent: "space-between",
     gap: 8,
-    marginTop: 14,
-    paddingTop: 10,
+    marginTop: 8,
+    paddingTop: 4,
     borderTop: "1px solid var(--sj-hairline-soft)",
     fontSize: "var(--sj-size-label)",
   },
