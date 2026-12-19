@@ -16,8 +16,7 @@
    classements, seulement si c’est le seul inconnu de la phrase), blanc pointillé
    (en cours) et blanc (connu). Si Anki n’est pas connecté, un encadré rappelle que
    **Miner** ne crée alors pas de carte à réviser. Le slide **Miner un mot**
-   montre le survol d’un mot du sous-titre puis le bouton **Miner**, et
-   explique **Plus tard**. Le slide **Créer une
+   montre le survol d’un mot du sous-titre puis le bouton **Miner** et les choix de statut. Le slide **Créer une
    carte** montre une maquette annotée de l’écran de minage (correction au clic,
    sens, scène et `Q`, IA et `I`, `Ctrl+Entrée`). Le slide **Dans Anki** montre
    le recto et le verso d’une carte de compréhension (production orale
@@ -110,15 +109,11 @@ fiche. Redemander le même mot ne refait pas d’appel. En minant ce mot, **Ajou
 mot** est cochée d’office ; sur la carte, elle se déplie sous les définitions
 avec **Voir l’explication du mot**.
 
-### Miner plus tard, sans couper la scène
+Le bouton **Connu** marque le mot comme acquis. Sa flèche propose **Ignorer**.
+Si le mot est ignoré, la flèche propose **Connu**. Cliquez sur le statut coché
+pour retirer votre décision.
 
-Dans la popover, **Plus tard** met le mot de côté sans interrompre la vidéo :
-l’image, la phrase, la traduction et le sens sont enregistrés tout de suite,
-puis l’audio de la phrase dès que sa réplique a fini d’être entendue (même
-après une pause). L’audio de l’onglet doit être actif, comme pour **Miner**.
-Le mot passe au gris et « Mis de côté · N » s’affiche brièvement.
-Tout est gardé dans la base locale : fermer l’onglet ou changer d’épisode ne
-perd rien, sauf l’audio si l’on quitte avant la fin de la réplique.
+### Terminer les cartes déjà mises de côté
 
 Le nombre de mots en attente s’affiche sur l’icône SubJap, sur fond vert dans
 l’onglet dont l’audio est actif (« ON » quand il n’y en a aucun). Pour créer les

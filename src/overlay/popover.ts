@@ -22,8 +22,7 @@ import { forgetVideoSurface, mountVideoSurface } from "./mount";
 type RankedReading = ReadingChoice & { ranks?: FrequencyRanks };
 
 const POPOVER_ID = "subjap-popover";
-const LATER_TITLE = "Créer la carte plus tard, sans interrompre la vidéo";
-const POPOVER_WIDTH = 306;
+const POPOVER_WIDTH = 340;
 /** Ceiling of the card, in % of the viewport (the video in fullscreen). */
 const MAX_HEIGHT_VH = 60;
 /** Below this, the card overlaps the subtitles rather than shrink further. */
@@ -57,8 +56,6 @@ export interface PopoverCallbacks {
   onToggleIgnored: (lemma: string, currentStatus: WordStatus | null, token: Token) => void;
   /** Called when the user clicks « Miner » */
   onMine: (token: Token, entry: DictionaryEntry | null) => void;
-  /** Called when the user sets the word aside with « Plus tard ». */
-  onMineLater?: (token: Token, entry: DictionaryEntry | null) => void;
   /** Called when the user asks the AI to explain the whole subtitle. */
   onExplainSentence?: (token: Token) => void;
   /** Called when the user asks the AI to explain this word in its subtitle. */
@@ -77,6 +74,7 @@ export class WordPopover {
   private currentAnkiNoteCount = 0;
   private currentAnkiYoung = false;
   private currentMinedLater = false;
+  private currentMineCandidate = false;
   private currentToken: Token | null = null;
   private currentEntry: DictionaryEntry | null = null;
   private miningUnreadyHint: string | null = null;
@@ -115,6 +113,8 @@ export class WordPopover {
     const { anchor, token, entry, wordStatus, frequencyRanks, ankiNoteCount } = params;
     this.currentAnkiYoung = params.ankiYoung === true;
     this.currentMinedLater = params.minedLater === true;
+    // Follow the subtitle's i+1 decision, including pending and multi-word cues.
+    this.currentMineCandidate = anchor.classList.contains("subjap-token--mine-candidate");
 
     this.currentToken = token;
     this.currentEntry = entry ?? null;
@@ -153,6 +153,7 @@ export class WordPopover {
   /** Hide the popover, optionally without leaving an opacity transition. */
   hide(options: { immediate?: boolean } = {}): void {
     if (!this.visible) return;
+    this.setStatusOpen(false);
     this.el.classList.remove("subjap-popover--visible");
     this.visible = false;
     if (options.immediate) this.el.style.display = "none";
@@ -167,11 +168,7 @@ export class WordPopover {
     this.el.remove();
   }
 
-  /**
-   * While the tab audio is not captured, « Miner » and « Plus tard » keep
-   * their look: the click explains how to turn the capture on.
-   * `hint` is their tooltip, null once mining is ready.
-   */
+  /** Keep Miner clickable so it can explain how to enable audio capture. */
   setMiningUnready(hint: string | null): void {
     this.miningUnreadyHint = hint;
     this.renderMineButton();
@@ -179,10 +176,15 @@ export class WordPopover {
 
   private renderMineButton(): void {
     const mineBtn = this.el.querySelector(".subjap-btn--mine") as HTMLButtonElement;
+    mineBtn.classList.toggle(
+      "subjap-btn--priority",
+      this.currentMineCandidate &&
+        !this.currentMinedLater &&
+        this.currentAnkiNoteCount === 0 &&
+        (this.currentStatus === null || this.currentStatus === "unknown"),
+    );
     if (this.miningUnreadyHint !== null) mineBtn.title = this.miningUnreadyHint;
     else mineBtn.removeAttribute("title");
-    const laterBtn = this.el.querySelector(".subjap-btn--later") as HTMLButtonElement;
-    laterBtn.title = this.miningUnreadyHint ?? LATER_TITLE;
   }
 
   /** Fade the bottom of the senses while some remain below. */
@@ -221,14 +223,25 @@ export class WordPopover {
         <div class="subjap-popover__choices" hidden></div>
         <div class="subjap-popover__defs"></div>
       </div>
-      ${AI_CONFIGURED ? `<div class="subjap-popover__ai"><button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot</button><button class="subjap-btn subjap-btn--explain" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase</button></div>` : ""}
+      ${AI_CONFIGURED ? `
+        <div class="subjap-popover__ai" role="group" aria-label="Explications IA">
+          <button class="subjap-btn subjap-btn--explain subjap-btn--explain-word" aria-label="Expliquer le mot" title="Expliquer la forme de ce mot dans la phrase, ou la construction dont il fait partie, avec l’IA (E)" aria-keyshortcuts="E">Expliquer le mot <kbd>E</kbd></button>
+          <button class="subjap-btn subjap-btn--explain" aria-label="Expliquer la phrase" title="Découper et traduire toute la phrase avec l’IA (T)" aria-keyshortcuts="T">Expliquer la phrase <kbd>T</kbd></button>
+        </div>` : ""}
       <div class="subjap-popover__actions">
         <button class="subjap-btn subjap-btn--mine">Miner</button>
-        <button class="subjap-btn subjap-btn--later" title="${LATER_TITLE}">Plus tard</button>
-        <button class="subjap-btn subjap-btn--state subjap-btn--toggle-known" aria-pressed="false"></button>
-        <button class="subjap-btn subjap-btn--state subjap-btn--toggle-ignored" aria-pressed="false"></button>
+        <div class="subjap-popover__states" role="group" aria-label="Statut du mot">
+          <button class="subjap-btn subjap-btn--state subjap-btn--toggle-known" aria-pressed="false"></button>
+          <button class="subjap-btn subjap-btn--more" aria-label="Autre statut" aria-expanded="false">▾</button>
+          <button class="subjap-btn subjap-btn--state subjap-btn--toggle-ignored" aria-pressed="false"></button>
+        </div>
       </div>
     `;
+
+    const states = el.querySelector<HTMLElement>(".subjap-popover__states")!;
+    states.addEventListener("focusout", (event) => {
+      if (!states.contains(event.relatedTarget as Node | null)) this.setStatusOpen(false);
+    });
 
     // Event delegation on the buttons (a click may land on a <kbd> inside one)
     el.addEventListener("click", (e) => {
@@ -240,8 +253,8 @@ export class WordPopover {
         this.handleToggleIgnored();
       } else if (target.classList.contains("subjap-btn--mine")) {
         this.handleMine();
-      } else if (target.classList.contains("subjap-btn--later")) {
-        this.handleMineLater();
+      } else if (target.classList.contains("subjap-btn--more")) {
+        this.setStatusOpen(target.getAttribute("aria-expanded") !== "true");
       } else if (target.classList.contains("subjap-btn--explain-word")) {
         this.handleExplainWord();
       } else if (target.classList.contains("subjap-btn--explain")) {
@@ -307,12 +320,13 @@ export class WordPopover {
         color: #f4f1ea;
         border: 1px solid #2c3038;
         border-radius: 12px;
-        padding: 14px 16px;
+        padding: 14px 18px 10px;
+        overflow-wrap: anywhere;
         font-family: "IBM Plex Sans JP", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
         font-size: 13px;
         line-height: 1.5;
         user-select: text;
-        box-shadow: 0 12px 32px rgba(0,0,0,0.45), 0 2px 6px rgba(0,0,0,0.3);
+        box-shadow: 0 6px 8px rgba(0,0,0,0.38);
         opacity: 0;
         transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
         pointer-events: none;
@@ -329,7 +343,7 @@ export class WordPopover {
         column-gap: 10px;
       }
       .subjap-popover__surface {
-        font-size: 24px;
+        font-size: 28px;
         font-weight: 600;
         line-height: 1.3;
         color: #f4f1ea;
@@ -399,7 +413,7 @@ export class WordPopover {
       }
       #subjap-popover .subjap-popover__content [hidden] { display: none; }
       #subjap-popover .subjap-popover__reading {
-        font-size: 16px;
+        font-size: 17px;
         font-weight: 500;
         letter-spacing: 0.02em;
         color: #b2b6bf;
@@ -409,6 +423,9 @@ export class WordPopover {
       }
       /* Keep both ranks together, even after a long part-of-speech label. */
       .subjap-popover__meta {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 12px;
         font-size: 12px;
         color: #b2b6bf;
         margin-top: 4px;
@@ -416,8 +433,11 @@ export class WordPopover {
       .subjap-popover__meta:has(.subjap-popover__pos:empty):has(.subjap-popover__rank:empty) {
         display: none;
       }
-      .subjap-popover__rank:not(:empty) {
-        display: block;
+      .subjap-popover__pos {
+        font-weight: 600;
+        color: #f4f1ea;
+      }
+      .subjap-popover__rank {
         font-variant-numeric: tabular-nums;
       }
       .subjap-popover__grammar {
@@ -438,9 +458,13 @@ export class WordPopover {
         row-gap: 4px;
         align-items: baseline;
         padding-bottom: 4px;
+        font-size: 15px;
       }
       .subjap-popover__sense-num {
-        font-size: 11px;
+        /* Center on the first line even when a definition wraps. */
+        align-self: start;
+        line-height: 1lh;
+        font-size: 12px;
         font-weight: 600;
         color: #8a8f99;
         font-variant-numeric: tabular-nums;
@@ -448,7 +472,7 @@ export class WordPopover {
       }
       .subjap-popover__def {
         grid-column: 2;
-        font-size: 13px;
+        font-size: inherit;
         color: #f4f1ea;
       }
       .subjap-popover__def--alone {
@@ -475,41 +499,49 @@ export class WordPopover {
       .subjap-popover__ai {
         flex: none;
         display: flex;
-        gap: 8px;
+        align-items: center;
+        gap: 4px;
         margin-top: 10px;
+        color: #b2b6bf;
       }
-      /* Lighter than the decision buttons: no frame, a faint fill, smaller. */
+      .subjap-popover__ai kbd {
+        font: inherit;
+        font-size: 11px;
+        margin-left: 3px;
+        color: #b2b6bf;
+        border: 1px solid #4a4f5a;
+        border-radius: 4px;
+        padding: 0 4px;
+      }
       .subjap-btn.subjap-btn--explain {
         flex: 1 1 0;
-        padding: 4px 8px;
+        padding: 4px 2px;
         border-color: transparent;
-        background: rgba(255,255,255,0.045);
-        color: #b2b6bf;
-        font-size: 11.5px;
-      }
-      .subjap-btn--explain::before {
-        content: "✦ ";
-        color: #8a8f99;
-      }
-      .subjap-btn.subjap-btn--explain:hover {
-        background: rgba(255,255,255,0.09);
+        background: transparent;
         color: #f4f1ea;
+        font-size: 12px;
+        white-space: normal;
+      }
+      .subjap-btn.subjap-btn--explain:is(:hover, :focus-visible) {
+        background: rgba(255,255,255,0.09);
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
       .subjap-popover__actions {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
-        margin-top: 12px;
-        padding-top: 12px;
+        margin-top: 6px;
+        padding-top: 10px;
         border-top: 1px solid #2c3038;
       }
       .subjap-btn {
-        padding: 6px 12px;
+        padding: 6px 8px;
         border: 1px solid #343842;
         border-radius: 8px;
         background: #1b1e24;
         color: #f4f1ea;
-        font-size: 12px;
+        font-size: 13px;
         cursor: pointer;
         user-select: none;
         transition: background 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -525,45 +557,48 @@ export class WordPopover {
       .subjap-btn:active {
         transform: translateY(1px);
       }
-      .subjap-btn--toggle-known,
-      .subjap-btn--toggle-ignored,
-      .subjap-btn--mine,
-      .subjap-btn--later {
+      .subjap-btn--mine, .subjap-popover__states {
         flex: 1 1 calc(50% - 4px);
+        box-sizing: border-box;
       }
-      .subjap-btn--later[hidden] {
-        display: none;
-      }
-      .subjap-btn--later:disabled {
-        border-color: #343842;
-        color: #b2b6bf;
-        cursor: default;
-      }
-      .subjap-btn--later:disabled:hover {
-        background: #1b1e24;
-      }
-      .subjap-btn--mine {
+      .subjap-btn--priority {
         background: #ff624d;
         border-color: #ff624d;
         color: #0c0d10;
         font-weight: 600;
       }
-      /* Word states: quiet until pressed, then a check and a raised fill. */
-      .subjap-btn--state {
-        background: transparent;
-        color: #b2b6bf;
+      .subjap-popover__states {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 34px;
       }
-      .subjap-btn--state:hover {
-        background: #1b1e24;
-        color: #f4f1ea;
+      .subjap-btn--state:first-child {
+        border-radius: 8px 0 0 8px;
+      }
+      .subjap-btn--more {
+        border-radius: 0 8px 8px 0;
+        border-left: 0;
+        font-size: 15px;
+        padding: 0;
+      }
+      .subjap-btn--more[aria-expanded="false"] + button {
+        display: none;
+      }
+      .subjap-btn--state:last-child {
+        position: absolute;
+        left: 0;
+        box-sizing: border-box;
+        z-index: 1;
+        bottom: calc(100% + 4px);
+        width: 100%;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.38);
       }
       .subjap-btn--state[aria-pressed="true"] {
         background: #2c313b;
-        border-color: #4a4f5a;
         color: #f4f1ea;
         font-weight: 600;
       }
-      .subjap-btn--mine:hover {
+      .subjap-btn--priority:hover {
         background: #ff7966;
       }
       @media (prefers-reduced-motion: reduce) {
@@ -655,10 +690,7 @@ export class WordPopover {
 
     this.renderMineButton();
 
-    const laterBtn = this.el.querySelector(".subjap-btn--later") as HTMLButtonElement;
-    laterBtn.hidden = !this.callbacks.onMineLater;
-    laterBtn.disabled = this.currentMinedLater;
-    laterBtn.textContent = this.currentMinedLater ? "✓ Mis de côté" : "Plus tard";
+    if (this.currentMinedLater && !minedEl.textContent) minedEl.textContent = "Mis de côté";
 
     // Toggle button
     const toggleBtn = this.el.querySelector(".subjap-btn--toggle-known") as HTMLButtonElement;
@@ -668,6 +700,20 @@ export class WordPopover {
     const ignoreBtn = this.el.querySelector(".subjap-btn--toggle-ignored") as HTMLButtonElement;
     ignoreBtn.textContent = wordStatus === "ignored" ? "✓ Ignoré" : "Ignorer";
     ignoreBtn.setAttribute("aria-pressed", String(wordStatus === "ignored"));
+
+    const states = this.el.querySelector<HTMLElement>(".subjap-popover__states")!;
+    const primary = wordStatus === "ignored" ? ignoreBtn : toggleBtn;
+    const alternate = primary === ignoreBtn ? toggleBtn : ignoreBtn;
+    const more = states.querySelector<HTMLButtonElement>(".subjap-btn--more")!;
+    more.title = primary === ignoreBtn ? "Marquer comme connu" : "Ignorer ce mot";
+    more.setAttribute("aria-label", more.title);
+    const restoreFocus = states.contains(document.activeElement);
+    if (states.firstElementChild !== primary) {
+      states.prepend(primary);
+      states.append(alternate);
+    }
+    this.setStatusOpen(false);
+    if (restoreFocus && this.visible) primary.focus({ preventScroll: true });
   }
 
   // ── Positioning ────────────────────────────────────────────────────────
@@ -819,11 +865,10 @@ export class WordPopover {
     this.callbacks.onMine(this.currentToken, this.currentEntry);
   }
 
-  private handleMineLater(): void {
-    if (!this.currentToken || this.currentMinedLater) return;
-    // Hidden at once, like Miner: the scene is captured without it.
-    this.hide({ immediate: true });
-    this.callbacks.onMineLater?.(this.currentToken, this.currentEntry);
+  private setStatusOpen(open: boolean): void {
+    const more = this.el.querySelector<HTMLButtonElement>(".subjap-btn--more")!;
+    more.setAttribute("aria-expanded", String(open));
+    if (open) (more.nextElementSibling as HTMLButtonElement).focus({ preventScroll: true });
   }
 
   /** Also the E shortcut, while the card is on screen. */
@@ -847,6 +892,12 @@ export class WordPopover {
 
   private onKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
+      const more = this.el.querySelector<HTMLButtonElement>('.subjap-btn--more[aria-expanded="true"]');
+      if (more) {
+        this.setStatusOpen(false);
+        more.focus({ preventScroll: true });
+        return;
+      }
       this.hide();
     }
   }

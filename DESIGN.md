@@ -218,7 +218,7 @@ textes français et japonais humains et lisibles.
 
 - **Caption** (500, `10px`, `1.35`) : réservé aux micro-états des cartes Anki ; les surfaces de l'extension descendent au plus à `11px`.
 - **Small label** (500, `11px`, `1.35`) : repères compacts des cartes Anki.
-- **Compact** (400, `13px`, `1.5`) : popover et contrôles très denses superposés à la vidéo.
+- **Compact** (400, `13px`, `1.5`) : contrôles superposés à la vidéo. Dans la popover, le mot (28 px), sa lecture (17 px) et les définitions (15 px) dominent les actions.
 - **Display** (600, `64px`, `1.25`) : mot japonais principal sur le recto Anki ; la taille descend lorsque la longueur l'exige.
 - **Word** (600, `44px`, `1.35`) : mot cible sur les versos Anki et exercices de production.
 - **Headline** (600, `24px`, `1.35`) : phrase ou titre principal d'une surface concentrée.
@@ -260,6 +260,7 @@ reste identique dans la popup, les options, la popover, le mining et Anki.
 - **Secondary / Ghost:** encre relevée ou fond transparent ; ils ne concurrencent jamais l'action primaire.
 - **Disabled / Loading:** baisse de contraste accompagnée d'un libellé explicite ; aucun changement ne repose uniquement sur l'opacité.
 - **One Primary Rule:** une surface n'a qu'une action vermillon à la fois, celle de l'apprentissage (miner, créer les cartes mises de côté). Les prérequis techniques (audio de l'onglet, vérifications) restent secondaires.
+- Dans la popover, « Miner » reste à la même place et prend le vermillon uniquement pour un mot i+1 coloré, encore inconnu, absent d'Anki et non mis de côté.
 - **Toggles d'état:** un état de mot activable (Connu, Ignoré) est un bouton pressé (`aria-pressed`) : coche et fond relevé, jamais une couleur de vocabulaire.
 - **Libellés:** verbe ou nom simple, sans emoji ni flèche décorative ; le vouvoiement est la voix de l'interface.
 

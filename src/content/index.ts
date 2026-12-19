@@ -3100,9 +3100,6 @@ function enable(): void {
     onMine: (token, entry) => {
       void openMiningModal(token, entry);
     },
-    onMineLater: (token, entry) => {
-      void mineLater(token, entry);
-    },
     onExplainSentence: (token) => openSentenceExplanation(token),
     onExplainWord: (token) => openWordExplanation(token),
   });

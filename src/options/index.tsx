@@ -909,13 +909,12 @@ function MockKbd(props: { children: React.ReactNode; onAccent?: boolean }): JSX.
 }
 
 /** A popover button named in running text, styled like the real one. */
-function UiButton(props: { children: React.ReactNode; variant?: "mine" | "later" }): JSX.Element {
+function UiButton(props: { children: React.ReactNode; variant?: "mine" }): JSX.Element {
   return (
     <span
       style={{
         ...s.uiButton,
         ...(props.variant === "mine" ? s.uiButtonMine : {}),
-        ...(props.variant === "later" ? { borderColor: C.accent } : {}),
       }}
     >
       {props.children}
@@ -939,9 +938,7 @@ function MinePreview(): JSX.Element {
         <div style={{ ...s.mockTranslation, marginTop: 4 }}>scary · frightening</div>
         <div style={s.minePopoverActions}>
           <span style={{ ...s.minePopoverBtn, ...s.mockSend, padding: "4px 8px" }}>Miner</span>
-          <span style={s.minePopoverBtn}>Plus tard</span>
-          <span style={{ ...s.minePopoverBtn, ...s.minePopoverQuiet }}>Connu</span>
-          <span style={{ ...s.minePopoverBtn, ...s.minePopoverQuiet }}>Ignorer</span>
+          <span style={{ ...s.minePopoverBtn, ...s.minePopoverQuiet }}>Connu ▾</span>
         </div>
       </div>
       <div style={s.mineSubtitle}>
@@ -1224,9 +1221,8 @@ function OnboardingWizard(props: {
           </p>
           <MinePreview />
           <p style={s.mutedSmall}>
-            Pour ne pas couper la scène, <UiButton variant="later">Plus tard</UiButton> met le mot de côté avec son image
-            et son audio. Les cartes se créent ensuite à la suite, depuis la popup ou le bandeau
-            au début de la vidéo suivante.
+            Cliquez sur <strong>Connu</strong> si vous connaissez le mot, ou sur la flèche pour
+            choisir <strong>Ignorer</strong>. Cliquez sur le statut coché pour le retirer.
           </p>
           <div style={s.btnRow}>
             <Btn variant="ghost" onClick={() => setEndScreen("colors")}>
