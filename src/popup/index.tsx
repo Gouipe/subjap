@@ -159,14 +159,14 @@ function SubtitlePanel(props: {
       setOpen(next);
       void chrome.storage.local.set({ [storageKey]: next }).catch(() => undefined);
     }}>
-      <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary, ...(open ? styles.openSummary : {}) }}>
+      <summary style={{ ...styles.cardRow, ...styles.cardRowDivided, ...styles.cardSummary }}>
         {props.title}
         <span style={styles.summaryEnd}>
           {!open && <span style={styles.summaryValue}>{props.summary}</span>}
           <span aria-hidden="true" style={{ ...styles.chevron, transform: open ? "rotate(90deg)" : "none" }}>›</span>
         </span>
       </summary>
-      <div style={styles.disclosureContent}>{props.children}</div>
+      <div style={styles.panelContent}>{props.children}</div>
     </details>
   );
 }
@@ -1918,9 +1918,8 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: "center",
     transition: "transform 160ms var(--sj-ease)",
   },
-  openSummary: {
-    color: "var(--sj-text)",
-    fontWeight: 600,
+  panelContent: {
+    padding: "4px 12px 12px 26px",
   },
   disclosureContent: {
     padding: "4px 12px 12px",
