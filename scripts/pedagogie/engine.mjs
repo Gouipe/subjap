@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
+import { hash, prepareDictionary } from "./dictionary-cache.mjs";
 import { tokenizer } from "../unidic.mjs";
 import { tokenizeCue } from "@/tokenizer/cue";
 import { assertLinderaSurfaceCoverage, toLinderaToken } from "@/tokenizer/convert";
 import { japaneseDialogueCue } from "@/subtitles/japanese-cleanup";
 import { normalizeCueText } from "@/subtitles/normalize";
-import { JMDICT_PACKS, parseTar, convertJmdictWord } from "@/dictionary/jmdict";
-import { loadDictionary, lookupCandidates } from "@/dictionary/index";
+import { JMDICT_PACKS } from "@/dictionary/jmdict";
 import { dictionaryCompoundLookupTerms, mergeDictionaryCompounds } from "@/dictionary/compound";
 import {
   dictionaryExpressionLookupTerms,
@@ -44,7 +42,8 @@ import { MIGAKU_FIELDS } from "@/background/anki-presentation";
 import { countDistinctKnown, spellingPairsByRank } from "@/core/known-count";
 import { formatMigakuFields, formatMigakuSentence, senseLabel } from "@/mining/migaku";
 
-export const hash = (data) => createHash("sha256").update(data).digest("hex");
+export { hash };
+let dictionary;
 const data = (path) => readFileSync("public/" + path, "utf8");
 const expressions = buildExpressionIndex(JSON.parse(data(EXPRESSION_LIST_PATH)).entries);
 const anime = parseVideoFrequencyList(data(ANIME_FREQUENCY_PATH), "anime");
@@ -60,14 +59,13 @@ export async function* packs() {
       if (!response.ok) throw Error(url + " HTTP " + response.status);
       bytes = Buffer.from(await response.arrayBuffer());
     }
-    const tar = gunzipSync(bytes);
-    const files = parseTar(tar.buffer.slice(tar.byteOffset, tar.byteOffset + tar.byteLength));
-    const json = [...files.keys()].find((name) => name.endsWith(".json"));
-    const { words } = JSON.parse(new TextDecoder().decode(files.get(json)));
-    if (!words.length) throw Error(url);
-    loadDictionary(words.map(convertJmdictWord).filter(Boolean));
+    const sha256 = hash(bytes);
+    const snapshot = process.env.SUBJAP_JMDICT_CACHE && file + ".inputs.json";
+    dictionary = prepareDictionary(bytes, sha256, snapshot);
     if (!existsSync(file)) writeFileSync(file, bytes);
-    yield { id, url, sha256: hash(bytes), entries: words.length };
+    yield { id, url, sha256, entries: dictionary.size };
+    dictionary.save();
+    dictionary = undefined;
   }
 }
 
@@ -82,7 +80,7 @@ function segment(raw, nodeTokenizer) {
   const terms = dictionaryCompoundLookupTerms(tokens);
   const nouns = mergeDictionaryCompounds(
     tokens,
-    Object.fromEntries(terms.map((term) => [term, lookupCandidates(term)])),
+    Object.fromEntries(terms.map((term) => [term, dictionary.lookup(term)])),
   );
   return {
     text,
@@ -97,7 +95,7 @@ async function describe(token) {
     token,
     () => null,
     (term, options) => {
-      const entries = lookupCandidates(term, options);
+      const entries = dictionary.lookup(term, options);
       if (options.mode === "reading") return entries;
       const extra = expressions.bySpelling.get(term) ?? [];
       return entries.concat(

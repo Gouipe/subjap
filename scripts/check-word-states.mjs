@@ -18,7 +18,7 @@ try {
   for (const suite of suites) accessSync(join(root, suite));
   execFileSync(process.execPath, [
     resolve("node_modules/vitest/vitest.mjs"), "run", "--environment", "node",
-    "--maxWorkers=2", "--minWorkers=1", ...suites,
+    "--maxWorkers=3", "--minWorkers=1", ...suites,
   ], {
     cwd: root,
     stdio: "inherit",

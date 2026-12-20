@@ -4,7 +4,4 @@ set -eu
 if git diff --cached --quiet --no-renames -- . ':(exclude)*.md' ':(exclude)docs/**'; then
   exit 0
 fi
-if command -v npm.cmd >/dev/null 2>&1; then
-  exec npm.cmd run test:pedagogie -- --staged
-fi
-exec npm run test:pedagogie -- --staged
+exec node scripts/check-word-states.mjs --chain --staged

@@ -15,7 +15,8 @@ vérifie aussi le bundle du bridge Netflix (`scripts/verify-netflix-bridge.mjs`)
 
 Activer le contrôle dans chaque nouveau clone avec `git config --local core.hooksPath .githooks`
 (après vérification des hooks locaux existants). Le hook ignore les commits de
-documentation. Pour les autres, il lance `npm.cmd run test:pedagogie -- --staged`
+documentation. Pour les autres, il lance directement le script Node équivalent
+à `npm.cmd run test:pedagogie -- --staged`
 sur une copie temporaire de l’index Git et bloque le commit en cas d’échec.
 La commande sans `--staged` vérifie les fichiers de travail. La commande
 `npm.cmd run test:statuts` reste disponible pour le sous-ensemble rapide.
@@ -27,6 +28,16 @@ Migaku à la [référence versionnée](benchmark-pedagogique.md), à froid et da
 ordres de visite. Il vérifie également la même phrase avec six profils fictifs.
 Les deux archives JMdict sont téléchargées si absentes et réutilisées depuis
 `node_modules/.cache/subjap/`, y compris depuis la copie temporaire.
+
+Le premier passage du contrôle ciblé indexe les deux packs entiers. Il conserve
+ensuite les entrées brutes de tous les candidats consultés, dans leur ordre
+d’origine. Il reconvertit ces entrées et vérifie l’empreinte des listes de
+candidats à chaque passage. Une requête inédite, même sans résultat, un cache
+invalide ou une modification de l’archive, de Node ou du code d’indexation
+déclenche une relecture du pack entier. Tous les scénarios sont rejoués.
+Pour contrôler le parcours sans cette optimisation, lancer
+`npm.cmd test -- scripts/pedagogie/chain.test.mjs`.
+
 Les phrases et la table Conversation sont synthétiques. Le contrôle ne lance
 aucun navigateur et ne contacte ni le profil de l’apprenant ni Anki.
 
