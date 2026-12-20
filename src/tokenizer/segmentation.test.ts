@@ -11,7 +11,8 @@ import { describe, expect, it } from "vitest";
 import { tokenCanonicalKey, tokenStateLookupTerms, type Token } from "@/core/types";
 import { frequencyTerm } from "@/core/frequency-term";
 import { formatMigakuSentence } from "@/mining/migaku";
-import { describeUnits, readCorpus, segment } from "./corpus-pipeline";
+import { describeUnits, readCorpus, segment, tokenizer } from "./corpus-pipeline";
+import { VocabularyIndex } from "./vocabulary";
 import { tokenizeCue } from "./cue";
 import { lexicalCandidateAt } from "./lexical-candidate";
 import corpus from "./segmentation-corpus.txt?raw";
@@ -19,12 +20,29 @@ import corpus from "./segmentation-corpus.txt?raw";
 describe("subtitle segmentation", () => {
   it("retrieves earlier vocabulary spellings without a previous cue", () => {
     const [pronoun, , adjective] = segment("おまえもでかけなったなぁ");
-    expect(tokenStateLookupTerms(pronoun!)).toContain("お前");
-    expect(tokenStateLookupTerms(adjective!)).toEqual(["でかい", "デカい", "デカイ"]);
+    const index = new VocabularyIndex(tokenizer);
+    for (const form of ["お前", "出かける", "懸かる"]) index.add(form);
+    expect(index.terms(pronoun!)).toContain("お前");
+    expect(index.terms(adjective!)).toEqual(["でかい"]);
+    index.add("デカい");
+    index.add("デカイ");
+    expect(index.terms(adjective!)).toEqual(["でかい", "デカい", "デカイ"]);
     expect(adjective?.reading).toBe("でかけ");
-    expect(tokenStateLookupTerms(segment("一緒にでかけた").at(-1)!)).toContain("出かける");
-    expect(tokenStateLookupTerms(segment("御前会議")[0]!)).not.toContain("お前");
-    expect(tokenStateLookupTerms(segment("かかる")[0]!)).not.toContain("懸かる");
+    expect(index.terms(segment("一緒にでかけた").at(-1)!)).toContain("出かける");
+    expect(index.terms(segment("御前会議")[0]!)).not.toContain("お前");
+    expect(index.terms(segment("かかる")[0]!)).not.toContain("懸かる");
+    index.add("オマエ");
+    expect(index.termsForForm("おまえ")).toContain("オマエ");
+    expect(index.termsForForm("お前")).toContain("御前");
+  });
+
+  it("keeps an ambiguous kana import and conjugated forms out of unrelated keys", () => {
+    const index = new VocabularyIndex(tokenizer);
+    for (const form of ["はし", "出かけた", "行ける"]) index.add(form);
+    expect(index.termsForForm("橋")).not.toContain("はし");
+    expect(index.termsForForm("箸")).not.toContain("はし");
+    expect(index.termsForForm("出掛ける")).not.toContain("出かけた");
+    expect(index.termsForForm("行く")).not.toContain("行ける");
   });
 
   it.each(readCorpus(corpus, "segmentation-corpus.txt"))(

@@ -291,10 +291,16 @@ Le chemin principal est le suivant :
    partagés entre les écritures d'une même identité lexicale reconnue par
    UniDic ou JMdict, mais jamais entre deux mots uniquement parce qu'ils ont la
    même lecture en hiragana. Pour retrouver les anciens marquages, les mots
-   simples consultent aussi les graphies des listes JPDB et Jiten validées
-   par UniDic (lexème, lecture de base et catégorie grammaticale). Régénérer
-   `src/core/state-spellings.json` avec `node scripts/update-state-spellings.mjs`
-   après changement des listes ou d’UniDic. Un mot ignoré est rendu blanc comme un mot connu, mais
+   simples consultent aussi les graphies réellement enregistrées dans
+   `wordStates` et `ankiWords`. Le message `word:spellings` ne transmet que
+   les clés au content script. Celui-ci construit `VocabularyIndex` avec
+   son UniDic, par tranches, et le reconstruit après une révision externe.
+   Le tri applique la même analyse dans le service worker. Seules les formes
+   de dictionnaire simples de même clé, lecture et catégorie sont candidates.
+   Les graphies en kana et les changements de kanji ont des garde-fous
+   supplémentaires. Les décisions manuelles priment, puis la plus récente
+   entre décisions manuelles datées. Les clés des imports restent intactes.
+   Un mot ignoré est rendu blanc comme un mot connu, mais
    reste exclu du compteur de vocabulaire connu. Les interjections et fillers
    UniDic (`感動詞`, `フィラー`), ainsi que les expressions grammaticales sans
    tête lexicale (`grammarOnly` : `じゃないです`, `なんだ`), sans état

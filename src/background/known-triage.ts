@@ -9,6 +9,8 @@
 // in the triage.
 
 import { db } from "@/core/db";
+import { createTokenizer } from "@/tokenizer";
+import { VocabularyIndex } from "@/tokenizer/vocabulary";
 import { honorificBaseReading } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 import { canonicalizeLexicalKey, lexicalKeyCandidates } from "@/core/lexical-key";
@@ -64,6 +66,30 @@ async function dictionaryEntries(terms: string[]): Promise<DictionaryEntry[]> {
   return [...installed, ...bundled.filter((entry) => !headwords.has(entry.headword))];
 }
 
+export async function storedSpellings(): Promise<string[]> {
+  const [states, cards] = await Promise.all([
+    db.wordStates.toCollection().primaryKeys(),
+    db.ankiWords.toCollection().primaryKeys(),
+  ]);
+  return [...new Set([...states, ...cards])];
+}
+
+// Keep analyses between batches, never cache the learner's decisions.
+let triageIndex: VocabularyIndex | undefined;
+const analyzed = new Set<string>();
+
+async function triageCandidates(tracked: Set<string>): Promise<(form: string) => string[]> {
+  if (!tracked.size) return form => [form];
+  const engine = await createTokenizer();
+  const index = triageIndex ??= new VocabularyIndex(engine);
+  for (const key of tracked) {
+    if (analyzed.has(key)) continue;
+    index.add(key);
+    analyzed.add(key);
+  }
+  return form => lexicalKeyCandidates(...index.termsForForm(form));
+}
+
 /** The next frequent words without any state, after the last triaged rank. */
 export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
   const fromRank = await triagedRank();
@@ -71,6 +97,11 @@ export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
   const totalRanks = last?.rank ?? 0;
   const items: KnownTriageItem[] = [];
   const offered = new Set<string>();
+  const tracked = new Set(await storedSpellings());
+  const candidates = await triageCandidates(tracked).catch((error: unknown) => {
+    console.warn("[SubJap] Triage using exact spellings:", error);
+    return (form: string) => lexicalKeyCandidates(form);
+  });
   let scannedRank = fromRank;
 
   while (items.length < KNOWN_TRIAGE_BATCH_SIZE && scannedRank < totalRanks) {
@@ -98,17 +129,6 @@ export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
         selectDictionaryEntry(entries, [key], "reading"),
     );
 
-    const flat = [...new Set(keys.flatMap((key) => lexicalKeyCandidates(key)))];
-    const [states, ankiWords] = await Promise.all([
-      db.wordStates.bulkGet(flat),
-      db.ankiWords.bulkGet(flat),
-    ]);
-    const tracked = new Set(
-      flat.filter(
-        (_key, index) => states[index] !== undefined || (ankiWords[index]?.noteCount ?? 0) > 0,
-      ),
-    );
-
     // Spellings sharing a rank are one word (いる, 居る): kana first, it is shown.
     for (let start = 0; start < chunk.length; ) {
       const rank = chunk[start]!.rank;
@@ -127,19 +147,14 @@ export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
       scannedRank = rank;
 
       const key = groupKeys[0]!;
-      if (
-        offered.has(key) ||
-        groupKeys.some((groupKey) =>
-          lexicalKeyCandidates(groupKey).some((identity) => tracked.has(identity)),
-        )
-      )
-        continue;
+      const identities = groupKeys.flatMap(candidates);
+      if (identities.some(id => offered.has(id) || tracked.has(id))) continue;
       if (entry && isNotVocabulary(entry)) continue;
 
       const reading = entry && HAS_KANJI.test(key) ? toHiragana(entry.reading) : "";
       const meaning = entry ? shortMeaning(entry) : "";
       const alsoKeys = groupKeys.slice(1);
-      offered.add(key);
+      for (const id of identities) offered.add(id);
       items.push({
         key,
         rank,

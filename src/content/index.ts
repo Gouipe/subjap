@@ -88,6 +88,7 @@ import { cancelPlayerJapaneseSync } from "@/subtitles/video-offset";
 import type { LocalSubtitleRole, SyncSegment } from "@/subtitles/local-storage";
 import { compactSubtitleText, primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
 import { createTokenizer } from "@/tokenizer";
+import { VocabularyIndex } from "@/tokenizer/vocabulary";
 import { LRUCache } from "@/tokenizer/lru-cache";
 import { japaneseDialogueCue, japaneseDialogueCues } from "@/subtitles/japanese-cleanup";
 import { installFullscreenReporter } from "@/core/fullscreen-report";
@@ -480,6 +481,7 @@ function getKnownWordCount(): Promise<number> {
 
 /** Word states changed outside this tab (Anki, another PC): read them again. */
 function reloadWordStates(): void {
+  vocabularyIndex = undefined;
   wordStateByLemma.clear();
   formulaStates.clear();
   ankiNoteCountByLemma.clear();
@@ -710,6 +712,7 @@ async function ensureTokenizerReady(): Promise<Tokenizer | null> {
     tokenizerPromise = createTokenizer()
       .then((readyTokenizer) => {
         tokenizer = readyTokenizer;
+        void getVocabularyIndex(readyTokenizer);
         return readyTokenizer;
       })
       .catch((err: unknown) => {
@@ -1002,15 +1005,46 @@ function subtitleWordState(token: Token, cueText: string): WordState | null {
   );
 }
 
+let vocabularyIndex: Promise<VocabularyIndex | undefined> | undefined;
+
+function getVocabularyIndex(engine: Tokenizer): Promise<VocabularyIndex | undefined> {
+  if (vocabularyIndex) return vocabularyIndex;
+  const pending = indexStoredWords(engine).catch((err: unknown) => {
+    if (vocabularyIndex === pending) vocabularyIndex = undefined;
+    console.warn("[SubJap] Vocabulary index unavailable:", err);
+    return undefined;
+  });
+  vocabularyIndex = pending;
+  return pending;
+}
+
+async function indexStoredWords(engine: Tokenizer): Promise<VocabularyIndex> {
+  const { keys } = await sendMessage("word:spellings", {});
+  const index = new VocabularyIndex(engine);
+  let start = performance.now();
+  for (const key of keys) {
+    index.add(key);
+    if (performance.now() - start > 10) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      start = performance.now();
+    }
+  }
+  return index;
+}
+
 /** Fill the frequency, known-count and word-state caches for these tokens. */
 async function loadVocabularyMetadata(
   tokens: Token[],
   revision: number,
 ): Promise<[Map<Token, FrequencyRanks>, number]> {
+  const index = tokenizer && await getVocabularyIndex(tokenizer);
   const wordLookups = [];
   const formulaKeys = new Set<string>();
   for (const token of tokens.flatMap(t => [t, ...expressionWords(t)])) {
-    wordLookups.push({ key: tokenVocabularyKey(token), aliases: tokenStateLookupTerms(token) });
+    wordLookups.push({
+      key: tokenVocabularyKey(token),
+      aliases: index?.terms(token) ?? tokenStateLookupTerms(token),
+    });
     // Never use the base as an alias: its cards and edits stay independent.
     const base = tokenHonorificBase(token);
     if (base) wordLookups.push({ key: base, aliases: [base] });

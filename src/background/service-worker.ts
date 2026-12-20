@@ -47,7 +47,7 @@ import {
   prepareConversation,
   videoFrequencyRanks,
 } from "./video-frequency";
-import { commitKnownTriage, nextKnownTriageBatch } from "./known-triage";
+import { commitKnownTriage, nextKnownTriageBatch, storedSpellings } from "./known-triage";
 import { registerSelfUpdate } from "./self-update";
 import { queueTriageSync, queueWordSync, registerCloudSync, resetSyncedData, syncStatus } from "./cloud-sync";
 import {
@@ -393,6 +393,9 @@ onMessage("dict:download", async ({ url }) => {
   return { count: entries.length };
 }, { extensionPagesOnly: true });
 
+// Only the spellings are needed by the tokenizer in the isolated content script.
+onMessage("word:spellings", async () => ({ keys: await storedSpellings() }));
+
 // ── word:get ──────────────────────────────────────────────────────────────
 function chooseWordState(states: Array<WordState | undefined>): WordState | null {
   return (
@@ -403,6 +406,9 @@ function chooseWordState(states: Array<WordState | undefined>): WordState | null
         const rightSource = right.source === "manual" ? 2 : 1;
         return (
           rightSource - leftSource ||
+          (left.source === "manual" && right.source === "manual"
+            ? (right.updatedAt ?? right.knownAt ?? 0) - (left.updatedAt ?? left.knownAt ?? 0)
+            : 0) ||
           WORD_STATUS_PRIORITY[right.status] - WORD_STATUS_PRIORITY[left.status]
         );
       })[0] ?? null
@@ -1095,16 +1101,15 @@ onMessage("anki:syncKnown", async () => {
     new Set(youngNoteIds),
   );
   const desiredPresences = extractAnkiWordPresences(notes);
-  const [current, currentPresences] = await Promise.all([
-    db.wordStates.toArray(),
-    db.ankiWords.toArray(),
-  ]);
-  const { upserts, removals } = planImportedStateReconciliation(current, desired);
-  const presenceChanged = countAnkiWordPresenceChanges(
-    currentPresences,
-    desiredPresences,
-  );
-  await db.transaction("rw", db.wordStates, db.ankiWords, async () => {
+  // Read and reconcile atomically so a concurrent manual mark cannot be
+  // overwritten by an import planned against an earlier snapshot.
+  const { upserts, removals, presenceChanged } = await db.transaction("rw", db.wordStates, db.ankiWords, async () => {
+    const [current, currentPresences] = await Promise.all([
+      db.wordStates.toArray(),
+      db.ankiWords.toArray(),
+    ]);
+    const { upserts, removals } = planImportedStateReconciliation(current, desired);
+    const presenceChanged = countAnkiWordPresenceChanges(currentPresences, desiredPresences);
     if (removals.length > 0) await db.wordStates.bulkDelete(removals);
     if (upserts.length > 0) await db.wordStates.bulkPut(upserts);
     if (presenceChanged > 0) {
@@ -1113,6 +1118,7 @@ onMessage("anki:syncKnown", async () => {
         await db.ankiWords.bulkPut(desiredPresences);
       }
     }
+    return { upserts, removals, presenceChanged };
   });
   if (upserts.length || removals.length || presenceChanged) {
     await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });

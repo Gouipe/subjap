@@ -44,7 +44,7 @@ function createNodeTokenizer(): Tokenizer {
   };
 }
 
-const tokenizer = createNodeTokenizer();
+export const tokenizer = createNodeTokenizer();
 const { entries } = JSON.parse(expressionList) as { entries: DictionaryEntry[] };
 const expressionIndex = buildExpressionIndex(entries);
 

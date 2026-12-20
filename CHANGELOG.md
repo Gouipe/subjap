@@ -13,7 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
-- Les sous-titres retrouvent davantage de mots déjà connus ou ignorés quand leur écriture change, comme お前 et おまえ.
+- Les sous-titres et le tri retrouvent davantage de mots déjà connus ou ignorés quand leur écriture change, comme お前 et おまえ.
 
 ## 2026-12-19
 
