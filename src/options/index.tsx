@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@/ui/theme.css";
+import { triageSelection } from "@/core/known-count";
 import { sendMessage } from "@/core/messaging";
 import {
   getOptions,
@@ -562,19 +563,14 @@ function KnownWordsTriage(props: {
 
   const commit = useCallback(async () => {
     if (!batch) return;
-    const known = batch.items.filter((item) => checked.has(item.key));
-    const readings = Object.fromEntries(
-      known.flatMap((item) =>
-        [item.key, ...(item.alsoKeys ?? [])].map((key) => [key, item.reading ?? item.key]),
-      ),
-    );
+    const { readings, count: selectedCount } = triageSelection(batch.items, checked);
     await sendMessage("knownTriage:commit", {
       keys: Object.keys(readings),
       readings,
       throughRank: batch.throughRank,
     });
     setValidated((count) => count + 1);
-    setNearLevel(known.length < batch.items.length * KNOWN_TRIAGE_LEVEL_HINT_RATIO);
+    setNearLevel(selectedCount < batch.items.length * KNOWN_TRIAGE_LEVEL_HINT_RATIO);
   }, [batch, checked]);
 
   const run = useCallback(async (action: () => Promise<void>) => {

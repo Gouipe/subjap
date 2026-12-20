@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import cases, { options } from "../../benchmarks/pedagogie.synthetic.mjs";
 import { parseVideoFrequencyList } from "@/dictionary/frequency";
+import { checkLevels } from "./profiles.mjs";
 import { hash, observations, packs, session } from "./engine.mjs";
 
 const reference = JSON.parse(readFileSync("benchmarks/pedagogie.reference.json", "utf8"));
@@ -42,6 +43,28 @@ async function checkProfiles(pack) {
   }
 }
 
+async function checkExpressions(pack) {
+  const head = "空気を読む";
+  const parts = [["空気", "known", "import"], ["読む", "ignored", "manual"]];
+  // A phrase can be white because of its components while retaining its own status.
+  for (const [profile, status, color] of [
+    [{ states: parts }, null, "blanc"],
+    [{ states: parts.slice(0, 1) }, null, "gris"],
+    [{ states: [[head, "known", "import"]] }, "known", "blanc"],
+    [{ states: [[head, "ignored", "manual"]] }, "ignored", "blanc"],
+    [{ states: [...parts, [head, "learning", "import"]] }, "learning", "gris"],
+    [{ states: parts, pending: [head] }, null, "gris"],
+  ]) {
+    const run = session(profile);
+    for (const raw of ["空気を読めない", "空気読めない"]) {
+      const row = await run({ raw, start: 0 }, settings);
+      expect(row, pack + " / " + raw).toMatchObject({
+        units: [raw], suivi: { key: head, status, color }, frequence: { mine: false },
+      });
+    }
+  }
+}
+
 it("preserves the reviewed subtitle-to-card results for both dictionaries and every profile", async () => {
   expect(hash(JSON.stringify(cases))).toBe(reference.corpus);
   expect(options).toEqual(reference.options);
@@ -50,6 +73,7 @@ it("preserves the reviewed subtitle-to-card results for both dictionaries and ev
     for (const { pack, mode } of visits) expected.set([pack, mode, row.id].join("/"), row);
   }
   expect(expected.size).toBe(cases.length * 3 * 2);
+  const analyses = new Map();
   for await (const pack of packs()) {
     expect(pack).toEqual(reference.packs.find(p => p.id === pack.id));
     const rows = await observations(cases, settings, pack.id);
@@ -59,6 +83,8 @@ it("preserves the reviewed subtitle-to-card results for both dictionaries and ev
       expected.delete(id);
     }
     await checkProfiles(pack.id);
+    await checkLevels(pack.id, analyses);
+    await checkExpressions(pack.id);
   }
   expect([...expected.keys()]).toEqual([]);
 }, 120_000);

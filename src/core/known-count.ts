@@ -1,3 +1,4 @@
+import type { KnownTriageItem } from "@/core/types";
 import type { FrequencyEntry } from "@/dictionary/frequency";
 
 export function spellingPairsByRank(entries: FrequencyEntry[]): Map<string, string> {
@@ -23,4 +24,15 @@ export function spellingPairsByRank(entries: FrequencyEntry[]): Map<string, stri
 
 export function countDistinctKnown(keys: string[], pairs: ReadonlyMap<string, string>): number {
   return new Set(keys.map(key => pairs.get(key) ?? key)).size;
+}
+
+/** A checked rank records every spelling displayed together in Options. */
+export function triageSelection(items: KnownTriageItem[], checked: ReadonlySet<string>) {
+  const known = items.filter((item) => checked.has(item.key));
+  const readings = Object.fromEntries(
+    known.flatMap((item) =>
+      [item.key, ...(item.alsoKeys ?? [])].map((key) => [key, item.reading ?? item.key]),
+    ),
+  );
+  return { readings, count: known.length };
 }

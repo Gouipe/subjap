@@ -25,7 +25,30 @@ Le contrôle inclut les tests de statut et de rapprochement Anki ainsi que
 [le parcours intégré](../scripts/pedagogie/chain.test.mjs). Il compare le
 découpage, la fiche, le suivi, les fréquences, la décision i+1 et les champs
 Migaku à la [référence versionnée](benchmark-pedagogique.md), à froid et dans les deux
-ordres de visite. Il vérifie également la même phrase avec six profils fictifs.
+ordres de visite. Les six profils de départ restent vérifiés sur la même phrase.
+
+Trois contrôles complètent ce parcours avant chaque commit de code.
+
+- [Acquis](../benchmarks/acquis.txt) conserve les 190 phrases et 408 unités de
+  la version 8122e29. Chaque ancienne clé non vide est essayée séparément comme
+  connue par import puis ignorée manuellement. Les espaces gardent leur place.
+  Examiner toute nouvelle frontière avant de modifier cette référence. En cas
+  de fusion ou scission voulue, garder un cas explicite vérifiant le sort des
+  anciennes clés et des composants. Le contrôle distingue le statut propre de
+  l’expression et le blanc hérité de ses composants.
+- [Tri et compteur](../src/background/known-triage.test.ts) utilise Dexie avec
+  IndexedDB en mémoire. Le parcours va de la sélection dans les options aux
+  statuts relus dans les phrases. Il contrôle les homophones, les graphies
+  alternatives, les rangs groupés, le curseur, la reprise et le compteur.
+- [Profils](../scripts/pedagogie/profiles.mjs) ajoute huit vocabulaires fictifs
+  de 100 à 6 000 mots, construits avec JPDB et Jiten. Chaque profil passe par
+  les deux packs et les trois sélectivités. Les contrôles portent sur les
+  rangs limites et leurs voisins, les lacunes, les alias, les cartes existantes,
+  les mots en apprentissage et les mots mis de côté. Les profils partagent
+  les analyses UniDic des graphies enregistrées. Les décisions restent isolées.
+
+Après ajout des dépendances de test, mettre à jour le clone avec `npm.cmd ci`.
+
 Les deux archives JMdict sont téléchargées si absentes et réutilisées depuis
 `node_modules/.cache/subjap/`, y compris depuis la copie temporaire.
 

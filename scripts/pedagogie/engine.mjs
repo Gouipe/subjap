@@ -120,7 +120,7 @@ async function describe(token) {
 const pairs = spellingPairsByRank(parseFrequencyList(data(SUBTITLE_FREQUENCY_PATH)));
 
 // One isolated vocabulary per scenario.
-export function session({ states = [], cards = [], unset }) {
+export function session({ states = [], cards = [], pending = [], unset }, analyses) {
   let withdrawn = false,
     before;
   const db = new Map(
@@ -137,18 +137,27 @@ export function session({ states = [], cards = [], unset }) {
       return sentences.get(text);
     },
   };
-  const vocabulary = new VocabularyIndex(nodeTokenizer);
+  // Large profiles share only immutable UniDic analyses of stored spellings.
+  // Cues, vocabulary groups, decisions and frequency results remain per session.
+  const vocabulary = new VocabularyIndex(analyses ? {
+    tokenize(form) {
+      if (!analyses.has(form)) analyses.set(form, morphs(form));
+      return analyses.get(form);
+    },
+  } : nodeTokenizer);
   for (const key of new Set([...db.keys(), ...cards])) vocabulary.add(key);
   const cache = new WordStateCache(vocabulary);
   const notes = new Map();
+  const deferred = new Set(pending);
   for (const key of cards) notes.set(key, { key, noteCount: (notes.get(key)?.noteCount ?? 0) + 1 });
   function batch(tokens) {
     const request = cache.batch(tokens.flatMap(token => [token, ...expressionWords(token)]));
     request.apply(request.items.map(({ key, aliases = [] }) => {
       const candidates = lexicalKeyCandidates(key, ...aliases);
-      return resolveWordMetadata({ key, candidates }, db, notes, new Set());
+      return resolveWordMetadata({ key, candidates }, db, notes, deferred);
     }));
   }
+  let count;
   return async ({ raw, start }, options) => {
     const { tokens, text } = segment(raw, nodeTokenizer);
     batch(tokens);
@@ -170,13 +179,13 @@ export function session({ states = [], cards = [], unset }) {
       cache.clear();
       batch(tokens);
     }
-    const known = [...db.values()].filter(state => state.status === "known");
-    const count = countDistinctKnown(known.map(state => state.key), pairs);
+    // The optional withdrawal happens only once, before the first count.
+    count ??= countDistinctKnown([...db.values()].filter(s => s.status === "known").map(s => s.key), pairs);
     const thresholds = frequencyThresholds(count, options.selectivity);
     const flags = markParentheticalTokens(tokens);
     const spans = tokens.map((token, i) => {
       const key = tokenVocabularyKey(token);
-      const { ankiNoteCount } = cache.get(token);
+      const { ankiNoteCount, minedLater } = cache.get(token);
       const wordState = cache.state(token, text);
       const term = frequencyTerm(token);
       if (term && !ranks.has(term)) {
@@ -193,7 +202,7 @@ export function session({ states = [], cards = [], unset }) {
         const status = cache.state(word, text)?.status;
         return status === "known" || status === "ignored";
       });
-      return { token, key, ankiNoteCount, wordState, frequencyRanks, expressionWordsKnown, isParenthetical: flags[i] };
+      return { token, key, ankiNoteCount, minedLater, wordState, frequencyRanks, expressionWordsKnown, isParenthetical: flags[i] };
     });
     const { highlights: hints, canMine: mine } = cueHighlights(spans, thresholds);
     const colors = hints.map((hint) => {

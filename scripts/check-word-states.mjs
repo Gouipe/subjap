@@ -14,11 +14,15 @@ try {
     execFileSync("git", ["checkout-index", "--all", "--prefix=" + root.replaceAll("\\", "/") + "/"]);
   }
   const suites = ["src/content/word-state-cache.test.ts", "src/background/anki-known.test.ts"];
-  if (chain) suites.push("scripts/pedagogie/chain.test.mjs");
+  if (chain) suites.push(
+    "scripts/pedagogie/chain.test.mjs",
+    "src/background/known-triage.test.ts",
+    "src/background/known-count.test.ts",
+  );
   for (const suite of suites) accessSync(join(root, suite));
   execFileSync(process.execPath, [
     resolve("node_modules/vitest/vitest.mjs"), "run", "--environment", "node",
-    "--maxWorkers=3", "--minWorkers=1", ...suites,
+    "--maxWorkers=5", "--minWorkers=1", ...suites,
   ], {
     cwd: root,
     stdio: "inherit",
