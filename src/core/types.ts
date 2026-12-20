@@ -455,6 +455,8 @@ export interface MessageMap {
   "word:unset": {
     key: string;
     aliases?: string[];
+    /** Winning persisted decision at render time, null for a derived default. */
+    expected: WordState | null;
     /** Status being withdrawn. */
     status: WordStatus;
     /** Status the token gets without any stored state (default-ignored units). */

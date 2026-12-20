@@ -37,7 +37,6 @@ import {
   extractAnkiWordPresences,
   extractAnkiWordStates,
   planImportedStateReconciliation,
-  WORD_STATUS_PRIORITY,
 } from "./anki-known";
 import { prepareAiEnrichmentCandidates } from "./ai-enrichment";
 import { countKnownWords } from "./known-count";
@@ -47,6 +46,7 @@ import {
   prepareConversation,
   videoFrequencyRanks,
 } from "./video-frequency";
+import { chooseWordState, planWithdrawal, resolveWordMetadata } from "./word-decisions";
 import { commitKnownTriage, nextKnownTriageBatch, storedSpellings } from "./known-triage";
 import { registerSelfUpdate } from "./self-update";
 import { queueTriageSync, queueWordSync, registerCloudSync, resetSyncedData, syncStatus } from "./cloud-sync";
@@ -82,7 +82,7 @@ import {
   MIGAKU_TEMPLATE_MARKER_V12,
   MIGAKU_TEMPLATE_MARKER_V13,
 } from "./anki-presentation";
-import type { MineCard, PendingMine, PendingMineData, SrsState, WordState } from "@/core/types";
+import type { MineCard, PendingMine, PendingMineData, SrsState } from "@/core/types";
 
 // ---------------------------------------------------------------------------
 // First-install: open the options page so the onboarding wizard can run.
@@ -397,24 +397,6 @@ onMessage("dict:download", async ({ url }) => {
 onMessage("word:spellings", async () => ({ keys: await storedSpellings() }));
 
 // ── word:get ──────────────────────────────────────────────────────────────
-function chooseWordState(states: Array<WordState | undefined>): WordState | null {
-  return (
-    states
-      .filter((state): state is WordState => state !== undefined)
-      .sort((left, right) => {
-        const leftSource = left.source === "manual" ? 2 : 1;
-        const rightSource = right.source === "manual" ? 2 : 1;
-        return (
-          rightSource - leftSource ||
-          (left.source === "manual" && right.source === "manual"
-            ? (right.updatedAt ?? right.knownAt ?? 0) - (left.updatedAt ?? left.knownAt ?? 0)
-            : 0) ||
-          WORD_STATUS_PRIORITY[right.status] - WORD_STATUS_PRIORITY[left.status]
-        );
-      })[0] ?? null
-  );
-}
-
 onMessage("word:get", async ({ key, aliases = [] }) => {
   const keys = lexicalKeyCandidates(key, ...aliases);
   const [states, ankiWords] = await Promise.all([
@@ -448,15 +430,7 @@ onMessage("word:getBatch", async ({ items }) => {
   const minedLater = new Set(pendingKeys.map(String));
 
   return {
-    items: requests.map(({ key, candidates: requestCandidates }) => ({
-      key,
-      state: chooseWordState(requestCandidates.map((candidate) => stateByKey.get(candidate))),
-      ankiNoteCount: requestCandidates.reduce(
-        (total, candidate) => total + (ankiByKey.get(candidate)?.noteCount ?? 0),
-        0,
-      ),
-      minedLater: requestCandidates.some((candidate) => minedLater.has(candidate)),
-    })),
+    items: requests.map(request => resolveWordMetadata(request, stateByKey, ankiByKey, minedLater)),
   };
 });
 
@@ -473,28 +447,17 @@ onMessage("word:set", async (payload) => {
 });
 
 // ── word:unset ────────────────────────────────────────────────────────────
-// A stored manual state outranks Anki forever, so withdrawing Known/Ignore by
-// writing a manual "unknown" would freeze the word even after it is learned in
-// Anki. Delete the manual decision instead, and keep an explicit "unknown"
-// only when Anki or the default would restore the withdrawn status.
-
-onMessage("word:unset", async ({ key, aliases = [], status, defaultStatus }) => {
-  const keys = lexicalKeyCandidates(key, ...aliases);
-  const states = await db.wordStates.bulkGet(keys);
-  await db.wordStates.bulkDelete(keys.filter((_, index) => states[index]?.source === "manual"));
-  queueWordSync([...keys, canonicalizeLexicalKey(key)]);
-
-  const fallback = chooseWordState(states.filter((state) => state?.source !== "manual"));
-  if ((fallback?.status ?? defaultStatus) !== status) return { state: fallback };
-
-  const override: WordState = {
-    key: canonicalizeLexicalKey(key),
-    status: "unknown",
-    source: "manual",
-    updatedAt: Date.now(),
-  };
-  await db.wordStates.put(override);
-  return { state: override };
+onMessage("word:unset", async (payload) => {
+  const keys = lexicalKeyCandidates(payload.key, ...(payload.aliases ?? []));
+  const plan = await db.transaction("rw", db.wordStates, async () => {
+    const change = planWithdrawal(payload, await db.wordStates.bulkGet(keys));
+    if (change.remove) await db.wordStates.delete(change.remove);
+    if (change.put) await db.wordStates.put(change.put);
+    return change;
+  });
+  const changedKey = plan.remove ?? plan.put?.key;
+  if (changedKey) queueWordSync([changedKey]);
+  return { state: plan.state };
 });
 
 // ── word:batch ────────────────────────────────────────────────────────────

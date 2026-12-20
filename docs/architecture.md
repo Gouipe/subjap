@@ -300,6 +300,11 @@ Le chemin principal est le suivant :
    Les graphies en kana et les changements de kanji ont des garde-fous
    supplémentaires. Les décisions manuelles priment, puis la plus récente
    entre décisions manuelles datées. Les clés des imports restent intactes.
+   Le cache distingue clé, lecture, catégorie et liste de graphies consultées,
+   y compris au préchargement. Les bases honorifiques et les formules ont
+   une lecture exacte séparée. Le retrait revérifie la décision affichée
+   dans la transaction d’écriture. Seule sa clé peut changer et partir en
+   synchronisation. Une autre décision manuelle redevient alors visible.
    Un mot ignoré est rendu blanc comme un mot connu, mais
    reste exclu du compteur de vocabulaire connu. Les interjections et fillers
    UniDic (`感動詞`, `フィラー`), ainsi que les expressions grammaticales sans

@@ -11,6 +11,18 @@ npm.cmd run build
 Les tests Vitest sont à côté des modules (`src/**/*.test.ts`). `npm run build`
 vérifie aussi le bundle du bridge Netflix (`scripts/verify-netflix-bridge.mjs`).
 
+## Statuts du vocabulaire
+
+Activer le contrôle dans chaque nouveau clone avec `git config --local core.hooksPath .githooks`
+(après vérification des hooks locaux existants). Avant un commit de code,
+le hook vérifie une copie temporaire des fichiers préparés dans Git. Il lance
+`npm.cmd run test:statuts -- --staged` sur Windows et bloque le commit en cas
+d’échec. Sans hook, lancer la commande avant de committer. Le contrôle utilise
+UniDic, le cache du lecteur et les décisions du service worker sur des états
+fictifs, sans accès au navigateur, à Anki ou au profil personnel.
+Les attentes décrivent la décision pédagogique. Examiner tout écart avant
+de les modifier.
+
 ## Corpus de découpage
 
 [`src/tokenizer/segmentation-corpus.txt`](../src/tokenizer/segmentation-corpus.txt)

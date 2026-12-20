@@ -20,7 +20,7 @@ import {
 } from "@/dictionary/expression-list";
 import { lookupTokenDictionaryEntry } from "@/dictionary/token-lookup";
 import { dictionaryReadingForToken } from "@/dictionary/match";
-import { tokenVocabularyKey, tokenDictionaryForm, tokenStateLookupTerms } from "@/core/types";
+import { tokenVocabularyKey, tokenDictionaryForm } from "@/core/types";
 import { frequencyTerm } from "@/core/frequency-term";
 import {
   parseVideoFrequencyList,
@@ -29,11 +29,10 @@ import {
 } from "@/dictionary/frequency";
 import { markParentheticalTokens } from "@/subtitles/parenthetical";
 import { lexicalKeyCandidates } from "@/core/lexical-key";
-import { tokenHonorificBase } from "@/core/honorifics";
-import { politeFormula } from "@/core/polite-formulas";
-import { WORD_STATUS_PRIORITY } from "@/background/anki-known";
+import { WordStateCache } from "@/content/word-state-cache";
+import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { planWithdrawal, resolveWordMetadata } from "@/background/word-decisions";
 import {
-  effectiveWordState,
   frequencyThresholds,
   getFrequencyHighlight,
   isNonLexicalToken,
@@ -136,20 +135,7 @@ function countKnown(db) {
   return identities.size;
 }
 
-function choose(db, keys) {
-  return (
-    keys
-      .map((k) => db.get(k))
-      .filter(Boolean)
-      .sort(
-        (a, b) =>
-          Number(b.source === "manual") - Number(a.source === "manual") ||
-          WORD_STATUS_PRIORITY[b.status] - WORD_STATUS_PRIORITY[a.status],
-      )[0] ?? null
-  );
-}
-
-// One isolated vocabulary per scenario. The two maps must never share aliases.
+// One isolated vocabulary per scenario.
 export function session({ states = [], cards = [], unset }) {
   let withdrawn = false,
     before;
@@ -167,25 +153,17 @@ export function session({ states = [], cards = [], unset }) {
       return sentences.get(text);
     },
   };
-  const aliases = new Map(),
-    values = new Map(),
-    exact = new Map();
-  function request(key, terms) {
-    if (terms.every((t) => aliases.get(key)?.includes(t))) return;
-    const keys = lexicalKeyCandidates(key, ...(aliases.get(key) ?? []), ...terms);
-    aliases.set(key, keys);
-    values.set(key, choose(db, keys));
-  }
+  const vocabulary = new VocabularyIndex(nodeTokenizer);
+  for (const key of new Set([...db.keys(), ...cards])) vocabulary.add(key);
+  const cache = new WordStateCache(vocabulary);
+  const notes = new Map();
+  for (const key of cards) notes.set(key, { key, noteCount: (notes.get(key)?.noteCount ?? 0) + 1 });
   function batch(tokens) {
-    for (const t of tokens) {
-      request(tokenVocabularyKey(t), tokenStateLookupTerms(t));
-      const base = tokenHonorificBase(t);
-      if (base) request(base, [base]);
-      const f = politeFormula(t);
-      if (f)
-        for (const key of [f.base, ...f.variants])
-          if (!exact.has(key)) exact.set(key, choose(db, lexicalKeyCandidates(key)));
-    }
+    const request = cache.batch(tokens);
+    request.apply(request.items.map(({ key, aliases = [] }) => {
+      const candidates = lexicalKeyCandidates(key, ...aliases);
+      return resolveWordMetadata({ key, candidates }, db, notes, new Set());
+    }));
   }
   return async ({ raw, start }, options) => {
     const { tokens, text } = segment(raw, nodeTokenizer);
@@ -194,15 +172,18 @@ export function session({ states = [], cards = [], unset }) {
     if (index < 0) throw Error("Cible absente " + raw);
     const target = tokens[index],
       key = tokenVocabularyKey(target);
+    const aliases = cache.lookup(target).aliases;
+    const keys = lexicalKeyCandidates(key, ...aliases);
     if (unset && !withdrawn) {
-      before = values.get(key);
+      before = cache.get(target).state;
       withdrawn = true;
-      const keys = aliases.get(key);
-      for (const k of keys) if (db.get(k)?.source === "manual") db.delete(k);
-      if (choose(db, keys)?.status === unset)
-        db.set(key, { key, status: "unknown", source: "manual" });
-      values.set(key, choose(db, keys));
-      exact.clear();
+      const change = planWithdrawal({
+        key, aliases, status: unset, expected: before,
+        defaultStatus: cache.state(target, text, true)?.status,
+      }, keys.map(k => db.get(k)));
+      if (change.remove) db.delete(change.remove);
+      if (change.put) db.set(change.put.key, change.put);
+      cache.clear();
       batch(tokens);
     }
     const count = countKnown(db);
@@ -210,14 +191,8 @@ export function session({ states = [], cards = [], unset }) {
     const flags = markParentheticalTokens(tokens);
     const spans = tokens.map((token, i) => {
       const key = tokenVocabularyKey(token);
-      const ankiNoteCount = cards.filter((k) => aliases.get(key).includes(k)).length;
-      const wordState = effectiveWordState(
-        token,
-        values.get(key),
-        ankiNoteCount,
-        politeFormula(token) ? exact : values,
-        text,
-      );
+      const { ankiNoteCount } = cache.get(token);
+      const wordState = cache.state(token, text);
       const term = frequencyTerm(token);
       if (term && !ranks.has(term)) {
         const spoken = matchVideoTerm(term, options.spoken);
@@ -275,7 +250,7 @@ export function session({ states = [], cards = [], unset }) {
       },
       suivi: {
         key,
-        keys: aliases.get(key),
+        keys,
         status: state?.status ?? null,
         source: state?.source ?? null,
         resolved: state?.key ?? null,
@@ -295,8 +270,8 @@ export function session({ states = [], cards = [], unset }) {
       carte: fields,
       trace: {
         before: unset ? before : undefined,
-        exact: Object.fromEntries(exact),
-        stored: values.get(key),
+        exact: Object.fromEntries(cache.exact),
+        stored: cache.get(target).state,
         colors,
         hints,
         ranks: spans.map((s) => s.frequencyRanks),

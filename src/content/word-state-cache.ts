@@ -1,37 +1,84 @@
-import type { WordState } from "@/core/types";
+import { effectiveWordState } from "@/core/frequency";
+import { tokenHonorificBase } from "@/core/honorifics";
+import { politeFormula } from "@/core/polite-formulas";
+import {
+  tokenDictionaryReading, tokenStateLookupTerms, tokenVocabularyKey,
+  type MessageMap, type Token, type WordState,
+} from "@/core/types";
+import { LRUCache } from "@/tokenizer/lru-cache";
+import type { VocabularyIndex } from "@/tokenizer/vocabulary";
+
+type Metadata = MessageMap["word:getBatchResult"]["items"][number];
+type Lookup = { key: string; aliases: string[]; id: string };
 
 export class WordStateCache {
-  private readonly promises = new Map<
-    string,
-    { lemma: string; promise: Promise<WordState | null> }
-  >();
+  // Formula and honorific inheritance must read the exact base, without aliases.
+  readonly exact = new Map<string, WordState | null>();
+  private readonly entries: LRUCache<string, Metadata>;
+  private readonly lookups = new WeakMap<Token, Lookup>();
 
-  constructor(
-    private readonly load: (lemma: string, aliases?: string[]) => Promise<WordState | null>,
-    private readonly maxEntries = 1_000,
-  ) {}
-
-  get(lemma: string, aliases?: string[]): Promise<WordState | null> {
-    const cacheKey = [lemma, ...(aliases ?? [])].join("\u0000");
-    const cached = this.promises.get(cacheKey);
-    if (cached) return cached.promise;
-
-    const promise = this.load(lemma, aliases);
-    if (this.promises.size >= this.maxEntries) {
-      const oldestKey = this.promises.keys().next().value;
-      if (oldestKey !== undefined) this.promises.delete(oldestKey);
-    }
-    this.promises.set(cacheKey, { lemma, promise });
-    return promise;
+  constructor(readonly index?: VocabularyIndex, capacity = 1_000) {
+    this.entries = new LRUCache(capacity);
   }
 
-  invalidate(lemma: string): void {
-    for (const [cacheKey, entry] of this.promises) {
-      if (entry.lemma === lemma) this.promises.delete(cacheKey);
+  lookup(token: Token): Lookup {
+    const cached = this.lookups.get(token);
+    if (cached) return cached;
+    const key = tokenVocabularyKey(token);
+    const aliases = this.index?.terms(token) ?? tokenStateLookupTerms(token);
+    const id = JSON.stringify([key, tokenDictionaryReading(token), token.partOfSpeech[0], aliases]);
+    const lookup = { key, aliases, id };
+    this.lookups.set(token, lookup);
+    return lookup;
+  }
+
+  get(token: Token): Metadata | undefined {
+    return this.entries.get(this.lookup(token).id);
+  }
+
+  state(token: Token, cueText?: string, withoutStored = false): WordState | null {
+    const metadata = this.get(token);
+    return effectiveWordState(
+      token, withoutStored ? null : metadata?.state ?? null,
+      (metadata?.ankiNoteCount ?? 0) + (metadata?.minedLater ? 1 : 0),
+      this.exact, metadata ? cueText : undefined,
+    );
+  }
+
+  batch(tokens: Token[]) {
+    const missing = new Map<string, Lookup>();
+    const exactKeys = new Set<string>();
+    for (const token of tokens) {
+      const lookup = this.lookup(token);
+      if (!this.entries.has(lookup.id)) missing.set(lookup.id, lookup);
+      const base = tokenHonorificBase(token);
+      if (base) exactKeys.add(base);
+      const formula = politeFormula(token);
+      if (formula) {
+        for (const key of [formula.base, ...formula.variants]) exactKeys.add(key);
+      }
     }
+    const ids = [...missing.keys()];
+    const items: MessageMap["word:getBatch"]["items"] =
+      [...missing.values()].map(({ key, aliases }) => ({ key, aliases }));
+    for (const key of exactKeys) {
+      if (!this.exact.has(key)) items.push({ key });
+    }
+    return {
+      items,
+      // Responses are ordered. Two homographs can have the same key in one batch.
+      apply: (results: Metadata[]) => {
+        results.forEach((item, index) => {
+          const id = ids[index];
+          if (id) this.entries.set(id, item);
+          else this.exact.set(item.key, item.state);
+        });
+      },
+    };
   }
 
   clear(): void {
-    this.promises.clear();
+    this.entries.clear();
+    this.exact.clear();
   }
 }

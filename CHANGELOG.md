@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Les homographes gardent leurs propres variantes en mémoire. Retirer « Connu » ou « Ignoré » préserve les autres marquages manuels.
 - Les sous-titres et le tri retrouvent davantage de mots déjà connus ou ignorés quand leur écriture change, comme お前 et おまえ.
 
 ## 2026-12-19

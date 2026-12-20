@@ -1,74 +1,147 @@
-import { describe, expect, it, vi } from "vitest";
-import type { WordState } from "@/core/types";
-import { WordStateCache } from "@/content/word-state-cache";
+import { describe, expect, it } from "vitest";
+import { planWithdrawal, resolveWordMetadata } from "@/background/word-decisions";
+import { getFrequencyHighlight } from "@/core/frequency";
+import { lexicalKeyCandidates } from "@/core/lexical-key";
+import type { Token, WordState } from "@/core/types";
+import { readCorpus, segment, tokenizer } from "@/tokenizer/corpus-pipeline";
+import corpus from "@/tokenizer/segmentation-corpus.txt?raw";
+import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { WordStateCache } from "./word-state-cache";
 
-describe("WordStateCache", () => {
-  it("reloads a lemma after it is invalidated", async () => {
-    let state: WordState | null = null;
-    const load = vi.fn(() => Promise.resolve(state));
-    const cache = new WordStateCache(load);
+function manual(key: string, status: WordState["status"], updatedAt = 1): WordState {
+  return { key, status, source: "manual", updatedAt };
+}
 
-    await expect(cache.get("食べる")).resolves.toBeNull();
+// Only the storage and message transport are simulated.
+function fixture(states: WordState[], card?: string, capacity = 1_000) {
+  const db = new Map(states.map(state => [state.key, state]));
+  const cards = new Map(card ? [[card, { key: card, noteCount: 2 }] as const] : []);
+  const pending = new Set(card ? [card] : []);
+  const index = new VocabularyIndex(tokenizer);
+  for (const key of [...db.keys(), ...cards.keys()]) index.add(key);
+  const cache = new WordStateCache(index, capacity);
 
-    state = {
-      key: "食べる",
-      status: "known",
-      source: "manual",
-    };
-    cache.invalidate("食べる");
+  function load(tokens: Token[]) {
+    const batch = cache.batch(tokens);
+    batch.apply(batch.items.map(({ key, aliases = [] }) =>
+      resolveWordMetadata({ key, candidates: lexicalKeyCandidates(key, ...aliases) }, db, cards, pending),
+    ));
+    return batch.items.length;
+  }
 
-    await expect(cache.get("食べる")).resolves.toEqual(state);
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it("clears all cached states", async () => {
-    const load = vi.fn((lemma: string) =>
-      Promise.resolve<WordState>({
-        key: lemma,
-        status: "known",
-        source: "import",
-      }),
-    );
-    const cache = new WordStateCache(load);
-
-    await cache.get("食べる");
+  function withdraw(token: Token) {
+    const { key, aliases } = cache.lookup(token);
+    const expected = cache.get(token)!.state;
+    const plan = planWithdrawal({
+      key, aliases, expected, status: cache.state(token)!.status,
+      defaultStatus: cache.state(token, undefined, true)?.status,
+    }, lexicalKeyCandidates(key, ...aliases).map(k => db.get(k)));
+    if (plan.remove) db.delete(plan.remove);
+    if (plan.put) db.set(plan.put.key, plan.put);
     cache.clear();
-    await cache.get("食べる");
+    load([token]);
+    return plan;
+  }
+  return { db, cache, load, withdraw };
+}
 
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
-  it("passes lexical aliases to the loader while caching by canonical lemma", async () => {
-    const load = vi.fn((_lemma: string, _aliases?: string[]) =>
-      Promise.resolve<WordState | null>({
-        key: "いろんな",
-        status: "known",
-        source: "import",
-      }),
-    );
-    const cache = new WordStateCache(load);
-
-    await expect(cache.get("色んな", ["色んな", "いろんな"])).resolves.toMatchObject({
-      status: "known",
+describe("subtitle vocabulary", () => {
+  it.each(["known", "ignored"] as const)("preserves %s for explicit corpus identities", status => {
+    const examples = readCorpus(corpus, "segmentation-corpus.txt").flatMap(({ text, expected }) => {
+      const tokens = segment(text);
+      return expected.split("|").flatMap((unit, i) => {
+        const key = unit.split("=")[1];
+        return key ? [{ text, key, token: tokens[i]! }] : [];
+      });
     });
-    expect(load).toHaveBeenCalledWith("色んな", ["色んな", "いろんな"]);
+    expect(examples.length).toBeGreaterThan(0);
+    for (const { text, token, key } of examples) {
+      const { cache, load } = fixture([manual(key, status)]);
+      load([token]);
+      expect(cache.state(token, text), text).toMatchObject({ key, status, source: "manual" });
+    }
   });
 
-  it("bounds the number of cached promise entries", async () => {
-    const load = vi.fn((lemma: string) =>
-      Promise.resolve<WordState>({
-        key: lemma,
-        status: "known",
-        source: "import",
-      }),
-    );
-    const cache = new WordStateCache(load, 2);
+  it.each(["pronoun first", "noun first", "one batch"])("isolates readings, cards and pending mines (%s)", order => {
+    const { cache, load } = fixture([manual("お前", "known")], "お前");
+    const pronoun = segment("おまえもでかけなったなぁ")[0]!;
+    const noun = segment("御前会議")[0]!;
+    if (order === "one batch") load([pronoun, noun]);
+    else if (order === "pronoun first") { load([pronoun]); load([noun]); }
+    else { load([noun]); load([pronoun]); }
+    expect(load([noun, pronoun])).toBe(0);
+    expect(cache.get(pronoun)).toMatchObject({ state: { key: "お前" }, ankiNoteCount: 2, minedLater: true });
+    expect(cache.get(noun)).toMatchObject({ state: null, ankiNoteCount: 0, minedLater: false });
+    expect(getFrequencyHighlight({
+      wordState: cache.state(noun), ...cache.get(noun), frequencyRanks: { anime: 1 },
+    }, { both: 1000, either: 500 })).toBe("near");
+  });
 
-    await cache.get("一");
-    await cache.get("二");
-    await cache.get("三");
-    await cache.get("一");
+  it("keeps different candidate sets separate even with the same reading and POS", () => {
+    const { cache, load } = fixture([manual("オマエ", "ignored")]);
+    const kana = segment("おまえ")[0]!;
+    const kanji = { ...kana, surface: "お前", dictionaryForm: "お前" };
+    load([kana, kanji]);
+    expect(cache.state(kana)?.status).toBe("ignored");
+    expect(cache.state(kanji)).toBeNull();
+  });
 
-    expect(load).toHaveBeenCalledTimes(4);
+  it("reloads after invalidation and evicts old queries", () => {
+    const { db, cache, load } = fixture([], undefined, 1);
+    const first = segment("食べる")[0]!;
+    load([first]);
+    expect(cache.state(first)).toBeNull();
+    db.set("食べる", manual("食べる", "known"));
+    cache.clear();
+    load([first]);
+    expect(cache.state(first)?.status).toBe("known");
+    load([segment("見る")[0]!]);
+    expect(cache.get(first)).toBeUndefined();
+  });
+
+  it.each(["known", "ignored"] as const)("withdraws only the winner over another %s decision", status => {
+    const older = manual("御前", status);
+    const newer = manual("お前", "known", 2);
+    const { db, cache, load, withdraw } = fixture([older, newer]);
+    const pronoun = segment("おまえ")[0]!;
+    const noun = segment("御前会議")[0]!;
+    load([pronoun, noun]);
+    expect(cache.state(noun)).toEqual(older);
+    expect(cache.state(pronoun)).toEqual(newer);
+    expect(withdraw(pronoun).remove).toBe("お前");
+    expect([...db.values()]).toEqual([older]);
+    expect(cache.state(pronoun)).toEqual(older);
+  });
+
+  it("withdraws an inherited status without touching its base", () => {
+    const base = manual("茶", "known");
+    const { db, cache, load, withdraw } = fixture([base]);
+    const token: Token = { surface: "お茶", lemma: "お茶", reading: "おちゃ", partOfSpeech: ["名詞"] };
+    load([token]);
+    expect(cache.state(token)).toMatchObject({ source: "default", status: "known" });
+    expect(withdraw(token).put?.key).toBe("お茶");
+    expect(db.get("茶")).toEqual(base);
+    expect(cache.state(token)?.status).toBe("unknown");
+  });
+
+  it("rejects a stale withdrawal even when the new status is identical", () => {
+    const { db, load, withdraw } = fixture([manual("お前", "known")]);
+    const token = segment("おまえ")[0]!;
+    load([token]);
+    const replacement = manual("お前", "known", 2);
+    db.set("お前", replacement);
+    expect(withdraw(token)).toEqual({ state: replacement });
+    expect(db.get("お前")).toEqual(replacement);
+  });
+
+  it("reveals an import after removing a manual override, then restricts withdrawal to the import", () => {
+    const imported: WordState = { key: "お前", status: "known", source: "import" };
+    const { cache, db, load, withdraw } = fixture([imported, manual("御前", "ignored")]);
+    const token = segment("おまえ")[0]!;
+    load([token]);
+    expect(withdraw(token).state).toEqual(imported);
+    expect(withdraw(token).put?.key).toBe("お前");
+    expect(db.has("御前")).toBe(false);
+    expect(cache.state(token)?.status).toBe("unknown");
   });
 });

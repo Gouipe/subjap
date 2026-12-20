@@ -29,9 +29,9 @@ import { dictionaryReadingForToken } from "@/dictionary/match";
 import { eligibleNoun, resolveEnglishReading } from "@/dictionary/english-reading";
 import { CueReadings } from "@/dictionary/cue-readings";
 import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
-import { CONVERSATION_STATUS_KEY, effectiveWordState, isFunctionWordToken, isNonLexicalToken } from "@/core/frequency";
+import { CONVERSATION_STATUS_KEY, isFunctionWordToken, isNonLexicalToken } from "@/core/frequency";
 import { politeFormula } from "@/core/polite-formulas";
-import { honorificBaseReading, tokenHonorificBase } from "@/core/honorifics";
+import { honorificBaseReading } from "@/core/honorifics";
 import { frequencyTerm } from "@/core/frequency-term";
 import { MiningModal, VideoAudioCapture } from "@/mining";
 import { captureCleanFrame } from "@/mining/capture";
@@ -88,6 +88,7 @@ import { cancelPlayerJapaneseSync } from "@/subtitles/video-offset";
 import type { LocalSubtitleRole, SyncSegment } from "@/subtitles/local-storage";
 import { compactSubtitleText, primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
 import { createTokenizer } from "@/tokenizer";
+import { WordStateCache } from "./word-state-cache";
 import { VocabularyIndex } from "@/tokenizer/vocabulary";
 import { LRUCache } from "@/tokenizer/lru-cache";
 import { japaneseDialogueCue, japaneseDialogueCues } from "@/subtitles/japanese-cleanup";
@@ -111,7 +112,6 @@ import {
   tokenVocabularyKey,
   tokenDictionaryForm,
   tokenDictionaryReading,
-  tokenStateLookupTerms,
 } from "@/core/types";
 import type {
   DictionaryEntry,
@@ -346,20 +346,7 @@ const chosenReadings = new CueReadings();
 /** Global token index → { cue, token } for the currently rendered cues. */
 const spanRegistry = new Map<number, { cue: SubtitleCue; token: Token }>();
 
-/** Exact spellings for reviewed formulas only, never merged with lemma aliases. */
-const formulaStates = new Map<string, WordState | null>();
-
-/** Full word state used by the fast synchronous subtitle render. */
-const wordStateByLemma = new LRUCache<string, WordState | null>(1_000);
-
-/** lemma → number of matching notes from the latest successful Anki sync. */
-const ankiNoteCountByLemma = new LRUCache<string, number>(1_000);
-
-/** lemma → set aside with « Plus tard », card not created yet. */
-const minedLaterByLemma = new LRUCache<string, boolean>(1_000);
-
-/** lemma → aliases already resolved into the caches above. */
-const queriedAliasesByLemma = new LRUCache<string, Set<string>>(1_000);
+let wordStates = new WordStateCache();
 
 /** Includes misses. A change to the installed sources invalidates both. */
 const frequencyRanksByTerm = new LRUCache<string, FrequencyRanks | null>(2_000);
@@ -416,49 +403,15 @@ function schedulePopoverHide(): void {
 // 3. Subtitle metadata lookups (batched and cached)
 // ---------------------------------------------------------------------------
 
-async function getWordStates(
-  lookups: Array<{ key: string; aliases: string[] }>,
-  formulaKeys: Set<string>,
-  revision: number,
-): Promise<void> {
-  // Every spelling of a lexeme (すごい, 凄い, スゴイ) shares the lemma's state,
-  // so resolve the union of their aliases rather than whichever came last.
-  const aliasesByLemma = new Map<string, Set<string>>();
-  for (const { key, aliases } of lookups) {
-    const queried = queriedAliasesByLemma.get(key);
-    if (wordStateByLemma.has(key) && aliases.every((alias) => queried?.has(alias))) continue;
-    const union = aliasesByLemma.get(key) ?? new Set(queried);
-    for (const alias of aliases) union.add(alias);
-    aliasesByLemma.set(key, union);
-  }
-  const missing = [...aliasesByLemma].map(([key, aliases]) => ({ key, aliases: [...aliases] }));
-  const exact = [...formulaKeys].filter(key => !formulaStates.has(key)).map(key => ({ key }));
-  if (!missing.length && !exact.length) return;
-
+async function getWordStates(tokens: Token[], revision: number): Promise<void> {
+  const batch = wordStates.batch(tokens);
+  if (!batch.items.length) return;
   try {
-    // The worker returns one item per request, in order. A base may also be
-    // present as an ordinary token whose aliases hide a contradictory state.
-    const result = await sendMessage("word:getBatch", { items: [...missing, ...exact] });
-    if (revision !== cueRevision) return;
-    for (const [index, item] of result.items.entries()) {
-      if (index >= missing.length) {
-        formulaStates.set(item.key, item.state);
-        continue;
-      }
-      wordStateByLemma.set(item.key, item.state);
-      ankiNoteCountByLemma.set(item.key, item.ankiNoteCount);
-      minedLaterByLemma.set(item.key, item.minedLater === true);
-      const aliases = aliasesByLemma.get(item.key);
-      if (aliases) queriedAliasesByLemma.set(item.key, aliases);
-    }
+    const result = await sendMessage("word:getBatch", { items: batch.items });
+    if (revision === cueRevision) batch.apply(result.items);
   } catch (err: unknown) {
     console.warn("[SubJap] word:getBatch failed:", err);
     handleRuntimeError(err);
-    if (revision !== cueRevision) return;
-    for (const { key } of missing) {
-      wordStateByLemma.set(key, null);
-      ankiNoteCountByLemma.set(key, 0);
-    }
   }
 }
 
@@ -482,11 +435,7 @@ function getKnownWordCount(): Promise<number> {
 /** Word states changed outside this tab (Anki, another PC): read them again. */
 function reloadWordStates(): void {
   vocabularyIndex = undefined;
-  wordStateByLemma.clear();
-  formulaStates.clear();
-  ankiNoteCountByLemma.clear();
-  minedLaterByLemma.clear();
-  queriedAliasesByLemma.clear();
+  wordStates = new WordStateCache();
   knownWordCountPromise = null;
   lastSignature = "";
   if (lastCues.length > 0) enqueueCues(lastCues);
@@ -858,19 +807,19 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
       const spans: SpanToken[] = tokens.map((token, tokenIndex) => {
         const index = globalIndex++;
         registry.set(index, { cue, token });
-        const lexicalKey = tokenVocabularyKey(token);
+        const metadata = wordStates.get(token);
         const words = pending ? [] : expressionWords(token);
-        const ankiNoteCount = ankiNoteCountByLemma.get(lexicalKey) ?? 0;
-        const minedLater = minedLaterByLemma.get(lexicalKey) === true;
+        const ankiNoteCount = metadata?.ankiNoteCount ?? 0;
+        const minedLater = metadata?.minedLater === true;
         return {
           index,
           token,
           // Metadata is not loaded yet while pending: wait before defaulting.
           wordState: pending
-            ? wordStateByLemma.get(lexicalKey) ?? null
-            : subtitleWordState(token, cueText),
+            ? metadata?.state ?? null
+            : wordStates.state(token, cueText),
           expressionWordsKnown: words.length > 0 && words.every(word => {
-            const status = subtitleWordState(word, cueText)?.status;
+            const status = wordStates.state(word, cueText)?.status;
             return status === "known" || status === "ignored";
           }),
           isPending: pending,
@@ -995,16 +944,6 @@ function expressionWords(token: Token): Token[] {
   return words && words.length >= 2 ? words : [];
 }
 
-function subtitleWordState(token: Token, cueText: string): WordState | null {
-  const key = tokenVocabularyKey(token);
-  return effectiveWordState(
-    token, wordStateByLemma.get(key) ?? null,
-    (ankiNoteCountByLemma.get(key) ?? 0) + (minedLaterByLemma.get(key) ? 1 : 0),
-    politeFormula(token) ? formulaStates : wordStateByLemma,
-    queriedAliasesByLemma.has(key) ? cueText : undefined,
-  );
-}
-
 let vocabularyIndex: Promise<VocabularyIndex | undefined> | undefined;
 
 function getVocabularyIndex(engine: Tokenizer): Promise<VocabularyIndex | undefined> {
@@ -1037,28 +976,14 @@ async function loadVocabularyMetadata(
   tokens: Token[],
   revision: number,
 ): Promise<[Map<Token, FrequencyRanks>, number]> {
-  const index = tokenizer && await getVocabularyIndex(tokenizer);
-  const wordLookups = [];
-  const formulaKeys = new Set<string>();
-  for (const token of tokens.flatMap(t => [t, ...expressionWords(t)])) {
-    wordLookups.push({
-      key: tokenVocabularyKey(token),
-      aliases: index?.terms(token) ?? tokenStateLookupTerms(token),
-    });
-    // Never use the base as an alias: its cards and edits stay independent.
-    const base = tokenHonorificBase(token);
-    if (base) wordLookups.push({ key: base, aliases: [base] });
-    const formula = politeFormula(token);
-    if (formula) {
-      for (const key of [formula.base, ...formula.variants]) {
-        formulaKeys.add(key);
-      }
-    }
-  }
+  const index = tokenizer ? await getVocabularyIndex(tokenizer) : undefined;
+  if (revision !== cueRevision) return [new Map(), knownWordCount];
+  if (wordStates.index !== index) wordStates = new WordStateCache(index);
+  const words = tokens.flatMap(t => [t, ...expressionWords(t)]);
   const [frequencyRanks, resolvedKnownWordCount] = await Promise.all([
     getFrequencyRanks(tokens, revision),
     getKnownWordCount(),
-    getWordStates(wordLookups, formulaKeys, revision),
+    getWordStates(words, revision),
   ]);
   return [frequencyRanks, resolvedKnownWordCount];
 }
@@ -1506,7 +1431,7 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
       frequencyRanks: span.frequencyRanks,
       ankiNoteCount: span.ankiNoteCount ?? 0,
       ankiYoung: wordState?.young === true,
-      minedLater: minedLaterByLemma.get(tokenVocabularyKey(span.token)) === true,
+      minedLater: span.minedLater === true,
       readings: span.isPending ? [] : options,
       onSelectReading: choice => {
         if (!element.isConnected || spanRegistry.get(index) !== registered) return;
@@ -1745,8 +1670,8 @@ async function openMiningModal(token: Token, entry: DictionaryEntry | null): Pro
     senses: entry?.senses.map((sense) => sense.glosses).filter((glosses) => glosses.length > 0) ?? [],
     onCreated: () => {
       // Grey at once, as for a word set aside, then confirm with Anki.
-      const key = tokenVocabularyKey(targetSpan.token);
-      ankiNoteCountByLemma.set(key, (ankiNoteCountByLemma.get(key) ?? 0) + 1);
+      const metadata = wordStates.get(targetSpan.token);
+      if (metadata) metadata.ankiNoteCount++;
       refreshWordStates();
       void syncKnownWordsFromAnki(true);
     },
@@ -1796,8 +1721,9 @@ function videoKey(video: HTMLVideoElement): string {
   return `${video.currentSrc || window.location.href}|${Math.round(video.duration || 0)}`;
 }
 
-function setMinedLater(lemma: string, minedLater: boolean): void {
-  minedLaterByLemma.set(lemma, minedLater);
+function setMinedLater(token: Token, minedLater: boolean): void {
+  const metadata = wordStates.get(token);
+  if (metadata) metadata.minedLater = minedLater;
   refreshWordStates();
 }
 
@@ -1855,7 +1781,7 @@ async function mineLater(token: Token, entry: DictionaryEntry | null): Promise<v
 
   const lemma = tokenVocabularyKey(token);
   // Grey at once: the word cannot be set aside twice.
-  setMinedLater(lemma, true);
+  setMinedLater(token, true);
   const cue = { ...rendered.cue };
   let screenshotDataUrl: string | undefined;
   try {
@@ -1886,7 +1812,7 @@ async function mineLater(token: Token, entry: DictionaryEntry | null): Promise<v
   } catch (err: unknown) {
     console.warn("[SubJap] Setting a word aside failed:", err);
     handleRuntimeError(err);
-    setMinedLater(lemma, false);
+    setMinedLater(token, false);
     showMineLaterFeedback("Impossible de mettre ce mot de côté", true);
   }
 }
@@ -2050,8 +1976,10 @@ async function showMineLaterItem(review: MineLaterReview): Promise<void> {
         },
         onSkip: () => advanceMineLaterReview(review),
         onDelete: () => {
-          void sendMessage("mineLater:remove", { id }).catch(handleRuntimeError);
-          setMinedLater(item.key, false);
+          void sendMessage("mineLater:remove", { id }).then(() => {
+            wordStates.clear();
+            refreshWordStates();
+          }).catch(handleRuntimeError);
           advanceMineLaterReview(review);
         },
         onClose: () => endMineLaterReview(review),
@@ -2166,7 +2094,7 @@ function onToggleKnown(lemma: string, currentStatus: WordStatus | null, token: T
     return;
   }
   const knownBaseReading = honorificBaseReading(lemma, tokenDictionaryReading(token));
-  setWordState({
+  setWordState(token, {
     key: lemma,
     status: "known",
     source: "manual",
@@ -2180,7 +2108,7 @@ function onToggleIgnored(lemma: string, currentStatus: WordStatus | null, token:
     unsetWordState(lemma, "ignored", token);
     return;
   }
-  setWordState({
+  setWordState(token, {
     key: lemma, status: "ignored", source: "manual",
     knownBaseReading: honorificBaseReading(lemma, tokenDictionaryReading(token)),
   });
@@ -2192,61 +2120,56 @@ function refreshWordStates(): void {
   enqueueCues(lastCues);
 }
 
-function setWordState(next: WordState): void {
+function setWordState(token: Token, next: WordState): void {
   void sendMessage("word:set", next)
     .catch((err) => {
       console.warn(`[SubJap] word:set failed for "${next.key}":`, err);
       handleRuntimeError(err);
     })
-    .finally(() => {
-      knownWordCountPromise = null;
-      refreshWordStates();
-    });
+    .finally(refreshAfterDecision);
 
-  if (formulaStates.has(next.key)) formulaStates.set(next.key, next);
-  wordStateByLemma.set(next.key, next);
+  const metadata = wordStates.get(token);
+  if (metadata) metadata.state = next;
+  refreshWordStates();
+}
+
+function refreshAfterDecision(): void {
+  // Other queries can include the changed spelling without sharing a cache entry.
+  wordStates.clear();
+  knownWordCountPromise = null;
   refreshWordStates();
 }
 
 /**
- * Withdraw a manual Known/Ignore decision: the word then follows Anki and the
- * default-ignored rule again, so learning it later in Anki still counts.
+ * Only withdraw the displayed decision. Another manual state can become visible.
  */
 function unsetWordState(lemma: string, status: WordStatus, token: Token): void {
-  const rendered = lastRenderedCues.flatMap(cue => cue.spans).find(span => span.token === token);
-  if (rendered?.wordState?.source === "default" && politeFormula(token)) {
-    setWordState({ key: lemma, status: "unknown", source: "manual" });
+  const lookup = wordStates.lookup(token);
+  const metadata = wordStates.get(token);
+  if (!metadata || lookup.key !== lemma) {
+    refreshAfterDecision();
     return;
   }
-  const defaultStatus = effectiveWordState(
-    token,
-    null,
-    (ankiNoteCountByLemma.get(lemma) ?? 0) + (minedLaterByLemma.get(lemma) ? 1 : 0),
-    wordStateByLemma,
+  const rendered = lastRenderedCues.find(cue => cue.spans.some(span => span.token === token));
+  const displayed = rendered?.spans.find(span => span.token === token)?.wordState;
+  const defaultStatus = wordStates.state(
+    token, rendered && normalizeCueText(rendered.cue.text), true,
   )?.status;
 
   void sendMessage("word:unset", {
     key: lemma,
-    aliases: [...(queriedAliasesByLemma.get(lemma) ?? [])],
+    aliases: lookup.aliases,
+    expected: displayed?.source === "default" ? null : displayed ?? metadata.state,
     status,
     defaultStatus,
   })
-    .then(({ state }) => {
-      formulaStates.clear();
-      wordStateByLemma.set(lemma, state);
-    })
     .catch((err) => {
       console.warn(`[SubJap] word:unset failed for "${lemma}":`, err);
       handleRuntimeError(err);
     })
-    .finally(() => {
-      knownWordCountPromise = null;
-      refreshWordStates();
-    });
+    .finally(refreshAfterDecision);
 
-  // Shown as unknown until the worker resolves what Anki says about the word.
-  formulaStates.clear();
-  wordStateByLemma.set(lemma, { key: lemma, status: "unknown", source: "manual" });
+  metadata.state = { key: lemma, status: "unknown", source: "manual" };
   refreshWordStates();
 }
 
