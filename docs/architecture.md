@@ -290,7 +290,11 @@ Le chemin principal est le suivant :
    demandés au service worker, avec déduplication des requêtes en vol. Ils sont
    partagés entre les écritures d'une même identité lexicale reconnue par
    UniDic ou JMdict, mais jamais entre deux mots uniquement parce qu'ils ont la
-   même lecture en hiragana. Un mot ignoré est rendu blanc comme un mot connu, mais
+   même lecture en hiragana. Pour retrouver les anciens marquages, les mots
+   simples consultent aussi les graphies des listes JPDB et Jiten validées
+   par UniDic (lexème, lecture de base et catégorie grammaticale). Régénérer
+   `src/core/state-spellings.json` avec `node scripts/update-state-spellings.mjs`
+   après changement des listes ou d’UniDic. Un mot ignoré est rendu blanc comme un mot connu, mais
    reste exclu du compteur de vocabulaire connu. Les interjections et fillers
    UniDic (`感動詞`, `フィラー`), ainsi que les expressions grammaticales sans
    tête lexicale (`grammarOnly` : `じゃないです`, `なんだ`), sans état

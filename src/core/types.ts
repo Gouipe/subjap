@@ -2,6 +2,7 @@
 // SubJap — Types partagés (source unique de la spec §7.4, §8, §9)
 // ---------------------------------------------------------------------------
 
+import stateSpellings from "./state-spellings.json";
 import type { JimakuChoice, JimakuInstallResult } from "@/subtitles/jimaku";
 import type {
   OpenSubtitlesChoice,
@@ -212,12 +213,18 @@ function isReformulation(token: Token): boolean {
   return head === "と言うか" || head === "って言うか";
 }
 
+const spellingsByLexeme: Record<string, string[]> = stateSpellings;
+
 /** Lexical identities allowed to share a persisted known/unknown state. */
 export function tokenStateLookupTerms(token: Token): string[] {
   if (isReformulation(token)) return [...reformulationKeys];
   const key = tokenVocabularyKey(token);
   const terms = new Set([key, tokenDictionaryForm(token)].filter(Boolean));
   const entry = token.lexicalEntry;
+  if (!entry && !token.grammarOnly && !token.dictionaryCompound) {
+    const id = [key, tokenDictionaryReading(token), token.partOfSpeech[0]].join("/");
+    for (const spelling of spellingsByLexeme[id] ?? []) terms.add(spelling);
+  }
   if (entry?.stateAliases && entry.headword === key && !token.grammarOnly) {
     // Only the attested spelling on screen, never a component or a phonetic guess.
     const displayed = token.surface.replaceAll("\n", "");

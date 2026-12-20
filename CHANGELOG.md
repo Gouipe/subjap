@@ -11,6 +11,10 @@ elle serait annoncée à nouveau.
 
 - `S` rejoue désormais toujours à vitesse habituelle. Pour réécouter au ralenti (0,85×), appuyez sur `Shift + S`.
 
+### Corrections
+
+- Les sous-titres retrouvent davantage de mots déjà connus ou ignorés quand leur écriture change, comme お前 et おまえ.
+
 ## 2026-12-19
 
 ### Fonctionnalités

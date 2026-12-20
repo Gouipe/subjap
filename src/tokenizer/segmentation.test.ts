@@ -17,6 +17,16 @@ import { lexicalCandidateAt } from "./lexical-candidate";
 import corpus from "./segmentation-corpus.txt?raw";
 
 describe("subtitle segmentation", () => {
+  it("retrieves earlier vocabulary spellings without a previous cue", () => {
+    const [pronoun, , adjective] = segment("おまえもでかけなったなぁ");
+    expect(tokenStateLookupTerms(pronoun!)).toContain("お前");
+    expect(tokenStateLookupTerms(adjective!)).toEqual(["でかい", "デカい", "デカイ"]);
+    expect(adjective?.reading).toBe("でかけ");
+    expect(tokenStateLookupTerms(segment("一緒にでかけた").at(-1)!)).toContain("出かける");
+    expect(tokenStateLookupTerms(segment("御前会議")[0]!)).not.toContain("お前");
+    expect(tokenStateLookupTerms(segment("かかる")[0]!)).not.toContain("懸かる");
+  });
+
   it.each(readCorpus(corpus, "segmentation-corpus.txt"))(
     "$text (line $line)",
     ({ text, expected }) => {

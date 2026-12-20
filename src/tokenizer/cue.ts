@@ -14,6 +14,23 @@ function separator(surface: string, startOffset: number): Token {
   };
 }
 
+// A verb stem directly before なる can mask a nonstandard adjective ending
+// (でかけなった). Require an exact adjective analysis over the same span.
+function resolveBeforeNaru(tokens: Token[], tokenizer: Tokenizer): Token[] {
+  return tokens.map((token, index) => {
+    const next = tokens[index + 1];
+    if (!token.surface.endsWith("け") || !token.partOfSpeech.includes("動詞") ||
+        !token.conjugationForm?.startsWith("連用") || next?.dictionaryForm !== "なる" ||
+        next.canonicalKey !== "成る") return token;
+    const standard = token.surface.slice(0, -1) + "く";
+    const [adj, verb] = tokenizer.tokenize(standard + "なる");
+    if (adj?.surface !== standard || !adj.partOfSpeech.includes("形容詞") ||
+        !adj.conjugationForm?.startsWith("連用") || verb?.surface !== "なる" ||
+        !adj.reading.endsWith("く")) return token;
+    return { ...adj, surface: token.surface, reading: adj.reading.slice(0, -1) + "け" };
+  });
+}
+
 /** Analyze across visual newlines, then restore exact normalized cue text. */
 export function tokenizeCue(text: string, tokenizer: Tokenizer): Token[] {
   const result: Token[] = [];
@@ -48,7 +65,8 @@ export function tokenizeCue(text: string, tokenizer: Tokenizer): Token[] {
 
     let analysisStart = 0;
     let sourceCursor = segment.startOffset;
-    for (const token of analysis ? groupTokens(tokenizer.tokenize(analysis)) : []) {
+    const raw = analysis ? tokenizer.tokenize(analysis) : [];
+    for (const token of groupTokens(analysis.includes("けな") ? resolveBeforeNaru(raw, tokenizer) : raw)) {
       const restored = restore(token, analysisStart);
       if (restored.startOffset! > sourceCursor) {
         result.push(separator(text.slice(sourceCursor, restored.startOffset), sourceCursor));
