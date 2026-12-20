@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import assert from "node:assert/strict";
 import cases, { options } from "../../benchmarks/pedagogie.synthetic.mjs";
-import { hash, packs, session } from "./engine.mjs";
+import { hash, packs, observations } from "./engine.mjs";
 import { compare, verify } from "./compare.mjs";
 import { parseVideoFrequencyList } from "@/dictionary/frequency";
 
@@ -60,20 +60,7 @@ const settings = {
 assert.equal(new Set(cases.map((c) => c.id)).size, cases.length);
 for await (const pack of packs()) {
   report.packs.push(pack);
-  for (const mode of ["froid", "direct", "inverse"]) {
-    const sessions = new Map();
-    // First visits exercise order effects. Replay singleton sessions too.
-    for (const c of mode === "inverse" ? [...cases].reverse() : cases) {
-      const name = mode === "froid" ? c.id : c.session;
-      if (!sessions.has(name)) sessions.set(name, { profile: c.profile, run: session(c.profile) });
-      const current = sessions.get(name);
-      assert.deepEqual(current.profile, c.profile);
-      if (mode !== "froid" && cases.filter((other) => other.session === name).length === 1)
-        await current.run(c, settings);
-      const result = await current.run(c, settings);
-      report.rows.push({ pack: pack.id, mode, id: c.id, raw: c.raw, start: c.start, ...result });
-    }
-  }
+  report.rows.push(...await observations(cases, settings, pack.id));
 }
 verify(
   cases.find((c) => c.id === "kana"),

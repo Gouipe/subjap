@@ -14,10 +14,9 @@ import { DEFAULT_OPTIONS, subtitleFontSize } from "@/core/options";
 import { containsKanjiOrKatakana, toHiragana } from "@/core/kana";
 import {
   frequencyThresholds,
-  getFrequencyHighlight,
+  cueHighlights,
   isAllKnownOrIgnored,
   isNonLexicalToken,
-  isSingleMiningCandidate,
   type FrequencyHighlight,
 } from "@/core/frequency";
 import { normalizeCueText } from "@/subtitles";
@@ -645,11 +644,8 @@ export class OverlayRenderer {
     const line = document.createElement("div");
     line.className = "subjap-cue-line";
     const thresholds = frequencyThresholds(this.knownWordCount, this.options.miningSelectivity);
-    const highlights = rc.spans.map((st) =>
-      st.isParenthetical || this.isNonWord(st) ? null : getFrequencyHighlight(st, thresholds),
-    );
-    const canMine = !this.runtimeUnavailable && !rc.spans.some((st) => st.isPending)
-      && isSingleMiningCandidate(highlights);
+    const { highlights, canMine: eligible } = cueHighlights(rc.spans, thresholds);
+    const canMine = !this.runtimeUnavailable && eligible;
 
     for (const [index, st] of rc.spans.entries()) {
       const fragments = st.token.surface.split("\n");

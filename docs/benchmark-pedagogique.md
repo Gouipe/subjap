@@ -2,6 +2,8 @@
 
 [Protocole](todo/04-benchmark-pedagogique.md) · [Annotations](../benchmarks/pedagogie.synthetic.mjs) · [Référence observée](../benchmarks/pedagogie.reference.json)
 
+Le [contrôle avant commit](testing.md#contrôle-pédagogique-avant-commit) partage les parcours de ce benchmark et exige la stabilité de toutes les sorties de référence, y compris les champs sans annotation.
+
 ## Rejouer
 
 Depuis la racine, avec les dépendances du projet installées, exécuter `npm.cmd run benchmark:pedagogique`. Le premier passage télécharge les deux archives JMdict épinglées, ensuite l'exécution réutilise `node_modules/.cache/subjap/`. Les mesures restent sur le poste. La commande compare les sorties à la référence versionnée. Pour comparer deux états locaux, exécuter ces commandes de part et d'autre du changement.

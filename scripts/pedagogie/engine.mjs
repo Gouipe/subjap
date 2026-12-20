@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
@@ -34,23 +36,23 @@ import { VocabularyIndex } from "@/tokenizer/vocabulary";
 import { planWithdrawal, resolveWordMetadata } from "@/background/word-decisions";
 import {
   frequencyThresholds,
-  getFrequencyHighlight,
-  isNonLexicalToken,
-  isSingleMiningCandidate,
+  cueHighlights,
+  expressionWords,
 } from "@/core/frequency";
 import { parseFrequencyList, SUBTITLE_FREQUENCY_PATH } from "@/dictionary/frequency";
 import { MIGAKU_FIELDS } from "@/background/anki-presentation";
-import { formatMigakuWord, formatMigakuSentence, formatMigakuDefinitions } from "@/mining/migaku";
+import { countDistinctKnown, spellingPairsByRank } from "@/core/known-count";
+import { formatMigakuFields, formatMigakuSentence, senseLabel } from "@/mining/migaku";
 
 export const hash = (data) => createHash("sha256").update(data).digest("hex");
 const data = (path) => readFileSync("public/" + path, "utf8");
 const expressions = buildExpressionIndex(JSON.parse(data(EXPRESSION_LIST_PATH)).entries);
 const anime = parseVideoFrequencyList(data(ANIME_FREQUENCY_PATH), "anime");
 export async function* packs() {
-  const cache = "node_modules/.cache/subjap/";
+  const cache = process.env.SUBJAP_JMDICT_CACHE ?? "node_modules/.cache/subjap/";
   mkdirSync(cache, { recursive: true });
   for (const { id, url } of JMDICT_PACKS) {
-    const file = cache + decodeURIComponent(url.split("/").at(-1));
+    const file = join(cache, decodeURIComponent(url.split("/").at(-1)));
     let bytes;
     if (existsSync(file)) bytes = readFileSync(file);
     else {
@@ -117,23 +119,7 @@ async function describe(token) {
   };
 }
 
-// Same spelling pairs as background/known-count, without opening Dexie.
-const jpdb = new Map(parseFrequencyList(data(SUBTITLE_FREQUENCY_PATH)).map((e) => [e.key, e]));
-function countKnown(db) {
-  const identities = new Set();
-  for (const { key, status } of db.values()) {
-    if (status !== "known") continue;
-    const entry = jpdb.get(key);
-    const kana = Object.keys(entry?.readings ?? {}).find(
-      (k) =>
-        entry.readings[k] === entry.rank &&
-        !jpdb.get(k)?.readings &&
-        jpdb.get(k)?.rank === entry.rank,
-    );
-    identities.add(kana ?? key);
-  }
-  return identities.size;
-}
+const pairs = spellingPairsByRank(parseFrequencyList(data(SUBTITLE_FREQUENCY_PATH)));
 
 // One isolated vocabulary per scenario.
 export function session({ states = [], cards = [], unset }) {
@@ -159,7 +145,7 @@ export function session({ states = [], cards = [], unset }) {
   const notes = new Map();
   for (const key of cards) notes.set(key, { key, noteCount: (notes.get(key)?.noteCount ?? 0) + 1 });
   function batch(tokens) {
-    const request = cache.batch(tokens);
+    const request = cache.batch(tokens.flatMap(token => [token, ...expressionWords(token)]));
     request.apply(request.items.map(({ key, aliases = [] }) => {
       const candidates = lexicalKeyCandidates(key, ...aliases);
       return resolveWordMetadata({ key, candidates }, db, notes, new Set());
@@ -186,7 +172,8 @@ export function session({ states = [], cards = [], unset }) {
       cache.clear();
       batch(tokens);
     }
-    const count = countKnown(db);
+    const known = [...db.values()].filter(state => state.status === "known");
+    const count = countDistinctKnown(known.map(state => state.key), pairs);
     const thresholds = frequencyThresholds(count, options.selectivity);
     const flags = markParentheticalTokens(tokens);
     const spans = tokens.map((token, i) => {
@@ -203,12 +190,14 @@ export function session({ states = [], cards = [], unset }) {
         });
       }
       const frequencyRanks = ranks.get(term) ?? {};
-      return { token, key, ankiNoteCount, wordState, frequencyRanks, isParenthetical: flags[i] };
+      const words = expressionWords(token);
+      const expressionWordsKnown = words.length > 0 && words.every(word => {
+        const status = cache.state(word, text)?.status;
+        return status === "known" || status === "ignored";
+      });
+      return { token, key, ankiNoteCount, wordState, frequencyRanks, expressionWordsKnown, isParenthetical: flags[i] };
     });
-    const hints = spans.map((s) =>
-      s.isParenthetical || isNonLexicalToken(s.token) ? null : getFrequencyHighlight(s, thresholds),
-    );
-    const mine = isSingleMiningCandidate(hints);
+    const { highlights: hints, canMine: mine } = cueHighlights(spans, thresholds);
     const colors = hints.map((hint) => {
       if (!hint) return null;
       if (hint === "known" || hint === "ignored") return "blanc";
@@ -221,17 +210,13 @@ export function session({ states = [], cards = [], unset }) {
     const { surface, parts, form, reading, base, head, term, grammar, senses } =
       await describe(target);
     // Default selection of the mining modal, without media or side effects.
-    const first = senses.find((g) => g.length) ?? [];
-    const label = first
-      .slice(0, 3)
-      .concat(first.length > 3 ? ["…"] : [])
-      .join(" · ");
+    const first = senses[0] ?? [];
     const fields = {
       ...Object.fromEntries(MIGAKU_FIELDS.map((k) => [k, ""])),
-      Mot: formatMigakuWord(form, base),
-      Lecture: base,
-      Phrase: formatMigakuSentence({ spans }, span),
-      Définitions: formatMigakuDefinitions(label ? [label] : []),
+      ...formatMigakuFields({
+        word: form, reading: base, phrase: formatMigakuSentence({ spans }, span),
+        definitions: first.length ? [senseLabel(first)] : [],
+      }),
     };
     return {
       text,
@@ -282,4 +267,23 @@ export function session({ states = [], cards = [], unset }) {
       },
     };
   };
+}
+
+export async function observations(cases, settings, pack) {
+  const rows = [];
+  for (const mode of ["froid", "direct", "inverse"]) {
+    const sessions = new Map();
+    // First visits exercise order effects. Replay singleton sessions too.
+    for (const c of mode === "inverse" ? [...cases].reverse() : cases) {
+      const name = mode === "froid" ? c.id : c.session;
+      if (!sessions.has(name)) sessions.set(name, { profile: c.profile, run: session(c.profile) });
+      const current = sessions.get(name);
+      assert.deepEqual(current.profile, c.profile);
+      if (mode !== "froid" && cases.filter((other) => other.session === name).length === 1)
+        await current.run(c, settings);
+      const result = await current.run(c, settings);
+      rows.push({ pack, mode, id: c.id, raw: c.raw, start: c.start, ...result });
+    }
+  }
+  return rows;
 }

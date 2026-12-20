@@ -38,18 +38,13 @@ import {
 } from "./sentence-explanation";
 import { findWordExplanation, formatWordExplanation, type WordExplanation } from "./word-explanation";
 import {
-  escapeAnkiHtml,
-  formatMigakuDefinitions,
-  formatMigakuNotes,
+  formatMigakuFields,
   formatMigakuSentence,
-  formatMigakuWord,
+  senseLabel,
 } from "./migaku";
 import type { VideoAudioCapture } from "./audio-capture";
 
 const MODAL_ID = "subjap-mining-modal";
-
-/** Translations shown per dictionary sense: the card stays a reminder, not a dictionary page. */
-const MAX_SENSE_GLOSSES = 3;
 
 type CaptureStatus = "pending" | "ready" | "unavailable";
 
@@ -134,13 +129,6 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-/** "a · b · c · …": the ellipsis tells the sense has more translations than shown. */
-function senseLabel(glosses: string[]): string {
-  const shown = glosses.slice(0, MAX_SENSE_GLOSSES);
-  if (glosses.length > MAX_SENSE_GLOSSES) shown.push("…");
-  return shown.join(" · ");
 }
 
 function selectedSenses(state: MiningState): string[][] {
@@ -1312,19 +1300,10 @@ export class MiningModal {
         const { deckName } = await sendMessage("anki:setup", {});
         await sendMessage("anki:addNote", {
           deckName,
-          fields: {
-            Mot: formatMigakuWord(targetWord, targetReading),
-            // Anki renders fields as HTML and runs their scripts: the reading
-            // and the translation (text from the site's subtitles) are escaped.
-            Lecture: escapeAnkiHtml(targetReading),
-            Phrase: phrase,
-            Traduction: escapeAnkiHtml(state.translationText.trim()),
-            Définitions: formatMigakuDefinitions(editedDefinitions),
-            Notes: formatMigakuNotes(notes),
-            Image: "",
-            AudioMot: "",
-            AudioPhrase: "",
-          },
+          fields: formatMigakuFields({
+            word: targetWord, reading: targetReading, phrase, definitions: editedDefinitions,
+            translation: state.translationText.trim(), notes,
+          }),
           audioPhraseDataUrl: phraseAudioDataUrl ?? undefined,
           imageDataUrl: state.screenshotDataUrl ?? undefined,
           tags: ["subjap", episodeContext.platform],

@@ -173,3 +173,21 @@ export function getFrequencyHighlight(
   const status = subtitleStatus(span);
   return status === "unknown" ? rankHighlight(span.frequencyRanks, thresholds) : status;
 }
+
+export function expressionWords(token: Token): Token[] {
+  const words = token.expressionWords?.filter(
+    word => !isNonLexicalToken(word) && !isFunctionWordToken(word) && !word.grammarOnly,
+  );
+  return words && words.length >= 2 ? words : [];
+}
+
+/** Decide i+1 for the entire cue before rendering any individual word. */
+export function cueHighlights(spans: SpanToken[], thresholds: FrequencyThresholds) {
+  const highlights = spans.map(span =>
+    span.isParenthetical || isNonLexicalToken(span.token) ? null : getFrequencyHighlight(span, thresholds),
+  );
+  return {
+    highlights,
+    canMine: !spans.some(span => span.isPending) && isSingleMiningCandidate(highlights),
+  };
+}

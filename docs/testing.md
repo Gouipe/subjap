@@ -11,17 +11,29 @@ npm.cmd run build
 Les tests Vitest sont à côté des modules (`src/**/*.test.ts`). `npm run build`
 vérifie aussi le bundle du bridge Netflix (`scripts/verify-netflix-bridge.mjs`).
 
-## Statuts du vocabulaire
+## Contrôle pédagogique avant commit
 
 Activer le contrôle dans chaque nouveau clone avec `git config --local core.hooksPath .githooks`
-(après vérification des hooks locaux existants). Avant un commit de code,
-le hook vérifie une copie temporaire des fichiers préparés dans Git. Il lance
-`npm.cmd run test:statuts -- --staged` sur Windows et bloque le commit en cas
-d’échec. Sans hook, lancer la commande avant de committer. Le contrôle utilise
-UniDic, le cache du lecteur et les décisions du service worker sur des états
-fictifs, sans accès au navigateur, à Anki ou au profil personnel.
-Les attentes décrivent la décision pédagogique. Examiner tout écart avant
-de les modifier.
+(après vérification des hooks locaux existants). Le hook ignore les commits de
+documentation. Pour les autres, il lance `npm.cmd run test:pedagogie -- --staged`
+sur une copie temporaire de l’index Git et bloque le commit en cas d’échec.
+La commande sans `--staged` vérifie les fichiers de travail. La commande
+`npm.cmd run test:statuts` reste disponible pour le sous-ensemble rapide.
+
+Le contrôle inclut les tests de statut et de rapprochement Anki ainsi que
+[le parcours intégré](../scripts/pedagogie/chain.test.mjs). Il compare le
+découpage, la fiche, le suivi, les fréquences, la décision i+1 et les champs
+Migaku à la [référence versionnée](benchmark-pedagogique.md), à froid et dans les deux
+ordres de visite. Il vérifie également la même phrase avec six profils fictifs.
+Les deux archives JMdict sont téléchargées si absentes et réutilisées depuis
+`node_modules/.cache/subjap/`, y compris depuis la copie temporaire.
+Les phrases et la table Conversation sont synthétiques. Le contrôle ne lance
+aucun navigateur et ne contacte ni le profil de l’apprenant ni Anki.
+
+La comparaison est stricte. Même une amélioration voulue peut modifier une
+sortie de référence. Inspecter le triplet pack, mode, cas dans le diff Vitest,
+puis lancer `npm.cmd run benchmark:pedagogique` pour examiner le rapport avant
+de décider si la référence doit évoluer. Le hook ne la réécrit jamais.
 
 ## Corpus de découpage
 

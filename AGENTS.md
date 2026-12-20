@@ -15,7 +15,7 @@
 - Lire les documents pertinents dans `docs/` en commençant par `architecture.md`. Pour l’interface, l’overlay, le mining ou les cartes Anki, lire aussi `PRODUCT.md` et `DESIGN.md`. Documenter uniquement les changements durables.
 - Sous Windows, utiliser `npm.cmd` et `npx.cmd`. Commandes locales et Chrome disponibles selon la session. Utiliser un worktree pour les travaux longs, risqués ou parallèles. Préserver les modifications existantes.
 - Sauf demande explicite, ne créer ni lancer de tests hors des cas suivants. **Aucune automatisation du navigateur sans demande explicite.**
-  - Avant chaque commit de code, exécuter `npm.cmd run test:statuts` et corriger toute régression avant le commit. Le hook versionné `.githooks/pre-commit` le fait automatiquement si activé (voir `docs/testing.md`). Couvrir les nouveaux cas avec des données fictives.
+  - Avant chaque commit de code, exécuter `npm.cmd run test:pedagogie` (statuts et chaîne du sous-titre à la carte) et corriger toute régression avant le commit. Le hook versionné `.githooks/pre-commit` le fait automatiquement si activé (voir `docs/testing.md`). Couvrir les nouveaux cas avec des données fictives. Revoir les écarts pédagogiques avant toute mise à jour de la référence.
   - Tokenisation, recherche dictionnaire ou rang de fréquence : adapter les tests unitaires existants, couvrir les nouvelles règles et lancer `npm.cmd test`.
   - Tokenisation (expressions comprises) : ajouter les phrases à `src/tokenizer/segmentation-corpus.txt` et lancer `npm.cmd test -- segmentation`.
   - Fréquence : ajouter les mots à `src/dictionary/frequency-corpus.txt` et lancer `npm.cmd test -- frequency-corpus`. Voir `docs/testing.md`.

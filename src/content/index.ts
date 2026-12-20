@@ -29,7 +29,7 @@ import { dictionaryReadingForToken } from "@/dictionary/match";
 import { eligibleNoun, resolveEnglishReading } from "@/dictionary/english-reading";
 import { CueReadings } from "@/dictionary/cue-readings";
 import { lookupTokenReadings, type ReadingChoice } from "@/dictionary/token-lookup";
-import { CONVERSATION_STATUS_KEY, isFunctionWordToken, isNonLexicalToken } from "@/core/frequency";
+import { CONVERSATION_STATUS_KEY, expressionWords } from "@/core/frequency";
 import { politeFormula } from "@/core/polite-formulas";
 import { honorificBaseReading } from "@/core/honorifics";
 import { frequencyTerm } from "@/core/frequency-term";
@@ -935,13 +935,6 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   markPainted();
   console.log(`[SubJap] render: shown ${enriched.rendered.length} cue(s)`);
   prefetchUpcomingCues(japaneseCues, readyTokenizer, revision);
-}
-
-function expressionWords(token: Token): Token[] {
-  const words = token.expressionWords?.filter(
-    word => !isNonLexicalToken(word) && !isFunctionWordToken(word) && !word.grammarOnly,
-  );
-  return words && words.length >= 2 ? words : [];
 }
 
 let vocabularyIndex: Promise<VocabularyIndex | undefined> | undefined;

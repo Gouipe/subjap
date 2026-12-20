@@ -46,3 +46,35 @@ export function formatMigakuDefinitions(definitions: string[]): string {
 export function formatMigakuNotes(text: string): string {
   return escapeAnkiHtml(text).replace(/\r?\n/gu, "<br>");
 }
+
+/** Translations shown per dictionary sense: the card stays a reminder, not a dictionary page. */
+const MAX_SENSE_GLOSSES = 3;
+
+/** "a · b · c · …": the ellipsis tells the sense has more translations than shown. */
+export function senseLabel(glosses: string[]): string {
+  const shown = glosses.slice(0, MAX_SENSE_GLOSSES);
+  if (glosses.length > MAX_SENSE_GLOSSES) shown.push("…");
+  return shown.join(" · ");
+}
+
+/** Anki interprets fields as HTML. Only the already formatted phrase is HTML here. */
+export function formatMigakuFields(input: {
+  word: string;
+  reading: string;
+  phrase: string;
+  definitions: string[];
+  translation?: string;
+  notes?: string;
+}) {
+  return {
+    Mot: formatMigakuWord(input.word, input.reading),
+    Lecture: escapeAnkiHtml(input.reading),
+    Phrase: input.phrase,
+    Traduction: escapeAnkiHtml(input.translation ?? ""),
+    Définitions: formatMigakuDefinitions(input.definitions),
+    Notes: formatMigakuNotes(input.notes ?? ""),
+    Image: "",
+    AudioMot: "",
+    AudioPhrase: "",
+  };
+}

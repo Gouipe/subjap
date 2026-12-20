@@ -14,6 +14,7 @@
     "expressions:update": "node scripts/update-expression-data.mjs",
     "benchmark:unidic": "node scripts/benchmark-unidic.mjs",
     "test": "vitest run",
+    "test:pedagogie": "node scripts/check-word-states.mjs --chain",
     "test:statuts": "node scripts/check-word-states.mjs",
     "test:watch": "vitest",
     "test:fixture": "vite --host 127.0.0.1",
