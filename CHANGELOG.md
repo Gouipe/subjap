@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-20
+
+### Fonctionnalités
+
+- `Shift + S` rejoue la réplique à 0,85×. `S` garde la vitesse habituelle et le ralenti automatique disparaît.
+
 ## 2026-12-19
 
 ### Fonctionnalités

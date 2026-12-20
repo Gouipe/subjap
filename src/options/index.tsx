@@ -49,7 +49,6 @@ import { getJimakuApiKey, saveJimakuApiKey } from "@/subtitles/jimaku";
 import { getOpenSubtitlesApiKey, saveOpenSubtitlesApiKey } from "@/subtitles/opensubtitles";
 import {
   KNOWN_SENTENCE_CHOICES,
-  SLOW_REPLAY_CHOICES,
   PAUSE_AFTER_HIDDEN_SENTENCE_LABEL,
   PAUSE_MIN_WORDS_HINT,
   PAUSE_MIN_WORDS_LABEL,
@@ -112,6 +111,7 @@ const MOCK_TARGET = "#ff7966";
 const SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
   ["Q", "revenir au sous-titre précédent"],
   ["S", "rejouer le sous-titre courant"],
+  ["Shift + S", `rejouer à ${SLOW_REPLAY_SPEED}`],
   ["D", "aller au sous-titre suivant"],
   ["C", "copier le japonais"],
   ["X", "révéler la traduction masquée"],
@@ -1859,23 +1859,6 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                     </div>
                   </Row>
                 )}
-                <Row
-                  label="Réécoute au ralenti"
-                  hint={`Avec S, la première réécoute reste à votre vitesse habituelle. Le ralenti à ${SLOW_REPLAY_SPEED} commence à la deuxième réécoute de la même réplique.`}
-                >
-                  <select
-                    aria-label="Réécoute au ralenti"
-                    style={s.select}
-                    value={options.slowReplay}
-                    onChange={({ target: { value } }) =>
-                      void updateOptions({ slowReplay: value === "off" || value === "alternate" ? value : "second" })
-                    }
-                  >
-                    {SLOW_REPLAY_CHOICES.map((choice) => (
-                      <option key={choice.value} value={choice.value}>{choice.label}</option>
-                    ))}
-                  </select>
-                </Row>
               </>
             )}
           </Section>

@@ -1,5 +1,5 @@
 import { SLOW_REPLAY_RATE, SLOW_REPLAY_SPEED } from "@/core/options";
-import type { OverlayOptions, PlatformAdapter, SubtitleCue } from "@/core/types";
+import type { PlatformAdapter, SubtitleCue } from "@/core/types";
 import { normalizeCueText } from "@/subtitles";
 import { primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
 
@@ -19,7 +19,6 @@ export class CueNavigator {
   private lastRememberedCues: SubtitleCue[] | null = null;
 
   private replayKey: string | null = null;
-  private replayCount = 0;
   private stopSlowReplay: (() => void) | null = null;
 
   get pendingCue(): SubtitleCue | null {
@@ -29,24 +28,20 @@ export class CueNavigator {
   resetReplays(): void {
     this.stopSlowReplay?.();
     this.replayKey = null;
-    this.replayCount = 0;
   }
 
   replayAccepted(
     cue: SubtitleCue,
     video: HTMLVideoElement,
-    mode: OverlayOptions["slowReplay"],
+    slow: boolean,
     isHolding: () => boolean,
   ): void {
     this.stopSlowReplay?.();
-    const key = subtitleCueKey(cue);
-    this.replayCount = key === this.replayKey ? this.replayCount + 1 : 1;
-    this.replayKey = key;
-    const slow = mode === "alternate" ? this.replayCount % 2 === 0 : mode === "second" && this.replayCount === 2;
     if (!slow || cue.endConfirmed === false || !(cue.end > cue.start)) return;
 
     const originalRate = video.playbackRate;
     if (originalRate <= SLOW_REPLAY_RATE) return;
+    this.replayKey = subtitleCueKey(cue);
     video.playbackRate = SLOW_REPLAY_RATE;
     const doc = video.ownerDocument;
     const badge = shortcutFeedback(doc);
@@ -60,6 +55,7 @@ export class CueNavigator {
       video.removeEventListener("ended", stop);
       badge.remove();
       this.stopSlowReplay = null;
+      this.replayKey = null;
       // A manual speed change takes precedence.
       if (video.playbackRate === SLOW_REPLAY_RATE) video.playbackRate = originalRate;
     };
@@ -426,7 +422,6 @@ export function installPlaybackShortcuts(
   navigator: CueNavigator,
   /** A pause SubJap made itself: navigating resumes playback. */
   resumeWhenPaused: () => boolean = () => false,
-  slowReplay: () => OverlayOptions["slowReplay"] = () => "second",
 ): () => void {
   let removed = false;
   let seekQueue: Promise<void> = Promise.resolve();
@@ -454,6 +449,7 @@ export function installPlaybackShortcuts(
     const seekTime = navigator.getSeekTime(action, pressedAt);
     if (seekTime === null) return;
     const replay = action === "current" ? navigator.pendingCue : null;
+    const slow = event.shiftKey;
     const sessionId = adapter.getNavigationSessionId?.();
     const runSeek = async (): Promise<void> => {
       if (removed || sessionId !== adapter.getNavigationSessionId?.()) return;
@@ -463,7 +459,7 @@ export function installPlaybackShortcuts(
         if (removed || sessionId !== adapter.getNavigationSessionId?.()) return;
         if (accepted) {
           const video = adapter.getVideoElement?.();
-          if (replay && video) navigator.replayAccepted(replay, video, slowReplay(), resumeWhenPaused);
+          if (replay && video) navigator.replayAccepted(replay, video, slow, resumeWhenPaused);
           else navigator.resetReplays();
           return;
         }

@@ -58,7 +58,6 @@ import {
 } from "@/subtitles/opensubtitles";
 import {
   KNOWN_SENTENCE_CHOICES,
-  SLOW_REPLAY_CHOICES,
   PAUSE_AFTER_HIDDEN_SENTENCE_LABEL,
   PAUSE_MIN_WORDS_HINT,
   PAUSE_MIN_WORDS_LABEL,
@@ -77,7 +76,7 @@ interface DictStatus {
   installed: boolean;
 }
 
-type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana" | "miningSelectivity" | "slowReplay">;
+type DisplayOptions = Pick<OverlayOptions, "subtitleScale" | "showFurigana" | "miningSelectivity">;
 
 const SUBTITLE_SCALE_STEP = 10;
 /** Below this many known words, the popup points to the known-word triage. */
@@ -129,6 +128,7 @@ const WORD_COLOR_GUIDE = [
 const SHORTCUT_GUIDE = [
   { key: "Q", action: "Revenir au sous-titre précédent" },
   { key: "S", action: "Rejouer le sous-titre courant" },
+  { key: "Shift + S", action: `Rejouer à ${SLOW_REPLAY_SPEED}` },
   { key: "D", action: "Aller au sous-titre suivant" },
   { key: "C", action: "Copier le japonais affiché" },
   { key: "X", action: "Révéler le sous-titre masqué" },
@@ -384,7 +384,6 @@ const Popup: React.FC = () => {
     setPauseMinMeaningfulWords(optionsResult.pauseMinMeaningfulWords);
     setSecondarySubtitleLanguage(optionsResult.secondarySubtitleLanguage);
     setDisplay({
-      slowReplay: optionsResult.slowReplay,
       subtitleScale: optionsResult.subtitleScale,
       showFurigana: optionsResult.showFurigana,
       miningSelectivity: optionsResult.miningSelectivity,
@@ -1089,27 +1088,6 @@ const Popup: React.FC = () => {
             </div>
           </div>
         )}
-        {display && (
-          <label style={{ ...styles.cardRow, ...styles.cardRowDivided }}>
-            <span style={styles.replayLabel}>
-              Ralenti {SLOW_REPLAY_SPEED}
-              <kbd style={{ ...styles.guideKey, boxSizing: "border-box" }}>S</kbd>
-            </span>
-            <select
-              style={styles.select}
-              aria-label={`Réécoute au ralenti à ${SLOW_REPLAY_SPEED} avec S`}
-              value={display.slowReplay}
-              disabled={savingSubtitlePreference}
-              onChange={(event) =>
-                void updateDisplay({ slowReplay: event.target.value as OverlayOptions["slowReplay"] })
-              }
-            >
-              {SLOW_REPLAY_CHOICES.map((choice) => (
-                <option key={choice.value} value={choice.value}>{choice.label}</option>
-              ))}
-            </select>
-          </label>
-        )}
       </div>
 
       <h2 style={styles.groupLabel}>Sous-titres</h2>
@@ -1562,8 +1540,7 @@ const Popup: React.FC = () => {
               </dd>
               <dt style={styles.guideTerm}>Réécoute au ralenti</dt>
               <dd style={styles.guideDefinition}>
-                S rejoue la réplique à la vitesse habituelle, puis à {SLOW_REPLAY_SPEED} selon le réglage.
-                « Une fois sur deux » ralentit les réécoutes paires (2, 4, 6…).
+                Shift + S ralentit la réplique en cours. La vitesse habituelle revient à la fin de la réplique ou dès que vous appuyez sur S.
               </dd>
               <dt style={styles.guideTerm}>YouTube</dt>
               <dd style={styles.guideDefinition}>
@@ -1809,12 +1786,6 @@ const styles: Record<string, React.CSSProperties> = {
     fontSize: 15,
     lineHeight: "18px",
     fontWeight: 600,
-  },
-  replayLabel: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 7,
-    whiteSpace: "nowrap",
   },
   card: {
     border: "1px solid var(--sj-hairline)",

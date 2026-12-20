@@ -45,7 +45,6 @@ export const DEFAULT_OPTIONS: OverlayOptions = {
   showFurigana: true,
   secondarySubtitleLanguage: "fr",
   knownSentenceSubtitles: "show",
-  slowReplay: "second",
   pauseAfterHiddenSentence: false,
   pauseMinMeaningfulWords: 3,
   markYoungWords: true,
@@ -81,9 +80,6 @@ export function sanitizeOptions(
   }
   if (typeof raw.showFurigana === "boolean") {
     out.showFurigana = raw.showFurigana;
-  }
-  if (raw.slowReplay === "off" || raw.slowReplay === "second" || raw.slowReplay === "alternate") {
-    out.slowReplay = raw.slowReplay;
   }
   if (typeof raw.pauseAfterHiddenSentence === "boolean") {
     out.pauseAfterHiddenSentence = raw.pauseAfterHiddenSentence;
