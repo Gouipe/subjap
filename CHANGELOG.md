@@ -9,7 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- `Shift + S` rejoue la réplique à 0,85×. `S` garde la vitesse habituelle et le ralenti automatique disparaît.
+- `S` rejoue désormais toujours à vitesse habituelle. Pour réécouter au ralenti (0,85×), appuyez sur `Shift + S`.
 
 ## 2026-12-19
 
