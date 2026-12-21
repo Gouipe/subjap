@@ -9,7 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
-- Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji. Dans 願いがかなった, SubJap reconnaît désormais 叶う.
+- Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji.
 
 ## 2026-12-20
 

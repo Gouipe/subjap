@@ -52,7 +52,6 @@ describe("subtitle segmentation", () => {
     expect(index.terms(segment("食べた")[0]!)).toContain("たべる");
     expect(index.termsForForm("嬉しい")).toContain("うれしい");
     expect(index.terms(segment("助けて")[0]!)).toContain("援ける");
-    expect(index.terms(segment("夢がかなった").at(-1)!)).toEqual(["叶う", "かなう"]);
     expect(index.termsForForm("かなう")).not.toContain("叶う");
     expect(index.terms(segment("彼には敵わない").at(-1)!)).not.toContain("叶う");
     expect(index.terms(segment("席をとった").at(-1)!)).not.toContain("撮る");

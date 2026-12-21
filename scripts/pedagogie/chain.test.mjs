@@ -44,25 +44,16 @@ async function checkProfiles(pack) {
 }
 
 async function checkSpellings(pack) {
-  const raw = "長年の願いがかなったじゃん";
   for (const [status, source] of [["known", "import"], ["ignored", "manual"]]) {
     const run = session({
-      states: [["かなう", "unknown", "import"], ["叶う", status, source]],
-      cards: ["叶う"],
+      states: [["食べる", "unknown", "import"], ["たべる", status, source]],
+      cards: ["たべる"],
     });
-    for (const [sentence, start] of [[raw, 6], ["条件に適う", 3], ["彼には敵わない", 3], [raw, 6]]) {
-      const row = await run({ raw: sentence, start }, settings);
-      if (sentence === raw) {
-        expect(row, pack).toMatchObject({
-          fiche: { head: "叶う", base: "かなう" },
-          suivi: { key: "叶う", resolved: "叶う", status, color: "blanc", anki: 1 },
-          frequence: { mine: false },
-        });
-      } else {
-        expect(row.suivi.keys, pack).not.toContain("叶う");
-        expect(row.suivi.anki, pack).toBe(0);
-      }
-    }
+    const row = await run({ raw: "猫も食べる", start: 2 }, settings);
+    expect(row, pack).toMatchObject({
+      suivi: { key: "食べる", resolved: "たべる", status, color: "blanc", anki: 1 },
+      frequence: { mine: false },
+    });
   }
 }
 

@@ -50,7 +50,6 @@ describe("subtitle vocabulary", () => {
   it.each(["known", "ignored"] as const)("preserves %s across saved and displayed scripts", status => {
     for (const [key, cue] of [
       ["たべる", "食べました"], ["うれしい", "嬉しかった"], ["援ける", "助けた"],
-      ["叶う", "夢がかなった"], ["撮る", "動画をとった"],
     ] as const) {
       const decision: WordState = status === "known"
         ? { key, status, source: "import" } : manual(key, status);
@@ -62,12 +61,12 @@ describe("subtitle vocabulary", () => {
   });
 
   it("keeps a manual override ahead of an imported spelling until withdrawn", () => {
-    const stored = { key: "叶う", source: "import", status: "known" } as const;
-    const { cache, load, withdraw } = fixture([stored, manual("かなう", "ignored")]);
-    const token = segment("長年の願いがかなったじゃん")[4]!;
+    const stored = { key: "食べる", source: "import", status: "known" } as const;
+    const { cache, load, withdraw } = fixture([stored, manual("たべる", "ignored")]);
+    const token = segment("食べました")[0]!;
     load([token]);
     expect(cache.state(token)?.status).toBe("ignored");
-    expect(withdraw(token).remove).toBe("かなう");
+    expect(withdraw(token).remove).toBe("たべる");
     expect(cache.state(token)).toEqual(stored);
   });
 

@@ -38,7 +38,7 @@ Quatre contrôles complètent ce parcours avant chaque commit de code.
   l’expression et le blanc hérité de ses composants.
 - Le contrôle des graphies part aussi d’une autre écriture que celle de
   la réplique, avec un import contradictoire et une carte existante pour
-  叶う. Il vérifie le retrait manuel et la séparation des homophones.
+  食べる. Il vérifie le retrait manuel et la séparation des homophones.
   Après régénération, `npm.cmd test -- segmentation` vérifie en plus chaque
   graphie de chaque groupe de verbes et d’adjectifs dans les deux sens.
 - [Tri et compteur](../src/background/known-triage.test.ts) utilise Dexie avec
