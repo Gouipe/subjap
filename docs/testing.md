@@ -27,7 +27,7 @@ découpage, la fiche, le suivi, les fréquences, la décision i+1 et les champs
 Migaku à la [référence versionnée](benchmark-pedagogique.md), à froid et dans les deux
 ordres de visite. Les six profils de départ restent vérifiés sur la même phrase.
 
-Trois contrôles complètent ce parcours avant chaque commit de code.
+Quatre contrôles complètent ce parcours avant chaque commit de code.
 
 - [Acquis](../benchmarks/acquis.txt) conserve les 190 phrases et 408 unités de
   la version 8122e29. Chaque ancienne clé non vide est essayée séparément comme
@@ -36,6 +36,11 @@ Trois contrôles complètent ce parcours avant chaque commit de code.
   de fusion ou scission voulue, garder un cas explicite vérifiant le sort des
   anciennes clés et des composants. Le contrôle distingue le statut propre de
   l’expression et le blanc hérité de ses composants.
+- Le contrôle des graphies part aussi d’une autre écriture que celle de
+  la réplique, avec un import contradictoire et une carte existante pour
+  叶う. Il vérifie le retrait manuel et la séparation des homophones.
+  Après régénération, `npm.cmd test -- segmentation` vérifie en plus chaque
+  graphie de chaque groupe de verbes et d’adjectifs dans les deux sens.
 - [Tri et compteur](../src/background/known-triage.test.ts) utilise Dexie avec
   IndexedDB en mémoire. Le parcours va de la sélection dans les options aux
   statuts relus dans les phrases. Il contrôle les homophones, les graphies

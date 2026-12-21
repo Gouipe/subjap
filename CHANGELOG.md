@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-21
+
+### Corrections
+
+- Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji. Dans 願いがかなった, SubJap reconnaît désormais 叶う.
+
 ## 2026-12-20
 
 ### Fonctionnalités
@@ -14,7 +20,6 @@ elle serait annoncée à nouveau.
 ### Corrections
 
 - Les homographes gardent leurs propres variantes en mémoire. Retirer « Connu » ou « Ignoré » préserve les autres marquages manuels.
-- Les sous-titres et le tri retrouvent davantage de mots déjà connus ou ignorés quand leur écriture change, comme お前 et おまえ.
 
 ## 2026-12-19
 

@@ -1,4 +1,5 @@
 import { toHiragana } from "@/core/kana";
+import predicates from "@/dictionary/predicate-spellings.json";
 import {
   tokenDictionaryForm, tokenDictionaryReading, tokenStateLookupTerms, tokenVocabularyKey,
   type Token, type Tokenizer,
@@ -12,6 +13,28 @@ function identity(token: Token): string | undefined {
   const reading = tokenDictionaryReading(token);
   if (!reading || !pos || !/^(名詞|代名詞|動詞|形容詞|形状詞|副詞)$/u.test(pos)) return;
   return JSON.stringify([tokenVocabularyKey(token), reading, pos]);
+}
+
+// Generated from full JMdict and UniDic. Only query spellings actually saved.
+const predicatesByReading = new Map(predicates.map(forms => [forms[0]!, forms] as const));
+
+function verifiedForms(token: Token): string[] | undefined {
+  const pos = token.partOfSpeech[0];
+  if (pos !== "動詞" && pos !== "形容詞") return;
+  const forms = predicatesByReading.get(tokenDictionaryReading(token));
+  if (forms?.includes(tokenVocabularyKey(token)) && forms.includes(tokenDictionaryForm(token))) {
+    return forms;
+  }
+}
+
+function preservesKanji(form: string, key: string): boolean {
+  let cursor = 0;
+  for (const kanji of form.match(/\p{Script=Han}/gu) ?? []) {
+    const position = key.indexOf(kanji, cursor);
+    if (position < 0) return false;
+    cursor = position + kanji.length;
+  }
+  return cursor > 0;
 }
 
 export class VocabularyIndex {
@@ -29,15 +52,7 @@ export class VocabularyIndex {
   add(form: string): void {
     const token = this.analyze(form);
     if (!token) return;
-    const key = tokenVocabularyKey(token);
-    if (form === key) return;
-    // Keep distinct kanji distinct even if UniDic uses a common headword.
-    let cursor = 0;
-    for (const kanji of form.match(/\p{Script=Han}/gu) ?? []) {
-      const position = key.indexOf(kanji, cursor);
-      if (position < 0) return;
-      cursor = position + kanji.length;
-    }
+    if (form === tokenVocabularyKey(token)) return;
     const id = identity(token);
     if (!id) return;
     const group = this.groups.get(id) ?? new Set<string>();
@@ -50,10 +65,11 @@ export class VocabularyIndex {
     const id = identity(token);
     const group = id && this.groups.get(id);
     if (group) {
+      const verified = verifiedForms(token);
       for (const form of group) {
-        // A kana-only import can be ambiguous (はし). Require the same
-        // written kana or a kana lemma before extending its reach.
-        if (/\p{Script=Han}/u.test(form) ||
+        // Without JMdict confirmation, keep the kanji in order and
+        // restrict kana-only imports (はし) to the same written kana.
+        if (verified?.includes(form) || preservesKanji(form, tokenVocabularyKey(token)) ||
             toHiragana(form) === toHiragana(tokenDictionaryForm(token)) ||
             toHiragana(form) === toHiragana(tokenVocabularyKey(token))) terms.add(form);
       }

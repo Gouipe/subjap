@@ -31,6 +31,26 @@ function resolveBeforeNaru(tokens: Token[], tokenizer: Tokenizer): Token[] {
   });
 }
 
+// Ambiguous readings cannot enter the global spelling index. Restrict a
+// sense to its local argument and case, before grouping auxiliaries.
+// 願い/夢 as subject: fulfilment, not suitability or competing with someone.
+// 写真/動画 as object: recording, unlike taking an object or reserving a seat.
+const predicateFrames = new Map([
+  ["願いがかなう", "叶う"], ["夢がかなう", "叶う"],
+  ["写真をとる", "撮る"], ["動画をとる", "撮る"],
+]);
+
+function resolvePredicate(verb: Token, i: number, tokens: Token[]): Token {
+  const form = verb.dictionaryForm;
+  if (!form || verb.partOfSpeech[0] !== "動詞" || form !== verb.dictionaryReading ||
+      !/^[ぁ-ゖ]+$/u.test(verb.surface)) return verb;
+  const noun = tokens[i - 2], particle = tokens[i - 1];
+  if (noun?.partOfSpeech[0] !== "名詞" || particle?.partOfSpeech[0] !== "助詞") return verb;
+  const key = predicateFrames.get(noun.surface + particle.surface + form);
+  if (!key || key === verb.canonicalKey) return verb;
+  return { ...verb, canonicalKey: key, lemma: key, lookupTerms: [form, key, verb.surface] };
+}
+
 /** Analyze across visual newlines, then restore exact normalized cue text. */
 export function tokenizeCue(text: string, tokenizer: Tokenizer): Token[] {
   const result: Token[] = [];
@@ -66,7 +86,9 @@ export function tokenizeCue(text: string, tokenizer: Tokenizer): Token[] {
     let analysisStart = 0;
     let sourceCursor = segment.startOffset;
     const raw = analysis ? tokenizer.tokenize(analysis) : [];
-    for (const token of groupTokens(analysis.includes("けな") ? resolveBeforeNaru(raw, tokenizer) : raw)) {
+    const contextual = raw.map(resolvePredicate);
+    const resolved = analysis.includes("けな") ? resolveBeforeNaru(contextual, tokenizer) : contextual;
+    for (const token of groupTokens(resolved)) {
       const restored = restore(token, analysisStart);
       if (restored.startOffset! > sourceCursor) {
         result.push(separator(text.slice(sourceCursor, restored.startOffset), sourceCursor));

@@ -191,6 +191,19 @@ sa propre clé, car sa connaissance ne garantit pas celle du sens de durée.
 La forme かかる continue à consulter 掛かる et かかる. Les décisions déjà
 enregistrées sous 掛かる restent à cette clé.
 
+Pour les verbes et adjectifs en い, le tri et les sous-titres consultent
+aussi les graphies enregistrées qui partagent une entrée et une lecture
+uniques dans JMdict complet. UniDic doit confirmer chaque forme isolée,
+sa catégorie, sa lecture et une même clé. Pour régénérer cette liste après
+mise à jour des dictionnaires, une fois les archives en cache, lancer
+`npx.cmd vite-node --config vitest.config.mts scripts/predicate-spellings.mjs`.
+
+Les lectures ambiguës restent hors de cette liste. Avant le regroupement
+des auxiliaires, `cue.ts` peut préciser le lexème d’un verbe en kana à partir
+du nom et de sa particule. Ainsi 願いがかなった consulte 叶う et かなう,
+sans hériter de 適う ou 敵う. La graphie affichée et les imports restent
+intacts. Le tri d’un mot isolé ne dispose pas de cet indice.
+
 La déduction de politesse se limite aux relations vérifiées dans
 `src/core/polite-formulas.ts`. Le rendu vérifie la fiche, la lecture et
 le contexte de chaque occurrence. Il consulte les graphies de la base

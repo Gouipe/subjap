@@ -47,6 +47,30 @@ function fixture(states: WordState[], card?: string, capacity = 1_000) {
 }
 
 describe("subtitle vocabulary", () => {
+  it.each(["known", "ignored"] as const)("preserves %s across saved and displayed scripts", status => {
+    for (const [key, cue] of [
+      ["たべる", "食べました"], ["うれしい", "嬉しかった"], ["援ける", "助けた"],
+      ["叶う", "夢がかなった"], ["撮る", "動画をとった"],
+    ] as const) {
+      const decision: WordState = status === "known"
+        ? { key, status, source: "import" } : manual(key, status);
+      const { cache, load } = fixture([decision]);
+      const token = segment(cue).at(-1)!;
+      load([token]);
+      expect(cache.state(token), cue).toEqual(decision);
+    }
+  });
+
+  it("keeps a manual override ahead of an imported spelling until withdrawn", () => {
+    const stored = { key: "叶う", source: "import", status: "known" } as const;
+    const { cache, load, withdraw } = fixture([stored, manual("かなう", "ignored")]);
+    const token = segment("長年の願いがかなったじゃん")[4]!;
+    load([token]);
+    expect(cache.state(token)?.status).toBe("ignored");
+    expect(withdraw(token).remove).toBe("かなう");
+    expect(cache.state(token)).toEqual(stored);
+  });
+
   it.each(["known", "ignored"] as const)("preserves %s for explicit corpus identities", status => {
     const examples = readCorpus(corpus, "segmentation-corpus.txt").flatMap(({ text, expected }) => {
       const tokens = segment(text);

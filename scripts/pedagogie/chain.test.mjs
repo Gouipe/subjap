@@ -43,6 +43,29 @@ async function checkProfiles(pack) {
   }
 }
 
+async function checkSpellings(pack) {
+  const raw = "長年の願いがかなったじゃん";
+  for (const [status, source] of [["known", "import"], ["ignored", "manual"]]) {
+    const run = session({
+      states: [["かなう", "unknown", "import"], ["叶う", status, source]],
+      cards: ["叶う"],
+    });
+    for (const [sentence, start] of [[raw, 6], ["条件に適う", 3], ["彼には敵わない", 3], [raw, 6]]) {
+      const row = await run({ raw: sentence, start }, settings);
+      if (sentence === raw) {
+        expect(row, pack).toMatchObject({
+          fiche: { head: "叶う", base: "かなう" },
+          suivi: { key: "叶う", resolved: "叶う", status, color: "blanc", anki: 1 },
+          frequence: { mine: false },
+        });
+      } else {
+        expect(row.suivi.keys, pack).not.toContain("叶う");
+        expect(row.suivi.anki, pack).toBe(0);
+      }
+    }
+  }
+}
+
 async function checkExpressions(pack) {
   const head = "空気を読む";
   const parts = [["空気", "known", "import"], ["読む", "ignored", "manual"]];
@@ -83,6 +106,7 @@ it("preserves the reviewed subtitle-to-card results for both dictionaries and ev
       expected.delete(id);
     }
     await checkProfiles(pack.id);
+    await checkSpellings(pack.id);
     await checkLevels(pack.id, analyses);
     await checkExpressions(pack.id);
   }

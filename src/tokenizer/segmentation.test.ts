@@ -13,6 +13,7 @@ import { frequencyTerm } from "@/core/frequency-term";
 import { formatMigakuSentence } from "@/mining/migaku";
 import { describeUnits, readCorpus, segment, tokenizer } from "./corpus-pipeline";
 import { VocabularyIndex } from "./vocabulary";
+import predicates from "@/dictionary/predicate-spellings.json";
 import { tokenizeCue } from "./cue";
 import { lexicalCandidateAt } from "./lexical-candidate";
 import corpus from "./segmentation-corpus.txt?raw";
@@ -44,6 +45,28 @@ describe("subtitle segmentation", () => {
     expect(index.termsForForm("出掛ける")).not.toContain("出かけた");
     expect(index.termsForForm("行く")).not.toContain("行ける");
   });
+
+  it("retrieves saved predicates across scripts only with lexical evidence", () => {
+    const index = new VocabularyIndex(tokenizer);
+    for (const form of ["たべる", "うれしい", "援ける", "叶う", "敵う", "適う", "撮る"]) index.add(form);
+    expect(index.terms(segment("食べた")[0]!)).toContain("たべる");
+    expect(index.termsForForm("嬉しい")).toContain("うれしい");
+    expect(index.terms(segment("助けて")[0]!)).toContain("援ける");
+    expect(index.terms(segment("夢がかなった").at(-1)!)).toEqual(["叶う", "かなう"]);
+    expect(index.termsForForm("かなう")).not.toContain("叶う");
+    expect(index.terms(segment("彼には敵わない").at(-1)!)).not.toContain("叶う");
+    expect(index.terms(segment("席をとった").at(-1)!)).not.toContain("撮る");
+  });
+
+  it("can retrieve every verified spelling from either script after a dictionary update", () => {
+    const index = new VocabularyIndex(tokenizer);
+    for (const forms of predicates) for (const form of forms) index.add(form);
+    for (const forms of predicates) {
+      for (const form of forms) {
+        expect(index.termsForForm(form), form).toEqual(expect.arrayContaining(forms));
+      }
+    }
+  }, 30_000);
 
   it.each(readCorpus(corpus, "segmentation-corpus.txt"))(
     "$text (line $line)",
