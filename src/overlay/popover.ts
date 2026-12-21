@@ -738,11 +738,14 @@ export class WordPopover {
 
     button.title = "Choisir la lecture pour cette phrase";
     const toggle = (open: boolean) => {
+      // The bottom edge is anchored above the subtitles. Keep the reading
+      // button under the pointer when switching to a shorter list or definition.
+      const height = this.el.getBoundingClientRect().height;
       button.setAttribute("aria-expanded", String(open));
       list.hidden = !open;
       defs.hidden = open;
       content.scrollTop = 0;
-      this.positionNear(anchor);
+      this.positionNear(anchor, height);
       this.updateScrollFade();
     };
     button.setAttribute("aria-expanded", "false");
@@ -773,7 +776,7 @@ export class WordPopover {
     }
   }
 
-  private positionNear(anchor: HTMLElement): void {
+  private positionNear(anchor: HTMLElement, minHeight = 0): void {
     const anchorRect = anchor.getBoundingClientRect();
     const subtitleTop = this.getSubtitleBlockTop(anchor);
 
@@ -784,6 +787,8 @@ export class WordPopover {
       const room = Math.max(MIN_ROOM_HEIGHT, subtitleTop - SUBTITLE_GAP - VIEWPORT_MARGIN);
       this.el.style.maxHeight = `min(${MAX_HEIGHT_VH}vh, ${Math.round(room)}px)`;
     }
+    const ceiling = this.el.style.maxHeight || `min(${MAX_HEIGHT_VH}dvh, calc(100dvh - 16px))`;
+    this.el.style.minHeight = minHeight ? `min(${minHeight}px, ${ceiling})` : "";
 
     const popoverHeight = this.el.offsetHeight || 180;
     const popoverWidth = this.el.offsetWidth || 260;

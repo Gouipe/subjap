@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- La fenêtre de définition reste ouverte sous la souris quand vous affichez les autres lectures du mot.
 - Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji.
 
 ## 2026-12-20
