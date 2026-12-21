@@ -3,7 +3,6 @@
 // ---------------------------------------------------------------------------
 
 import { db, LEXEME_KEY_MIGRATION_SETTING_KEY } from "@/core/db";
-import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { AI_SETTINGS_STORAGE_KEY, AI_UNAVAILABLE_MESSAGE } from "@/core/ai-settings";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
 import { installFullscreenReporter } from "@/core/fullscreen-report";
@@ -20,7 +19,7 @@ import {
   type PageEpisode,
 } from "@/core/episode";
 import { netflixWatchId } from "@/subtitles/local-storage";
-import { canonicalizeLexicalKey, lexicalKeyCandidates } from "@/core/lexical-key";
+import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import { fetchJmdictTgz, JMDICT_DEFAULT_URL, JMDICT_PACKS } from "@/dictionary/jmdict";
 import { entrySpellings, selectDictionaryEntry } from "@/dictionary/match";
 import { lookupExpressions, lookupExpressionSpellings } from "@/dictionary/expression-list";
@@ -33,10 +32,8 @@ import {
 import { markDictionaryLoaded } from "@/onboarding";
 import { fetchNetflixTimedText, isNetflixOrigin } from "./netflix-timed-text";
 import {
-  countAnkiWordPresenceChanges,
   extractAnkiWordPresences,
   extractAnkiWordStates,
-  planImportedStateReconciliation,
 } from "./anki-known";
 import { prepareAiEnrichmentCandidates } from "./ai-enrichment";
 import { countKnownWords } from "./known-count";
@@ -46,8 +43,8 @@ import {
   prepareConversation,
   videoFrequencyRanks,
 } from "./video-frequency";
-import { chooseWordState, planWithdrawal, resolveWordMetadata } from "./word-decisions";
-import { commitKnownTriage, nextKnownTriageBatch, storedSpellings } from "./known-triage";
+import { announceWordStatesChanged, decide, readVocabulary, reconcileImports, storedSpellings, withdraw } from "./vocabulary-store";
+import { commitKnownTriage, nextKnownTriageBatch } from "./known-triage";
 import { registerSelfUpdate } from "./self-update";
 import { queueTriageSync, queueWordSync, registerCloudSync, resetSyncedData, syncStatus } from "./cloud-sync";
 import {
@@ -397,66 +394,34 @@ onMessage("dict:download", async ({ url }) => {
 onMessage("word:spellings", async () => ({ keys: await storedSpellings() }));
 
 // ── word:get ──────────────────────────────────────────────────────────────
-onMessage("word:get", async ({ key, aliases = [] }) => {
-  const keys = lexicalKeyCandidates(key, ...aliases);
-  const [states, ankiWords] = await Promise.all([
-    Promise.all(keys.map((candidate) => db.wordStates.get(candidate))),
-    Promise.all(keys.map((candidate) => db.ankiWords.get(candidate))),
-  ]);
-  const state = chooseWordState(states);
-  const ankiNoteCount = ankiWords.reduce(
-    (total, candidate) => total + (candidate?.noteCount ?? 0),
-    0,
-  );
+onMessage("word:get", async item => {
+  const { state, ankiNoteCount } = (await readVocabulary([item]))[0]!;
   return { state, ankiNoteCount };
 });
 
-// Resolve all words needed by one subtitle in a single MV3 round trip. The
-// individual lexical aliases are flattened into two IndexedDB bulk reads so a
-// new cue never waits on one extension message per token.
-onMessage("word:getBatch", async ({ items }) => {
-  const requests = items.map(({ key, aliases = [] }) => ({
-    key,
-    candidates: lexicalKeyCandidates(key, ...aliases),
-  }));
-  const candidates = [...new Set(requests.flatMap((request) => request.candidates))];
-  const [states, ankiWords, pendingKeys] = await Promise.all([
-    db.wordStates.bulkGet(candidates),
-    db.ankiWords.bulkGet(candidates),
-    db.pendingMines.where("key").anyOf(candidates).keys(),
-  ]);
-  const stateByKey = new Map(candidates.map((candidate, index) => [candidate, states[index]]));
-  const ankiByKey = new Map(candidates.map((candidate, index) => [candidate, ankiWords[index]]));
-  const minedLater = new Set(pendingKeys.map(String));
-
-  return {
-    items: requests.map(request => resolveWordMetadata(request, stateByKey, ankiByKey, minedLater)),
-  };
-});
+onMessage("word:getBatch", async ({ items }) => ({ items: await readVocabulary(items) }));
 
 // ── word:set ──────────────────────────────────────────────────────────────
 
 onMessage("word:set", async (payload) => {
   const key = canonicalizeLexicalKey(payload.key);
-  await db.wordStates.put({
+  await decide([{
     ...payload,
     key,
     ...(payload.source === "manual" ? { updatedAt: Date.now() } : {}),
-  });
+  }]);
   if (payload.source === "manual") queueWordSync([key]);
+  await announceWordStatesChanged();
 });
 
 // ── word:unset ────────────────────────────────────────────────────────────
 onMessage("word:unset", async (payload) => {
-  const keys = lexicalKeyCandidates(payload.key, ...(payload.aliases ?? []));
-  const plan = await db.transaction("rw", db.wordStates, async () => {
-    const change = planWithdrawal(payload, await db.wordStates.bulkGet(keys));
-    if (change.remove) await db.wordStates.delete(change.remove);
-    if (change.put) await db.wordStates.put(change.put);
-    return change;
-  });
+  const plan = await withdraw(payload);
   const changedKey = plan.remove ?? plan.put?.key;
-  if (changedKey) queueWordSync([changedKey]);
+  if (changedKey) {
+    queueWordSync([changedKey]);
+    await announceWordStatesChanged();
+  }
   return { state: plan.state };
 });
 
@@ -464,7 +429,8 @@ onMessage("word:unset", async (payload) => {
 
 onMessage("word:batch", async (payload) => {
   const states = payload.map((state) => ({ ...state, key: canonicalizeLexicalKey(state.key) }));
-  await db.wordStates.bulkPut(states);
+  await decide(states);
+  await announceWordStatesChanged();
   queueWordSync(states.filter((state) => state.source === "manual").map((state) => state.key));
 });
 
@@ -490,10 +456,10 @@ onMessage("knownTriage:batch", async () => {
 }, { extensionPagesOnly: true });
 
 onMessage("knownTriage:commit", async ({ keys, throughRank, readings }) => {
-  await commitKnownTriage(keys, throughRank, readings);
-  queueWordSync(keys.map(canonicalizeLexicalKey).filter(Boolean));
+  const accepted = await commitKnownTriage(keys, throughRank, readings);
+  queueWordSync(accepted);
   queueTriageSync();
-  if (keys.length) await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
+  if (accepted.length) await announceWordStatesChanged();
 }, { extensionPagesOnly: true });
 
 // ── mine:create ───────────────────────────────────────────────────────────
@@ -1066,25 +1032,9 @@ onMessage("anki:syncKnown", async () => {
   const desiredPresences = extractAnkiWordPresences(notes);
   // Read and reconcile atomically so a concurrent manual mark cannot be
   // overwritten by an import planned against an earlier snapshot.
-  const { upserts, removals, presenceChanged } = await db.transaction("rw", db.wordStates, db.ankiWords, async () => {
-    const [current, currentPresences] = await Promise.all([
-      db.wordStates.toArray(),
-      db.ankiWords.toArray(),
-    ]);
-    const { upserts, removals } = planImportedStateReconciliation(current, desired);
-    const presenceChanged = countAnkiWordPresenceChanges(currentPresences, desiredPresences);
-    if (removals.length > 0) await db.wordStates.bulkDelete(removals);
-    if (upserts.length > 0) await db.wordStates.bulkPut(upserts);
-    if (presenceChanged > 0) {
-      await db.ankiWords.clear();
-      if (desiredPresences.length > 0) {
-        await db.ankiWords.bulkPut(desiredPresences);
-      }
-    }
-    return { upserts, removals, presenceChanged };
-  });
+  const { upserts, removals, presenceChanged } = await reconcileImports(desired, desiredPresences);
   if (upserts.length || removals.length || presenceChanged) {
-    await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
+    await announceWordStatesChanged();
   }
   return {
     imported: desired.length,
@@ -1800,7 +1750,7 @@ async function syncRenamedWordKeys(): Promise<void> {
   queueWordSync(keys);
   await db.settings.delete(LEXEME_KEY_MIGRATION_SETTING_KEY);
   // Open subtitles drop their cached states, read under the old keys.
-  await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
+  await announceWordStatesChanged();
 }
 
 void syncRenamedWordKeys().catch((err: unknown) => {

@@ -1,3 +1,4 @@
+import { applySelections } from "./lexical-window";
 import { toHiragana } from "@/core/kana";
 import type { DictionaryEntry, Token } from "@/core/types";
 import { markParentheticalTokens } from "@/subtitles/parenthetical";
@@ -182,11 +183,8 @@ export function arbitrate(tokens: Token[], trace?: (choice: Choice) => void): To
     if (winner) path.set(start, winner);
     gains[start] = winner ? best : gains[start + 1]!;
   }
-  const result: Token[] = [];
-  for (let i = 0; i < tokens.length;) {
-    const choice = path.get(i);
-    result.push(choice ? materialize(tokens, choice) : tokens[i]!);
-    i = choice?.end ?? i + 1;
-  }
-  return result;
+  return applySelections(tokens, start => {
+    const choice = path.get(start);
+    return choice && { end: choice.end, token: materialize(tokens, choice) };
+  });
 }

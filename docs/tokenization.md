@@ -21,6 +21,13 @@ position d'origine ; les espaces restent des séparateurs. Les objets du cache
 ne sont pas modifiés lors de cette restitution. L'ancien `splitIntoSentences()`
 reste disponible pour le découpage de présentation.
 
+La lecture et le contrôle pédagogique utilisent le même [pipeline lexical](../src/tokenizer/pipeline.ts).
+Les locutions, composés et expressions conservent leurs priorités linguistiques.
+[La sélection](../src/tokenizer/lexical-window.ts) vérifie que chaque fusion
+restitue exactement sa portion du texte. Un saut visuel isolé entre deux
+morphèmes reste dans les composants, sans empêcher la recherche de la graphie.
+Un espace et une ligne vide restent des frontières pour les composés et expressions verbales.
+
 Un groupe peut traverser un retour visuel. Ses fragments affichés partagent
 le même token et le même index d'interaction. Le furigana d'un fragment n'est
 affiché que si ses composants complets permettent de lui attribuer une lecture ;
@@ -182,8 +189,9 @@ même lexème (すごい, 凄い, スゴイ) partagent un statut : la recherche 
 leurs formes, si bien qu'un mot importé d'Anki sous l'une d'elles vaut pour
 toutes. L'identité est le lexème UniDic sans la glose qu'il porte parfois
 après un tiret : origine d'un emprunt (テレビ-television → テレビ) ou sens d'un
-homographe (君-代名詞 → 君). Comme 中 (なか, ちゅう), 君 lu きみ ou くん
-partage donc un seul statut.
+homographe (君-代名詞 → 君). Un ancien statut général de 君 vaut pour きみ et くん.
+Lorsqu’une fiche propose plusieurs lectures, une décision manuelle distingue
+désormais la lecture active. Voir [la conservation des décisions](architecture.md#conservation-des-décisions).
 
 Pour le vocabulaire, une exception sépare 架かる, 係る et 罹る de 掛かる
 lorsque la graphie identifie une autre entrée JMdict. 懸かる garde aussi
@@ -237,7 +245,7 @@ Avant les composés, l’arbitre utilise les graphies et lectures JMdict embarqu
 - いくら何でも (2056860) exprime une concession. Un espace après いくら ou 幾ら peut appartenir à cette seule expression. Il reste dans la surface et les composants. La lecture et la clé de graphie l’omettent. Un changement de locuteur sans marque reste ambigu.
 - とは限らない (2070730) porte la négation partielle. La fiche grammaticale laisse le prédicat précédent accessible et ne prend pas le statut de 限る.
 
-Quand une expression contient au moins deux mots lexicaux et que tous sont connus ou ignorés, elle apparaît en blanc et ne bloque ni le repérage i+1 ni le masquage des phrases connues. Les particules et auxiliaires ne comptent pas. Une expression en apprentissage ou en attente de mining garde la phrase visible. La fiche conserve le statut propre à l’expression.
+Quand une expression sans statut propre contient au moins deux mots lexicaux et que tous sont connus ou ignorés, elle apparaît en blanc et ne bloque ni le repérage i+1 ni le masquage des phrases connues. Les particules et auxiliaires ne comptent pas. Une expression explicitement inconnue, en apprentissage ou en attente de mining garde la phrase visible. La fiche conserve le statut propre à l’expression.
 
 ## Sélection dictionnaire
 

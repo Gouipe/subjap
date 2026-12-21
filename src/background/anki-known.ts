@@ -1,3 +1,4 @@
+import { WORD_STATUS_PRIORITY } from "@/vocabulary/decisions";
 import type { AnkiWordPresence, WordState, WordStatus } from "@/core/types";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import { honorificBaseReading, matchesBaseReading } from "@/core/honorifics";
@@ -27,15 +28,7 @@ const TAG_STATUS: Record<string, WordStatus> = {
   LEARNING: "learning",
 };
 
-// IGNORED is an explicit opt-out and must win when notes/tags conflict across
-// decks; otherwise the presence of the same word in Anki can turn it purple.
-// Acquired vocabulary wins over stale UNKNOWN/LEARNING tags in other notes.
-export const WORD_STATUS_PRIORITY: Record<WordStatus, number> = {
-  unknown: 1,
-  learning: 2,
-  known: 3,
-  ignored: 4,
-};
+
 
 /** Normalize Migaku bracket syntax and SubJap/Anki ruby HTML to a lemma key. */
 function cleanAnkiField(value: string): string {

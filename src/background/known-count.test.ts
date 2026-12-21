@@ -9,14 +9,7 @@ const { primaryKeys, toArray } = vi.hoisted(() => ({
 
 vi.mock("@/core/db", () => ({
   db: {
-    wordStates: {
-      where: (index: string) => ({
-        equals: (status: string) => {
-          expect([index, status]).toEqual(["status", "known"]);
-          return { primaryKeys };
-        },
-      }),
-    },
+    wordStates: { toArray: async () => (await primaryKeys()).map(key => ({ key, status: "known", source: "import" })) },
     frequencyEntries: { toArray },
   },
 }));

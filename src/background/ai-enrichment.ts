@@ -1,3 +1,4 @@
+import { scopedReading } from "@/vocabulary/identity";
 import { db } from "@/core/db";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import type { FrequencyEntry } from "@/dictionary/frequency";
@@ -182,11 +183,13 @@ export async function prepareAiEnrichmentCandidates(
   const characters = extractKanji(targetWord);
   if (characters.length === 0) return [];
 
-  const [states, ankiPresences, frequentWords] = await Promise.all([
+  const [stored, ankiPresences, frequentWords] = await Promise.all([
     db.wordStates.toArray(),
     db.ankiWords.toArray(),
     db.frequencyEntries.where("rank").belowOrEqual(MAX_FREQUENT_RANK).sortBy("rank"),
   ]);
+  // The example picker cannot verify the selected reading. Never present a scoped key as a word.
+  const states = stored.filter(state => !scopedReading(state.key));
   const ignored = collectIgnoredWords(states);
   const familiarWords = collectFamiliarWords(
     states,

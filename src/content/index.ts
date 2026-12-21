@@ -13,6 +13,7 @@
 //      (click → definitions, mark known/unknown, mine to Anki).
 // ---------------------------------------------------------------------------
 
+import { vocabularyIdentity } from "@/vocabulary/identity";
 import { NetflixAdapter } from "@/adapters/netflix";
 import { YouTubeAdapter } from "@/adapters/youtube";
 import { forgetVideoSurface, mountVideoSurface } from "@/overlay/mount";
@@ -21,8 +22,7 @@ import { onMessage, sendMessage } from "@/core/messaging";
 import { getOptions, DEFAULT_OPTIONS } from "@/core/options";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
 import { lookupCandidates } from "@/dictionary";
-import { dictionaryCompoundLookupTerms, mergeDictionaryCompounds } from "@/dictionary/compound";
-import { dictionaryExpressionLookupTerms, mergeDictionaryExpressions } from "@/dictionary/expression";
+import { LexicalPipeline } from "@/tokenizer/pipeline";
 import { DICTIONARY_REVISION_STORAGE_KEY } from "@/dictionary/revision";
 import { WORD_STATES_REVISION_STORAGE_KEY } from "@/core/cloud-sync";
 import { dictionaryReadingForToken } from "@/dictionary/match";
@@ -89,7 +89,7 @@ import type { LocalSubtitleRole, SyncSegment } from "@/subtitles/local-storage";
 import { compactSubtitleText, primarySubtitleCue, subtitleCueKey } from "@/subtitles/timeline";
 import { createTokenizer } from "@/tokenizer";
 import { WordStateCache } from "./word-state-cache";
-import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { VocabularyIndex } from "@/vocabulary";
 import { LRUCache } from "@/tokenizer/lru-cache";
 import { japaneseDialogueCue, japaneseDialogueCues } from "@/subtitles/japanese-cleanup";
 import { installFullscreenReporter } from "@/core/fullscreen-report";
@@ -341,6 +341,7 @@ let lastRenderedCues: RenderedCue[] = [];
 /** Mining modal singleton (created on demand, destroyed on video swap). */
 let miningModal: MiningModal | null = null;
 
+const ambiguousReadings = new WeakSet<Token>();
 const chosenReadings = new CueReadings();
 
 /** Global token index → { cue, token } for the currently rendered cues. */
@@ -351,11 +352,11 @@ let wordStates = new WordStateCache();
 /** Includes misses. A change to the installed sources invalidates both. */
 const frequencyRanksByTerm = new LRUCache<string, FrequencyRanks | null>(2_000);
 
-/** Exact dictionary matches are reused when subtitle cues repeat. */
-const dictionaryBySpelling = new LRUCache<string, DictionaryEntry[]>(1_000);
-const DICTIONARY_LOOKUP_BATCH_SIZE = 512;
-/** Bundled expression matches (and misses) for noun + particle + verb candidates. */
-const dictionaryExpressionByTerm = new LRUCache<string, DictionaryEntry[]>(2_000);
+const lexicalPipeline = new LexicalPipeline(
+  async terms => (await sendMessage("dict:lookupBatch", { terms })).entriesByTerm,
+  async terms => (await sendMessage("dict:expressionBatch", { terms })).entriesByTerm,
+  handleRuntimeError,
+);
 
 /** Cached learner vocabulary size used by the frequency colour bands. */
 let knownWordCount = 0;
@@ -493,95 +494,6 @@ async function getFrequencyRanks(
     if (ranks) result.set(token, ranks);
   }
   return result;
-}
-
-/** Nominal compounds (日本語学校), then expressions built on them (空気を読む). */
-async function resolveDictionaryCompounds(
-  cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
-  includeNouns = false,
-): Promise<Array<{ cue: SubtitleCue; tokens: Token[] }>> {
-  return resolveDictionaryExpressions(await resolveNominalCompounds(cues, includeNouns));
-}
-
-async function resolveDictionaryExpressions(
-  cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
-): Promise<Array<{ cue: SubtitleCue; tokens: Token[] }>> {
-  const candidateTerms = [
-    ...new Set(cues.flatMap(({ tokens }) => dictionaryExpressionLookupTerms(tokens))),
-  ];
-  if (candidateTerms.length === 0) return cues;
-  const uncachedTerms = candidateTerms.filter((term) => !dictionaryExpressionByTerm.has(term));
-  if (uncachedTerms.length > 0) {
-    try {
-      for (
-        let offset = 0;
-        offset < uncachedTerms.length;
-        offset += DICTIONARY_LOOKUP_BATCH_SIZE
-      ) {
-        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_LOOKUP_BATCH_SIZE);
-        const response = await sendMessage("dict:expressionBatch", { terms });
-        // The list is bundled: misses are final, unlike an installable pack.
-        for (const term of terms) dictionaryExpressionByTerm.set(term, response.entriesByTerm[term] ?? []);
-      }
-    } catch (err: unknown) {
-      console.warn("[SubJap] dict:expressionBatch failed:", err);
-      handleRuntimeError(err);
-      return cues;
-    }
-  }
-
-  return cues.map(({ cue, tokens }) => {
-    const entriesByTerm: Record<string, DictionaryEntry[]> = {};
-    for (const term of dictionaryExpressionLookupTerms(tokens)) {
-      const entries = dictionaryExpressionByTerm.get(term);
-      if (entries?.length) entriesByTerm[term] = entries;
-    }
-    return { cue, tokens: mergeDictionaryExpressions(tokens, entriesByTerm) };
-  });
-}
-
-async function resolveNominalCompounds(
-  cues: Array<{ cue: SubtitleCue; tokens: Token[] }>,
-  includeNouns: boolean,
-): Promise<Array<{ cue: SubtitleCue; tokens: Token[] }>> {
-  const candidateTerms = [
-    ...new Set(cues.flatMap(({ tokens }) => [
-      ...dictionaryCompoundLookupTerms(tokens),
-      ...(includeNouns ? tokens.filter(eligibleNoun).map(t => t.surface) : []),
-    ])),
-  ];
-  if (candidateTerms.length === 0) return cues;
-
-  const uncachedTerms = candidateTerms.filter((term) => !dictionaryBySpelling.has(term));
-  if (uncachedTerms.length > 0) {
-    try {
-      for (
-        let offset = 0;
-        offset < uncachedTerms.length;
-        offset += DICTIONARY_LOOKUP_BATCH_SIZE
-      ) {
-        const terms = uncachedTerms.slice(offset, offset + DICTIONARY_LOOKUP_BATCH_SIZE);
-        const response = await sendMessage("dict:lookupBatch", { terms });
-        for (const term of terms) {
-          const entries = response.entriesByTerm[term] ?? [];
-          if (entries.length > 0) dictionaryBySpelling.set(term, entries);
-        }
-      }
-    } catch (err: unknown) {
-      console.warn("[SubJap] dict:lookupBatch for compounds failed:", err);
-      handleRuntimeError(err);
-      return cues;
-    }
-  }
-
-  return cues.map(({ cue, tokens }) => {
-    const entriesByTerm: Record<string, DictionaryEntry[]> = {};
-    for (const term of dictionaryCompoundLookupTerms(tokens)) {
-      const entries = dictionaryBySpelling.get(term);
-      if (entries) entriesByTerm[term] = entries;
-    }
-    return { cue, tokens: mergeDictionaryCompounds(tokens, entriesByTerm) };
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -807,25 +719,11 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
       const spans: SpanToken[] = tokens.map((token, tokenIndex) => {
         const index = globalIndex++;
         registry.set(index, { cue, token });
-        const metadata = wordStates.get(token);
-        const words = pending ? [] : expressionWords(token);
-        const ankiNoteCount = metadata?.ankiNoteCount ?? 0;
-        const minedLater = metadata?.minedLater === true;
         return {
-          index,
-          token,
-          // Metadata is not loaded yet while pending: wait before defaulting.
-          wordState: pending
-            ? metadata?.state ?? null
-            : wordStates.state(token, cueText),
-          expressionWordsKnown: words.length > 0 && words.every(word => {
-            const status = wordStates.state(word, cueText)?.status;
-            return status === "known" || status === "ignored";
-          }),
+          index, token,
+          ...wordStates.presentation(token, cueText, pending),
           isPending: pending,
           isParenthetical: parentheticalFlags[tokenIndex],
-          ankiNoteCount,
-          minedLater,
           frequencyRanks: frequencyRanks?.get(token),
         };
       });
@@ -890,7 +788,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   if (painted) paintProvisional();
 
   const english = alignedEnglish(japaneseCues, translationCue);
-  tokenizedCues = await resolveDictionaryCompounds(tokenizedCues, !!english);
+  tokenizedCues = await lexicalPipeline.resolve(tokenizedCues, !!english);
   if (revision !== cueRevision) return;
   for (const item of tokenizedCues) item.tokens = chosenReadings.restore(item.cue, item.tokens);
   const line = tokenizedCues[0];
@@ -900,7 +798,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
         if (!eligibleNoun(token) || line.tokens.some(t => t !== token && t.surface === token.surface)) {
           return token;
         }
-        const entries = dictionaryBySpelling.get(token.surface);
+        const entries = lexicalPipeline.entries(token.surface);
         if (!entries) return token;
         return resolveEnglishReading(token, entries, english, async (terms, jpdbForm) => {
           const result = await sendMessage("frequency:batch", { terms, jpdbForm });
@@ -937,6 +835,7 @@ async function handleCues(cues: SubtitleCue[], revision: number): Promise<void> 
   prefetchUpcomingCues(japaneseCues, readyTokenizer, revision);
 }
 
+const spellingAnalyses = new LRUCache<string, string | null>(20_000);
 let vocabularyIndex: Promise<VocabularyIndex | undefined> | undefined;
 
 function getVocabularyIndex(engine: Tokenizer): Promise<VocabularyIndex | undefined> {
@@ -952,7 +851,7 @@ function getVocabularyIndex(engine: Tokenizer): Promise<VocabularyIndex | undefi
 
 async function indexStoredWords(engine: Tokenizer): Promise<VocabularyIndex> {
   const { keys } = await sendMessage("word:spellings", {});
-  const index = new VocabularyIndex(engine);
+  const index = new VocabularyIndex(engine, spellingAnalyses);
   let start = performance.now();
   for (const key of keys) {
     index.add(key);
@@ -998,7 +897,7 @@ function prefetchUpcomingCues(
   if (upcoming.length === 0) return;
 
   void (async () => {
-    const tokenized = await resolveDictionaryCompounds(
+    const tokenized = await lexicalPipeline.resolve(
       upcoming.map((cue) => ({
         cue,
         tokens: tokenizeCue(normalizeCueText(cue.text), readyTokenizer),
@@ -1396,7 +1295,15 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
     );
     dictEntry = result.entry;
     choices = result.choices;
-    if (choices.length) ranks = await getFrequencyRanks(choices.map(c => c.token), cueRevision);
+    if (choices.length) {
+      const alternatives = choices.map(c => c.token);
+      ambiguousReadings.add(token);
+      for (const alternative of alternatives) ambiguousReadings.add(alternative);
+      [ranks] = await Promise.all([
+        getFrequencyRanks(alternatives, cueRevision),
+        getWordStates(alternatives, cueRevision),
+      ]);
+    }
   } catch (err: unknown) {
     console.warn(`[SubJap] dict:lookup failed for "${tokenDictionaryForm(token)}":`, err);
     handleRuntimeError(err);
@@ -1412,9 +1319,9 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
   const registered = spanRegistry.get(index);
   const span = lastRenderedCues.flatMap(cue => cue.spans).find(st => st.index === index);
   if (!registered || !span || span.token !== token) return;
-  const wordState = span.wordState;
   const options = choices.map(choice => ({ ...choice, ranks: ranks.get(choice.token) }));
   const present = (element: HTMLElement, entry: DictionaryEntry | null) => {
+    const wordState = span.wordState;
     showPopover({
       anchor: element,
       token: span.token,
@@ -1432,6 +1339,7 @@ async function showPopoverForToken(anchor: HTMLElement, token: Token): Promise<v
         chosenReadings.remember(registered.cue, choice.token);
         registered.token = choice.token;
         span.token = choice.token;
+        Object.assign(span, wordStates.presentation(choice.token, normalizeCueText(registered.cue.text)));
         span.frequencyRanks = choice.ranks;
         overlay?.updateCues(lastRenderedCues);
         const next = document.querySelector<HTMLElement>(
@@ -2113,7 +2021,15 @@ function refreshWordStates(): void {
   enqueueCues(lastCues);
 }
 
+function decisionScope(token: Token): string | undefined {
+  const { scoped } = vocabularyIdentity(token);
+  return scoped && (ambiguousReadings.has(token) || wordStates.get(token)?.state?.key === scoped)
+    ? scoped : undefined;
+}
+
 function setWordState(token: Token, next: WordState): void {
+  const scoped = decisionScope(token);
+  if (scoped) next = { ...next, key: scoped };
   void sendMessage("word:set", next)
     .catch((err) => {
       console.warn(`[SubJap] word:set failed for "${next.key}":`, err);
@@ -2152,6 +2068,7 @@ function unsetWordState(lemma: string, status: WordStatus, token: Token): void {
   void sendMessage("word:unset", {
     key: lemma,
     aliases: lookup.aliases,
+    scope: decisionScope(token),
     expected: displayed?.source === "default" ? null : displayed ?? metadata.state,
     status,
     defaultStatus,
@@ -3146,7 +3063,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[WORD_STATES_REVISION_STORAGE_KEY]) reloadWordStates();
 
   if (changes[DICTIONARY_REVISION_STORAGE_KEY]) {
-    dictionaryBySpelling.clear();
+    lexicalPipeline.invalidatePack();
     lastSignature = "";
     enqueueCues(lastCues);
   }

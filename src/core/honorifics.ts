@@ -63,6 +63,10 @@ const BASE_READINGS = new Map(
   [...HONORIFIC_NOUNS].map(([form, reading]) => [form.slice(1), reading.slice(1)]),
 );
 
+export function expectedBaseReading(key: string): string | undefined {
+  return BASE_READINGS.get(key);
+}
+
 /** Keep conflicting readings too: missing evidence permits inheritance. */
 export function honorificBaseReading(key: string, reading?: string): string | undefined {
   if (!BASE_READINGS.has(key) || typeof reading !== "string") return undefined;

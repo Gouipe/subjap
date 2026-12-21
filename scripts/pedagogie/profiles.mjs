@@ -4,14 +4,14 @@ import {
   ANIME_FREQUENCY_PATH, SUBTITLE_FREQUENCY_PATH, parseFrequencyList, parseVideoFrequencyList,
 } from "@/dictionary/frequency";
 import { getFrequencyHighlight } from "@/core/frequency";
-import { spellingPairsByRank } from "@/core/known-count";
+import { countIdentity, spellingPairsByRank } from "@/core/known-count";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import { session } from "./engine.mjs";
 
 const list = path => parseFrequencyList(readFileSync("public/" + path, "utf8"));
 const jpdb = list(SUBTITLE_FREQUENCY_PATH);
 const pairs = spellingPairsByRank(jpdb);
-const identity = key => pairs.get(key) ?? key;
+const identity = key => countIdentity(key, pairs);
 // Reserve the same probes across levels. Each learner also has deliberate gaps.
 const reserved = new Set([
   "猫", "も", "食べる", "過去", "飯", "季節", "整理", "失敗", "橋", "箸",

@@ -6,6 +6,7 @@
 // The verb keeps its conjugation (空気を読めない), and the を / が that speech
 // often drops may be missing (空気読めない). Nothing may come in between.
 
+import { applySelections, lexicalWindow } from "@/tokenizer/lexical-window";
 import {
   tokenCanonicalKey,
   tokenDictionaryForm,
@@ -82,9 +83,6 @@ function isExpressionVerb(token: Token): boolean {
   return token.partOfSpeech.includes("動詞") && !token.grammarOnly;
 }
 
-function areAdjacent(left: Token, right: Token): boolean {
-  return left.endOffset !== undefined && right.startOffset === left.endOffset;
-}
 
 function potentialBase(form: string): string | null {
   const chars = Array.from(form);
@@ -119,6 +117,7 @@ function verbBases(verb: Token): VerbBase[] {
 }
 
 interface ExpressionCandidate {
+  display: Token[];
   noun: Token;
   particle: Token | null;
   /** The particle written in the dictionary spelling, even when omitted. */
@@ -153,9 +152,10 @@ function nounSpellingStarts(
 /** Candidates starting at `start`, in order of preference. */
 function candidatesAt(tokens: Token[], start: number): ExpressionCandidate[] {
   const noun = tokens[start];
-  const next = tokens[start + 1];
-  if (!noun || !next || !isExpressionNoun(noun) || !areAdjacent(noun, next)) return [];
-
+  if (!noun || !isExpressionNoun(noun)) return [];
+  const [, second, third] = [...lexicalWindow(tokens, start, 3)];
+  if (!second) return [];
+  const next = second.token;
   const nounSurface = plain(noun.surface);
   const nounReading = normalizeReading(noun.reading);
   const build = (
@@ -168,6 +168,7 @@ function candidatesAt(tokens: Token[], start: number): ExpressionCandidate[] {
     return verbBases(verb)
       .filter((verbBase) => verbBase.reading)
       .map((verbBase) => ({
+        display: tokens.slice(start, particle ? third!.end : second.end),
         noun,
         particle,
         particleText,
@@ -179,8 +180,8 @@ function candidatesAt(tokens: Token[], start: number): ExpressionCandidate[] {
       }));
   };
 
-  const verb = tokens[start + 2];
-  if (isExpressionParticle(next) && verb && isExpressionVerb(verb) && areAdjacent(next, verb)) {
+  const verb = third?.token;
+  if (isExpressionParticle(next) && verb && isExpressionVerb(verb)) {
     return build(next, next.surface, verb);
   }
   if (isExpressionVerb(next) && !NO_OMISSION_VERBS.has(tokenDictionaryForm(next))) {
@@ -244,8 +245,8 @@ function expressionGrammar(candidate: ExpressionCandidate): GrammarAnnotation[] 
 }
 
 function createExpressionToken(candidate: ExpressionCandidate, entry: DictionaryEntry): Token {
-  const { noun, particle, verb } = candidate;
-  const parts = particle ? [noun, particle, verb] : [noun, verb];
+  const { noun, verb } = candidate;
+  const parts = candidate.display;
   const dictionaryReading = toHiragana(matchingReading(entry, candidate) ?? entry.reading);
   const dictionaryForm = entrySpellings(entry).includes(candidate.spelling)
     ? candidate.spelling
@@ -267,7 +268,7 @@ function createExpressionToken(candidate: ExpressionCandidate, entry: Dictionary
     partOfSpeech: verb.partOfSpeech,
     ...(verb.partOfSpeechDetails ? { partOfSpeechDetails: verb.partOfSpeechDetails } : undefined),
     components: parts.flatMap((part) => part.components ?? [part]),
-    segments: [noun.surface, ...(particle ? [particle.surface] : []), ...verbSegments],
+    segments: [...parts.slice(0, -1).map(part => part.surface), ...verbSegments],
     grammar: expressionGrammar(candidate),
     dictionaryCompound: true,
   };
@@ -278,26 +279,13 @@ export function mergeDictionaryExpressions(
   tokens: Token[],
   entriesByTerm: Record<string, DictionaryEntry[]>,
 ): Token[] {
-  const result: Token[] = [];
-  for (let start = 0; start < tokens.length;) {
-    let merged: { token: Token; length: number } | null = null;
+  return applySelections(tokens, start => {
     for (const candidate of candidatesAt(tokens, start)) {
       const entry = matchingEntry(candidate, entriesByTerm);
-      if (!entry) continue;
-      merged = {
+      if (entry) return {
         token: createExpressionToken(candidate, entry),
-        length: candidate.particle ? 3 : 2,
+        end: start + candidate.display.length,
       };
-      break;
     }
-    if (merged) {
-      result.push(merged.token);
-      start += merged.length;
-    } else {
-      const token = tokens[start];
-      if (token) result.push(token);
-      start += 1;
-    }
-  }
-  return result;
+  });
 }

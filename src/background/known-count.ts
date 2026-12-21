@@ -10,10 +10,10 @@ async function loadSpellingPairs(): Promise<Map<string, string>> {
   return spellingPairsByRank(entries);
 }
 
-/** One word per kana/kanji pair offered together in known-word triage. */
+/** Resolve verified variants before counting the pairs offered in triage. */
 export async function countKnownWords(): Promise<number> {
-  const keys = await db.wordStates.where("status").equals("known").primaryKeys();
-  if (keys.length < 2) return keys.length;
+  const states = await db.wordStates.toArray();
+  if (states.length < 2) return Number(states[0]?.status === "known");
 
   const pairs = await (spellingPairs ??= loadSpellingPairs().catch((error: unknown) => {
     spellingPairs = undefined;
@@ -21,5 +21,5 @@ export async function countKnownWords(): Promise<number> {
   }));
   // Don't cache a failed installation of the bundled list.
   if (!pairs.size) spellingPairs = undefined;
-  return countDistinctKnown(keys, pairs);
+  return countDistinctKnown(states, pairs);
 }

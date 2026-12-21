@@ -27,11 +27,17 @@ découpage, la fiche, le suivi, les fréquences, la décision i+1 et les champs
 Migaku à la [référence versionnée](benchmark-pedagogique.md), à froid et dans les deux
 ordres de visite. Les six profils de départ restent vérifiés sur la même phrase.
 
+Les tests de stockage simulent IndexedDB en mémoire avec les lignes v6.
+Ils couvrent les mises à jour Anki sous une décision manuelle, les retraits,
+une réponse de synchronisation périmée et les conflits de lecture. Les tests
+du pipeline vérifient les changements de pack en vol et les retours visuels.
+Le corpus encode ces retours par la séquence littérale `\\n`.
+
 Quatre contrôles complètent ce parcours avant chaque commit de code.
 
 - [Acquis](../benchmarks/acquis.txt) conserve les 190 phrases et 408 unités de
   la version 8122e29. Chaque ancienne clé non vide est essayée séparément comme
-  connue par import puis ignorée manuellement. Les espaces gardent leur place.
+  connue puis ignorée, par import et manuellement. Les espaces gardent leur place.
   Examiner toute nouvelle frontière avant de modifier cette référence. En cas
   de fusion ou scission voulue, garder un cas explicite vérifiant le sort des
   anciennes clés et des composants. Le contrôle distingue le statut propre de

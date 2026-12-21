@@ -46,6 +46,8 @@ export interface SyncedWord {
   status: WordStatus;
   /** Day of the decision (days since 1970), for « most recent wins ». */
   day: number;
+  /** Optional milliseconds within the day, absent on legacy devices. */
+  offset?: number;
 }
 
 export function bucketKey(index: number): string {
@@ -89,15 +91,37 @@ export function stateDay(state: WordState): number {
   return dayOf(state.updatedAt ?? state.knownAt);
 }
 
+export function accountTime(word: SyncedWord): number {
+  return dayStart(word.day) + (word.offset ?? 0);
+}
+
+export function accountDecision(state: WordState): SyncedWord {
+  const day = stateDay(state);
+  // Individual overrides need ordering. Bulk triage retains its compact format.
+  const offset = state.updatedAt ? state.updatedAt - dayStart(day) : 0;
+  return { status: state.status, day, ...(offset > 0 && offset < DAY_MS ? { offset } : {}) };
+}
+
 export function decodeBucket(value: unknown): Map<string, SyncedWord> {
   const words = new Map<string, SyncedWord>();
   if (typeof value !== "string") return words;
+  let previous: SyncedWord | undefined;
   for (const line of value.split("\n")) {
+    // Older clients skip unrecognized status letters. An older client
+    // rewriting the bucket can drop precision but keeps every key intact.
+    if (previous && /^![0-9a-z]{1,6}$/u.test(line)) {
+      const offset = Number.parseInt(line.slice(1), 36);
+      if (offset < DAY_MS) previous.offset = offset;
+      previous = undefined;
+      continue;
+    }
+    previous = undefined;
     const status = CODE_STATUS.get(line.charAt(0));
     const day = Number.parseInt(line.slice(1, 1 + DAY_DIGITS), 36);
     const wordKey = line.slice(1 + DAY_DIGITS);
     if (!status || !Number.isFinite(day) || !wordKey) continue;
-    words.set(wordKey, { status, day });
+    previous = { status, day };
+    words.set(wordKey, previous);
   }
   return words;
 }
@@ -107,7 +131,8 @@ export function encodeBucket(words: Map<string, SyncedWord>): string {
   return [...words.entries()]
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([wordKey, word]) => {
-      return `${STATUS_CODE[word.status]}${word.day.toString(36).padStart(DAY_DIGITS, "0")}${wordKey}`;
+      const time = word.offset ? "\n!" + word.offset.toString(36) : "";
+      return `${STATUS_CODE[word.status]}${word.day.toString(36).padStart(DAY_DIGITS, "0")}${wordKey}${time}`;
     })
     .join("\n");
 }

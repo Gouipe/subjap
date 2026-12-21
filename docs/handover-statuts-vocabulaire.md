@@ -1,5 +1,7 @@
 # Relire la récupération des statuts de vocabulaire
 
+> Note historique. Pour le fonctionnement actuel, voir [la conservation des décisions](architecture.md#conservation-des-décisions).
+
 ## Contexte du 20 décembre 2026
 
 Des mots déjà connus ou ignorés réapparaissent dans les sous-titres. Comparer

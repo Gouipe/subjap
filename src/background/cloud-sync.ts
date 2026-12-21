@@ -15,7 +15,8 @@ import { db } from "@/core/db";
 import {
   ALL_BUCKET_KEYS,
   bucketOf,
-  dayStart,
+  accountTime,
+  accountDecision,
   decodeBucket,
   describeSyncError,
   encodeBucket,
@@ -28,12 +29,12 @@ import {
   SYNC_OPTIONS_KEY,
   SYNC_PENDING_STORAGE_KEY,
   SYNC_TRIAGE_KEY,
-  WORD_STATES_REVISION_STORAGE_KEY,
   type SyncedWord,
 } from "@/core/cloud-sync";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import { OPTIONS_STORAGE_KEY } from "@/core/options";
 import type { MessageResult, WordState } from "@/core/types";
+import { announceWordStatesChanged, decide } from "./vocabulary-store";
 import { setTriagedRank, triagedRank } from "./known-triage";
 
 const FLUSH_DELAY_MS = 2_000;
@@ -91,9 +92,6 @@ async function readLocalOptions(): Promise<unknown> {
 }
 
 /** Content scripts drop their cached word states when this changes. */
-async function announceWordStatesChanged(): Promise<void> {
-  await chrome.storage.local.set({ [WORD_STATES_REVISION_STORAGE_KEY]: Date.now() });
-}
 
 function scheduleFlush(delay = FLUSH_DELAY_MS): void {
   if (flushTimer !== null) clearTimeout(flushTimer);
@@ -116,7 +114,7 @@ function readAccountWords(buckets: unknown[]): Map<string, SyncedWord> {
       const canonical = canonicalizeLexicalKey(key);
       if (canonical !== key) renamed.push(key, canonical);
       const known = remote.get(canonical);
-      if (!known || word.day > known.day) remote.set(canonical, word);
+      if (!known || accountTime(word) > accountTime(known)) remote.set(canonical, word);
     }
   }
   if (renamed.length > 0) enqueue({ words: renamed });
@@ -124,13 +122,14 @@ function readAccountWords(buckets: unknown[]): Map<string, SyncedWord> {
 }
 
 function manualFromAccount(key: string, word: SyncedWord, local?: WordState): WordState {
-  const at = dayStart(word.day);
+  const at = accountTime(word);
   return {
     key,
     status: word.status,
     source: "manual",
     ...(word.status === "known" ? { knownAt: local?.knownAt ?? at } : {}),
     updatedAt: at,
+    ...(local?.status === word.status && local.knownBaseReading ? { knownBaseReading: local.knownBaseReading } : {}),
   };
 }
 
@@ -176,17 +175,20 @@ async function mergeIntoAccount(): Promise<void> {
   for (const local of manual) {
     const shared = remote.get(local.key);
     if (!shared) toSend.push(local.key);
-    else if (shared.status !== local.status) {
-      // Same day or older here: the account copy wins.
-      if (stateDay(local) > shared.day) toSend.push(local.key);
-      else toAdopt.push(manualFromAccount(local.key, shared, local));
+    else if (shared.status !== local.status || shared.offset !== undefined) {
+      // Preserve precise times even when only the ordering of aliases changed.
+      if (stateDay(local) > shared.day || (shared.offset !== undefined &&
+          (local.updatedAt ?? local.knownAt ?? 0) > accountTime(shared))) toSend.push(local.key);
+      else if (shared.status !== local.status || accountTime(shared) > (local.updatedAt ?? local.knownAt ?? 0)) {
+        toAdopt.push(manualFromAccount(local.key, shared, local));
+      }
     }
   }
   for (const [key, shared] of remote) {
     if (!manualByKey.has(key)) toAdopt.push(manualFromAccount(key, shared));
   }
   if (toAdopt.length > 0) {
-    await db.wordStates.bulkPut(toAdopt);
+    await decide(toAdopt, [], manualByKey);
     await announceWordStatesChanged();
   }
 
@@ -237,7 +239,7 @@ async function flush(): Promise<void> {
       if (bucketOf(key) !== bucket) continue;
       const local = localByKey.get(key);
       if (local?.source === "manual")
-        words.set(key, { status: local.status, day: stateDay(local) });
+        words.set(key, accountDecision(local));
       else words.delete(key);
     }
     const encoded = encodeBucket(words);
@@ -304,16 +306,16 @@ async function applyAccountChanges(
     for (const [key, word] of remote) {
       if (pending.has(key)) continue;
       const local = manualByKey.get(key);
-      if (local?.status !== word.status) upserts.push(manualFromAccount(key, word, local));
+      if (local?.status !== word.status || (word.offset !== undefined &&
+          accountTime(word) > (local.updatedAt ?? local.knownAt ?? 0))) {
+        upserts.push(manualFromAccount(key, word, local));
+      }
     }
     const removals = manual
       .filter((state) => isSyncableKey(state.key) && !remote.has(state.key))
       .map((state) => state.key);
     if (upserts.length > 0 || removals.length > 0) {
-      await db.transaction("rw", db.wordStates, async () => {
-        if (removals.length > 0) await db.wordStates.bulkDelete(removals);
-        if (upserts.length > 0) await db.wordStates.bulkPut(upserts);
-      });
+      await decide(upserts, removals, manualByKey);
       await announceWordStatesChanged();
     }
   }

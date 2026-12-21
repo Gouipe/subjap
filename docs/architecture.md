@@ -47,6 +47,7 @@ Les principaux modules sont organisés ainsi :
 | `src/content/` | Orchestration du pipeline dans la page vidéo et gestion des interactions. |
 | `src/adapters/` | Adaptateurs spécialisés Netflix et YouTube. |
 | `src/core/adapters/` | Registre des adaptateurs et fallback HTML5 générique. |
+| `src/vocabulary/` | Identité, graphies attestées, priorité des décisions et statut présenté dans la phrase. |
 | `src/tokenizer/` | Adaptateur Lindera + UniDic, contrat morphologique, regroupements et cache LRU. |
 | `src/subtitles/` | Normalisation, segmentation et parseurs SRT/VTT/ASS prêts pour l’import local. |
 | `src/dictionary/` | Conversion JMdict et index de recherche ; le service worker interroge les entrées persistées. |
@@ -298,13 +299,14 @@ Le chemin principal est le suivant :
    Le tri applique la même analyse dans le service worker. Seules les formes
    de dictionnaire simples de même clé, lecture et catégorie sont candidates.
    Les graphies en kana et les changements de kanji ont des garde-fous
-   supplémentaires. Les décisions manuelles priment, puis la plus récente
-   entre décisions manuelles datées. Les clés des imports restent intactes.
+   supplémentaires. Une décision manuelle spécifique à la lecture prime
+   sur une décision générale. À portée égale, la plus récente des décisions
+   manuelles prime, puis les imports. Les clés des imports restent intactes.
    Le cache distingue clé, lecture, catégorie et liste de graphies consultées,
    y compris au préchargement. Les bases honorifiques et les formules ont
    une lecture exacte séparée. Le retrait revérifie la décision affichée
-   dans la transaction d’écriture. Seule sa clé peut changer et partir en
-   synchronisation. Une autre décision manuelle redevient alors visible.
+   dans la transaction d’écriture. Sur une lecture ambiguë, retirer un
+   ancien statut général conserve celui-ci pour les autres lectures.
    Un mot ignoré est rendu blanc comme un mot connu, mais
    reste exclu du compteur de vocabulaire connu. Les interjections et fillers
    UniDic (`感動詞`, `フィラー`), ainsi que les expressions grammaticales sans
@@ -422,7 +424,8 @@ de leurs alias kana.
 Le service worker ouvre la base Dexie `SubJap` au démarrage. Les tables
 actuelles sont :
 
-- `wordStates` : état et provenance d’un lemme ;
+- `wordStates` conserve la décision visible par clé et le signal Anki éventuel sous une décision manuelle.
+- `ankiWords` compte les notes d’étude par graphie.
 - `mineCards` : cartes de phrases, métadonnées de l’épisode et état SRS ;
 - `pendingMines` : mots mis de côté avec **Plus tard**, avec la phrase
   tokenisée, l’image et l’audio, jusqu’à la création de leur carte ;
@@ -458,7 +461,30 @@ alternatives après la lecture active sans modifier le choix initial.
 [Les choix manuels](../src/dictionary/cue-readings.ts) restent en mémoire pour
 la session de sous-titres, par cue et offsets du mot. Ils sont réappliqués
 après les composés, avant les fréquences. Le rendu et les deux parcours de
-mining partagent le token choisi. La clé de vocabulaire reste inchangée.
+mining partagent le token choisi. Le choix seul ne marque aucun mot.
+Quand JMdict confirme plusieurs lectures dans la fiche, le prochain marquage
+manuel porte sur la clé lexicale suivie du séparateur U+001F et de la lecture
+en hiragana. La clé de carte reste celle du mot. À lecture identique, les sens
+ne sont pas séparés. Les anciens marquages et les imports sans distinction
+de lecture restent utilisables. Le tri consulte aussi la lecture principale
+JPDB avant de proposer un mot.
+
+### Conservation des décisions
+
+[Le stockage](../src/background/vocabulary-store.ts) garde le schéma Dexie v6.
+Aucune réécriture initiale. Un marquage manuel conserve le dernier import local
+dans le champ facultatif `anki` de la ligne. Chaque synchronisation Anki réussie
+actualise aussi ces imports masqués. Un retrait révèle immédiatement le signal
+restant, sauf si celui-ci rétablirait le statut retiré. Dans ce cas un choix
+explicite « inconnu » le neutralise. Une suppression reçue du compte retire
+uniquement la couche manuelle. Un ancien import déjà écrasé avant cette version
+ne peut être reconstitué que lors d’une synchronisation Anki réussie.
+
+La révision locale invalide les décisions dans tous les onglets. Les analyses
+UniDic des graphies restent dans un cache borné, sans statut. Le compteur
+résout les conflits entre variantes de prédicats vérifiées dans les deux sens
+avant de dédupliquer les paires JPDB. Une correspondance contextuelle à sens
+unique ne suffit pas pour fusionner deux acquis dans le compteur.
 
 En l’absence de choix manuel, [l’arbitrage anglais](../src/dictionary/english-reading.ts)
 peut corriger un nom simple si une seule réplique japonaise et sa traduction
@@ -528,7 +554,10 @@ restent locaux.
 
 - Format ([`src/core/cloud-sync.ts`](../src/core/cloud-sync.ts)) : 32 items
   `sjw_00`…`sjw_31` choisis par hachage FNV-1a de la clé lexicale ; une entrée
-  par ligne, `<statut><jour base 36 sur 3 chiffres><clé>`. Le quota Chrome
+  par ligne, `<statut><jour base 36 sur 3 chiffres><clé>`. Les modifications
+  individuelles peuvent ajouter une ligne `!` suivie des millisecondes depuis
+  minuit UTC en base 36. Les anciennes versions ignorent cette ligne et peuvent
+  la perdre en réécrivant le lot. Le tri reste au jour près. Le quota Chrome
   (≈ 100 Ko, 8 Ko par item) tient quelques milliers de mots ; les Options
   affichent l’espace utilisé et avertissent dès 80 %.
 - Après la première fusion d’un PC, la copie du compte fait foi. Les
@@ -536,7 +565,7 @@ restent locaux.
   (`subjap_sync_pending`) envoyée 2 s plus tard ; un échec (quota, limite
   d’écritures) est conservé dans `subjap_sync_error` et réessayé.
 - Première fusion (`subjap_sync_merged` absent) : union des décisions locales
-  et partagées, la plus récente gagne (jour de `updatedAt` ou `knownAt`,
+  et partagées, la plus récente gagne (à la précision du compte,
   égalité au profit du compte). C’est ce qui garde les mots marqués avant la
   synchronisation. Pour l’affichage, le compte gagne ; un PC seul partage le
   sien.

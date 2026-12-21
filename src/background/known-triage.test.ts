@@ -7,14 +7,15 @@ import { parseFrequencyList } from "@/dictionary/frequency";
 import { WordStateCache } from "@/content/word-state-cache";
 import { lexicalKeyCandidates } from "@/core/lexical-key";
 import { segment, tokenizer } from "@/tokenizer/corpus-pipeline";
-import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { VocabularyIndex } from "@/vocabulary";
 import jpdb from "../../public/frequency/jpdb-v2.2-top10000.tsv?raw";
 import expressions from "../../public/expressions/jmdict-expressions.json?raw";
 import { countKnownWords } from "./known-count";
 import {
-  commitKnownTriage, nextKnownTriageBatch, setTriagedRank, storedSpellings, triagedRank,
+  commitKnownTriage, nextKnownTriageBatch, setTriagedRank, triagedRank,
 } from "./known-triage";
-import { resolveWordMetadata } from "./word-decisions";
+import { storedSpellings } from "./vocabulary-store";
+import { resolveWordMetadata } from "@/vocabulary/decisions";
 
 // Real UniDic with its Node loader, real Dexie schema over an isolated in-memory IndexedDB.
 vi.mock("@/tokenizer", () => ({ createTokenizer: async () => tokenizer }));
@@ -109,6 +110,13 @@ describe("triage → stored decisions → count → subtitles", () => {
     const next = await nextKnownTriageBatch();
     expect(next.items.some(item => item.key === "橋")).toBe(true);
     expect(next.items.some(item => item.key.includes("出"))).toBe(false);
+  });
+
+  it("protects a decision made in another tab while triage was open", async () => {
+    const batch = await nextKnownTriageBatch();
+    await db.wordStates.put({ key: "食べる", status: "ignored", source: "manual" });
+    expect(await commitKnownTriage(["食べる"], batch.throughRank)).toEqual([]);
+    expect(await db.wordStates.get("食べる")).toMatchObject({ status: "ignored" });
   });
 
   it("completes a split rank at the scan boundary and resumes after the last offered rank", async () => {

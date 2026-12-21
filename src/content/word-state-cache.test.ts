@@ -1,12 +1,13 @@
+import { readingKey } from "@/vocabulary/identity";
 import { describe, expect, it } from "vitest";
-import { planWithdrawal, resolveWordMetadata } from "@/background/word-decisions";
+import { planWithdrawal, resolveWordMetadata } from "@/vocabulary/decisions";
 import { expressionWords, getFrequencyHighlight } from "@/core/frequency";
 import { lexicalKeyCandidates } from "@/core/lexical-key";
 import type { Token, WordState } from "@/core/types";
 import { readCorpus, segment, tokenizer } from "@/tokenizer/corpus-pipeline";
 import saved from "../../benchmarks/acquis.txt?raw";
 import corpus from "@/tokenizer/segmentation-corpus.txt?raw";
-import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { VocabularyIndex } from "@/vocabulary";
 import { WordStateCache } from "./word-state-cache";
 
 function manual(key: string, status: WordState["status"], updatedAt = 1): WordState {
@@ -47,6 +48,11 @@ function fixture(states: WordState[], card?: string, capacity = 1_000) {
 }
 
 describe("subtitle vocabulary", () => {
+  it.each(["manual", "import"] as const)("respects an explicit unknown expression from %s", source => {
+    const wordState = { key: "空気を読む", status: "unknown" as const, source };
+    expect(getFrequencyHighlight({ wordState, expressionWordsKnown: true },
+      { both: 1000, either: 500 })).toBe("unknown");
+  });
   it.each(["known", "ignored"] as const)("preserves %s across saved and displayed scripts", status => {
     for (const [key, cue] of [
       ["たべる", "食べました"], ["うれしい", "嬉しかった"], ["援ける", "助けた"],
@@ -101,6 +107,20 @@ describe("subtitle vocabulary", () => {
     }, { both: 1000, either: 500 })).toBe("near");
   });
 
+  it("keeps two manual readings and the historical spelling independent", () => {
+    const broad = manual("御前", "known", 10);
+    const pronoun = segment("おまえ")[0]!;
+    const noun = segment("御前会議")[0]!;
+    const narrow = manual(readingKey("御前", "ごぜん"), "ignored");
+    const { cache, load, db, withdraw } = fixture([broad, narrow]);
+    load([pronoun, noun]);
+    expect(cache.state(noun)).toEqual(narrow);
+    expect(cache.state(pronoun)).toEqual(broad);
+    expect(withdraw(noun).remove).toBe(narrow.key);
+    expect(db.get(broad.key)).toEqual(broad);
+    expect(cache.state(noun)).toEqual(broad);
+  });
+
   it("keeps different candidate sets separate even with the same reading and POS", () => {
     const { cache, load } = fixture([manual("オマエ", "ignored")]);
     const kana = segment("おまえ")[0]!;
@@ -135,6 +155,16 @@ describe("subtitle vocabulary", () => {
     expect(withdraw(pronoun).remove).toBe("お前");
     expect([...db.values()]).toEqual([older]);
     expect(cache.state(pronoun)).toEqual(older);
+  });
+
+  it("honors only the relevant scoped reading when inferring an honorific", () => {
+    const { cache, load } = fixture([
+      manual(readingKey("話", "はなし"), "known"),
+      manual(readingKey("話", "わ"), "ignored"),
+    ]);
+    const token: Token = { surface: "お話", lemma: "お話", reading: "おはなし", partOfSpeech: ["名詞"] };
+    load([token]);
+    expect(cache.state(token)).toEqual({ key: "お話", status: "known", source: "default" });
   });
 
   it("withdraws an inherited status without touching its base", () => {
@@ -174,12 +204,30 @@ describe("previously saved vocabulary after segmentation changes", () => {
   // Independent of the mutable segmentation corpus. Use one stored key at a
   // time so a neighbouring known word cannot hide an inaccessible spelling.
   const baseline = readCorpus(saved, "acquis.txt");
+  it("preserves decisions across every visual break of a verb expression", () => {
+    const text = "空気を読めない";
+    const saved = manual("空気を読む", "ignored");
+    const { cache, load } = fixture([saved]);
+    for (let i = 1; i < text.length; i++) {
+      const wrapped = text.slice(0, i) + "\n" + text.slice(i);
+      const tokens = segment(wrapped);
+      expect(tokens, wrapped).toHaveLength(1);
+      expect(tokens[0]).toMatchObject({ surface: wrapped, startOffset: 0, endOffset: wrapped.length });
+      load(tokens);
+      expect(cache.state(tokens[0]!, wrapped)).toEqual(saved);
+    }
+    expect(segment("空気を\n\n読む").length).toBeGreaterThan(1);
+  });
+
   it("keeps all historical occurrences under review", () => {
     expect(baseline.length).toBeGreaterThanOrEqual(190);
     expect(baseline.flatMap(c => c.expected.split("|")).length).toBeGreaterThanOrEqual(408);
   });
 
-  it.each(["known", "ignored"] as const)("recovers each old %s decision on its full span", status => {
+  it.each([
+    ["known", "manual"], ["known", "import"],
+    ["ignored", "manual"], ["ignored", "import"],
+  ] as const)("recovers each old %s decision from %s on its full span", (status, source) => {
     for (const { text, expected } of baseline) {
       const tokens = segment(text);
       const units = expected.split("|").map(unit => {
@@ -189,7 +237,7 @@ describe("previously saved vocabulary after segmentation changes", () => {
       expect(tokens.map(token => token.surface), text).toEqual(units.map(unit => unit.surface));
       for (const [i, { key }] of units.entries()) {
         if (!key.trim()) continue;
-        const state: WordState = { key, status, source: status === "known" ? "import" : "manual" };
+        const state: WordState = { key, status, source };
         const { cache, load } = fixture([state]);
         const token = tokens[i]!;
         load([token]);

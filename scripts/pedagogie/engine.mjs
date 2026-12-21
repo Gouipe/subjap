@@ -8,11 +8,7 @@ import { assertLinderaSurfaceCoverage, toLinderaToken } from "@/tokenizer/conver
 import { japaneseDialogueCue } from "@/subtitles/japanese-cleanup";
 import { normalizeCueText } from "@/subtitles/normalize";
 import { JMDICT_PACKS } from "@/dictionary/jmdict";
-import { dictionaryCompoundLookupTerms, mergeDictionaryCompounds } from "@/dictionary/compound";
-import {
-  dictionaryExpressionLookupTerms,
-  mergeDictionaryExpressions,
-} from "@/dictionary/expression";
+import { LexicalPipeline } from "@/tokenizer/pipeline";
 import {
   buildExpressionIndex,
   findExpressions,
@@ -30,8 +26,8 @@ import {
 import { markParentheticalTokens } from "@/subtitles/parenthetical";
 import { lexicalKeyCandidates } from "@/core/lexical-key";
 import { WordStateCache } from "@/content/word-state-cache";
-import { VocabularyIndex } from "@/tokenizer/vocabulary";
-import { planWithdrawal, resolveWordMetadata } from "@/background/word-decisions";
+import { VocabularyIndex } from "@/vocabulary";
+import { planWithdrawal, resolveWordMetadata } from "@/vocabulary/decisions";
 import {
   frequencyThresholds,
   cueHighlights,
@@ -73,22 +69,6 @@ function morphs(text) {
   const raw = tokenizer.tokenize(text);
   assertLinderaSurfaceCoverage(text, raw);
   return raw.map(toLinderaToken);
-}
-function segment(raw, nodeTokenizer) {
-  const text = normalizeCueText(japaneseDialogueCue({ text: raw }).text);
-  const tokens = tokenizeCue(text, nodeTokenizer);
-  const terms = dictionaryCompoundLookupTerms(tokens);
-  const nouns = mergeDictionaryCompounds(
-    tokens,
-    Object.fromEntries(terms.map((term) => [term, dictionary.lookup(term)])),
-  );
-  return {
-    text,
-    tokens: mergeDictionaryExpressions(
-      nouns,
-      findExpressions(expressions, dictionaryExpressionLookupTerms(nouns)),
-    ),
-  };
 }
 async function describe(token) {
   const entry = await lookupTokenDictionaryEntry(
@@ -157,9 +137,14 @@ export function session({ states = [], cards = [], pending = [], unset }, analys
       return resolveWordMetadata({ key, candidates }, db, notes, deferred);
     }));
   }
+  const pipeline = new LexicalPipeline(
+    async terms => Object.fromEntries(terms.map(term => [term, dictionary.lookup(term)])),
+    async terms => findExpressions(expressions, terms),
+  );
   let count;
   return async ({ raw, start }, options) => {
-    const { tokens, text } = segment(raw, nodeTokenizer);
+    const text = normalizeCueText(japaneseDialogueCue({ text: raw }).text);
+    const [{ tokens }] = await pipeline.resolve([{ tokens: tokenizeCue(text, nodeTokenizer) }]);
     batch(tokens);
     const index = tokens.findIndex((t) => t.startOffset <= start && start < t.endOffset);
     if (index < 0) throw Error("Cible absente " + raw);
@@ -180,13 +165,11 @@ export function session({ states = [], cards = [], pending = [], unset }, analys
       batch(tokens);
     }
     // The optional withdrawal happens only once, before the first count.
-    count ??= countDistinctKnown([...db.values()].filter(s => s.status === "known").map(s => s.key), pairs);
+    count ??= countDistinctKnown([...db.values()], pairs);
     const thresholds = frequencyThresholds(count, options.selectivity);
     const flags = markParentheticalTokens(tokens);
     const spans = tokens.map((token, i) => {
       const key = tokenVocabularyKey(token);
-      const { ankiNoteCount, minedLater } = cache.get(token);
-      const wordState = cache.state(token, text);
       const term = frequencyTerm(token);
       if (term && !ranks.has(term)) {
         const spoken = matchVideoTerm(term, options.spoken);
@@ -197,12 +180,7 @@ export function session({ states = [], cards = [], pending = [], unset }, analys
         });
       }
       const frequencyRanks = ranks.get(term) ?? {};
-      const words = expressionWords(token);
-      const expressionWordsKnown = words.length > 0 && words.every(word => {
-        const status = cache.state(word, text)?.status;
-        return status === "known" || status === "ignored";
-      });
-      return { token, key, ankiNoteCount, minedLater, wordState, frequencyRanks, expressionWordsKnown, isParenthetical: flags[i] };
+      return { token, key, ...cache.presentation(token, text), frequencyRanks, isParenthetical: flags[i] };
     });
     const { highlights: hints, canMine: mine } = cueHighlights(spans, thresholds);
     const colors = hints.map((hint) => {

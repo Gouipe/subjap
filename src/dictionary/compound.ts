@@ -1,3 +1,4 @@
+import { applySelections, lexicalWindow } from "@/tokenizer/lexical-window";
 import type { DictionaryEntry, Token } from "@/core/types";
 import { toHiragana } from "@/core/kana";
 import { entryReadings, entrySpellings, selectDictionaryEntry } from "./match";
@@ -47,9 +48,6 @@ function isNominalContinuation(token: Token): boolean {
   );
 }
 
-function areAdjacent(left: Token, right: Token): boolean {
-  return left.endOffset !== undefined && right.startOffset === left.endOffset;
-}
 
 function candidateSurface(parts: Token[]): string {
   return parts
@@ -104,30 +102,21 @@ function compoundPosHead(parts: Token[]): Token {
   return parts.find(isNominalHead) ?? first;
 }
 
-/** Candidate spellings from adjacent nominal UniDic fragments, for one batched JMdict lookup. */
+function* compoundsAt(tokens: Token[], start: number) {
+  const parts: Token[] = [];
+  for (const { token, end } of lexicalWindow(tokens, start, MAX_COMPOUND_COMPONENTS)) {
+    if (!parts.length ? !isCompoundStart(token) : !isNominalContinuation(token)) return;
+    parts.push(token);
+    if (parts.length > 1) yield { parts: [...parts], surface: candidateSurface(parts), end };
+  }
+}
+
 export function dictionaryCompoundLookupTerms(tokens: Token[]): string[] {
   const terms = new Set<string>();
-
-  for (let start = 0; start < tokens.length; start += 1) {
-    const head = tokens[start];
-    if (!head || !isCompoundStart(head)) continue;
-
-    const parts = [head];
-    for (
-      let end = start + 1;
-      end < tokens.length && end < start + MAX_COMPOUND_COMPONENTS;
-      end += 1
-    ) {
-      const previous = tokens[end - 1];
-      const next = tokens[end];
-      if (!previous || !next || !isNominalContinuation(next) || !areAdjacent(previous, next)) break;
-
-      parts.push(next);
-      terms.add(candidateSurface(parts));
-    }
+  for (let start = 0; start < tokens.length; start++) {
+    for (const { surface } of compoundsAt(tokens, start)) if (surface) terms.add(surface);
   }
-
-  return [...terms].filter(Boolean);
+  return [...terms];
 }
 
 function makeLookupToken(parts: Token[], surface: string): Token {
@@ -145,7 +134,7 @@ function makeLookupToken(parts: Token[], surface: string): Token {
   };
 }
 
-function createCompoundToken(parts: Token[], surface: string, entry: DictionaryEntry): Token {
+function createCompoundToken(parts: Token[], surface: string, entry: DictionaryEntry, display: Token[]): Token {
   const surfaceHead = parts[0];
   const tail = parts[parts.length - 1];
   if (!surfaceHead || !tail) throw new Error("A dictionary compound requires at least one token");
@@ -154,7 +143,7 @@ function createCompoundToken(parts: Token[], surface: string, entry: DictionaryE
   const reading = toHiragana(dictionaryReading);
 
   return {
-    surface: parts.map((part) => part.surface).join(""),
+    surface: display.map((part) => part.surface).join(""),
     dictionaryForm: surface,
     canonicalKey: entry.headword,
     lookupTerms: [...new Set([surface, entry.headword, ...entrySpellings(entry)])],
@@ -169,7 +158,7 @@ function createCompoundToken(parts: Token[], surface: string, entry: DictionaryE
     ...(posHead.partOfSpeechDetails
       ? { partOfSpeechDetails: posHead.partOfSpeechDetails }
       : undefined),
-    components: parts,
+    components: display,
     dictionaryCompound: true,
   };
 }
@@ -179,36 +168,8 @@ export function mergeDictionaryCompounds(
   tokens: Token[],
   entriesByTerm: Record<string, DictionaryEntry[]>,
 ): Token[] {
-  const result: Token[] = [];
-
-  for (let start = 0; start < tokens.length;) {
-    const head = tokens[start];
-    if (!head || !isCompoundStart(head)) {
-      if (head) result.push(head);
-      start += 1;
-      continue;
-    }
-
-    const parts = [head];
-    const candidates: Array<{ parts: Token[]; surface: string }> = [];
-    for (
-      let end = start + 1;
-      end < tokens.length && end < start + MAX_COMPOUND_COMPONENTS;
-      end += 1
-    ) {
-      const previous = tokens[end - 1];
-      const next = tokens[end];
-      if (!previous || !next || !isNominalContinuation(next) || !areAdjacent(previous, next)) break;
-
-      parts.push(next);
-      candidates.push({ parts: [...parts], surface: candidateSurface(parts) });
-    }
-
-    let compound: Token | null = null;
-    let consumed = 0;
-    for (let index = candidates.length - 1; index >= 0; index -= 1) {
-      const candidate = candidates[index];
-      if (!candidate) continue;
+  return applySelections(tokens, start => {
+    for (const candidate of [...compoundsAt(tokens, start)].reverse()) {
       const entries = entriesByTerm[candidate.surface] ?? [];
       if (entries.length === 0) continue;
 
@@ -224,19 +185,8 @@ export function mergeDictionaryCompounds(
       );
       if (!entry) continue;
 
-      compound = createCompoundToken(candidate.parts, candidate.surface, entry);
-      consumed = candidate.parts.length;
-      break;
+      const { parts, surface, end } = candidate;
+      return { end, token: createCompoundToken(parts, surface, entry, tokens.slice(start, end)) };
     }
-
-    if (compound) {
-      result.push(compound);
-      start += consumed;
-    } else {
-      result.push(head);
-      start += 1;
-    }
-  }
-
-  return result;
+  });
 }

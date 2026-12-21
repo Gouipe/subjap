@@ -2,6 +2,7 @@
 // SubJap — IndexedDB schema (Dexie)
 // ---------------------------------------------------------------------------
 
+import type { StoredWord } from "@/vocabulary/decisions";
 import Dexie, { type Table } from "dexie";
 import type {
   AnkiWordPresence,
@@ -15,7 +16,7 @@ import { stripLexemeGloss } from "@/core/lexical-key";
 
 export class SubJapDb extends Dexie {
   ankiWords!: Table<AnkiWordPresence, string>; // primary key = lemma
-  wordStates!: Table<WordState, string>; // primary key = lemma
+  wordStates!: Table<StoredWord, string>; // spelling or reading-specific decision
   mineCards!: Table<MineCard, string>; // primary key = uuid
   pendingMines!: Table<PendingMine, string>; // primary key = uuid
   dictionaryEntries!: Table<DictionaryEntry, number>; // auto-increment pk

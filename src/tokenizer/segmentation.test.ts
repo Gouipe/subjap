@@ -12,7 +12,7 @@ import { tokenCanonicalKey, tokenStateLookupTerms, type Token } from "@/core/typ
 import { frequencyTerm } from "@/core/frequency-term";
 import { formatMigakuSentence } from "@/mining/migaku";
 import { describeUnits, readCorpus, segment, tokenizer } from "./corpus-pipeline";
-import { VocabularyIndex } from "./vocabulary";
+import { VocabularyIndex } from "@/vocabulary";
 import predicates from "@/dictionary/predicate-spellings.json";
 import { tokenizeCue } from "./cue";
 import { lexicalCandidateAt } from "./lexical-candidate";

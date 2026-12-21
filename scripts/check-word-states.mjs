@@ -13,7 +13,12 @@ try {
   if (staged) {
     execFileSync("git", ["checkout-index", "--all", "--prefix=" + root.replaceAll("\\", "/") + "/"]);
   }
-  const suites = ["src/content/word-state-cache.test.ts", "src/background/anki-known.test.ts"];
+  const suites = [
+    "src/tokenizer/pipeline.test.ts",
+    "src/background/vocabulary-store.test.ts",
+    "src/content/word-state-cache.test.ts",
+    "src/background/anki-known.test.ts",
+  ];
   if (chain) suites.push(
     "scripts/pedagogie/chain.test.mjs",
     "src/background/known-triage.test.ts",

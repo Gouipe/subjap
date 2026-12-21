@@ -71,7 +71,7 @@ export function readCorpus(corpus: string, name: string): CorpusCase[] {
     if (!content || content.startsWith("#")) return;
     const [text, expected] = content.split(/\s*→\s*/u);
     if (!text || !expected) throw new Error(`${name}:${index + 1}: no « → »`);
-    cases.push({ line: index + 1, text, expected });
+    cases.push({ line: index + 1, text: text.replaceAll("\\n", "\n"), expected: expected.replaceAll("\\n", "\n") });
   });
   return cases;
 }

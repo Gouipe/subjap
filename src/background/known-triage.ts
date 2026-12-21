@@ -8,9 +8,12 @@
 // unknown: only the rank reached is remembered, so they never come back
 // in the triage.
 
+import { readingKey } from "@/vocabulary/identity";
+import { decide, storedSpellings } from "./vocabulary-store";
 import { db } from "@/core/db";
+import { LRUCache } from "@/tokenizer/lru-cache";
 import { createTokenizer } from "@/tokenizer";
-import { VocabularyIndex } from "@/tokenizer/vocabulary";
+import { VocabularyIndex } from "@/vocabulary";
 import { honorificBaseReading } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 import { canonicalizeLexicalKey, lexicalKeyCandidates } from "@/core/lexical-key";
@@ -66,27 +69,14 @@ async function dictionaryEntries(terms: string[]): Promise<DictionaryEntry[]> {
   return [...installed, ...bundled.filter((entry) => !headwords.has(entry.headword))];
 }
 
-export async function storedSpellings(): Promise<string[]> {
-  const [states, cards] = await Promise.all([
-    db.wordStates.toCollection().primaryKeys(),
-    db.ankiWords.toCollection().primaryKeys(),
-  ]);
-  return [...new Set([...states, ...cards])];
-}
-
 // Keep analyses between batches, never cache the learner's decisions.
-let triageIndex: VocabularyIndex | undefined;
-const analyzed = new Set<string>();
+const analyses = new LRUCache<string, string | null>(20_000);
 
 async function triageCandidates(tracked: Set<string>): Promise<(form: string) => string[]> {
   if (!tracked.size) return form => [form];
   const engine = await createTokenizer();
-  const index = triageIndex ??= new VocabularyIndex(engine);
-  for (const key of tracked) {
-    if (analyzed.has(key)) continue;
-    index.add(key);
-    analyzed.add(key);
-  }
+  const index = new VocabularyIndex(engine, analyses);
+  for (const key of tracked) index.add(key);
   return form => lexicalKeyCandidates(...index.termsForForm(form));
 }
 
@@ -134,6 +124,7 @@ export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
       const rank = chunk[start]!.rank;
       let end = start;
       while (end < chunk.length && chunk[end]!.rank === rank) end += 1;
+      const group = chunk.slice(start, end);
       const groupKeys = keys.slice(start, end);
       // The kanji spelling pins the meaning: いる alone may find 要る or 射る.
       const kanaHead = toHiragana(groupKeys[0]!.normalize("NFKC"));
@@ -148,6 +139,11 @@ export async function nextKnownTriageBatch(): Promise<KnownTriageBatch> {
 
       const key = groupKeys[0]!;
       const identities = groupKeys.flatMap(candidates);
+      for (const { key: form, readings = {} } of group) {
+        for (const [kana, readingRank] of Object.entries(readings)) {
+          if (readingRank === rank) identities.push(readingKey(form, kana));
+        }
+      }
       if (identities.some(id => offered.has(id) || tracked.has(id))) continue;
       if (entry && isNotVocabulary(entry)) continue;
 
@@ -180,11 +176,17 @@ export async function commitKnownTriage(
   keys: string[],
   throughRank: number,
   readings: Record<string, string> = {},
-): Promise<void> {
+): Promise<string[]> {
   const knownAt = Date.now();
-  await db.transaction("rw", db.wordStates, db.settings, async () => {
-    await db.wordStates.bulkPut(
-      [...new Set(keys.map(canonicalizeLexicalKey).filter(Boolean))].map((key) => ({
+  return db.transaction("rw", db.wordStates, db.ankiWords, db.settings, async () => {
+    // Another tab or Anki may have filled the batch while Options was open.
+    const distinct = [...new Set(keys.map(canonicalizeLexicalKey).filter(Boolean))];
+    const [existing, cards] = await Promise.all([
+      db.wordStates.bulkGet(distinct), db.ankiWords.bulkGet(distinct),
+    ]);
+    const accepted = distinct.filter((_, i) => !existing[i] && !cards[i]);
+    await decide(
+      accepted.map((key) => ({
         key,
         status: "known" as const,
         source: "manual" as const,
@@ -196,5 +198,6 @@ export async function commitKnownTriage(
       key: KNOWN_TRIAGE_RANK_SETTING_KEY,
       value: Math.max(throughRank, await triagedRank()),
     });
+    return accepted;
   });
 }

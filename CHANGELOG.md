@@ -7,8 +7,14 @@ elle serait annoncée à nouveau.
 
 ## 2026-12-21
 
+### Refonte
+
+- Quand la fiche propose plusieurs lectures, « Connu » et « Ignoré » s’appliquent à la lecture choisie. Vos anciens choix restent disponibles.
+
 ### Corrections
 
+- Une expression reste reconnue sur deux lignes et reste visible si vous l’avez déclarée inconnue.
+- Retirer un marquage manuel retrouve le dernier statut Anki disponible, même hors connexion.
 - La fenêtre de définition reste ouverte sous la souris quand vous affichez les autres lectures du mot.
 - Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji.
 
