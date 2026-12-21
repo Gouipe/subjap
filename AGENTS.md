@@ -9,7 +9,7 @@
 
 ## Développement
 
-- En linguistique, privilégier les règles générales et les ressources lexicales existantes. Justifier toute exception mot par mot.
+- Chercher une solution générale. En linguistique, s’appuyer sur les ressources lexicales existantes. Si aucune solution générale fiable n’est trouvée, me le dire clairement et ne pas coder d’exception en dur.
 - Signaler spontanément les régressions avérées ou possibles, même hors périmètre. Par exemple, vérifier sur le corpus que les mots connus ou ignorés conservent leur statut après un changement de découpage.
 
 - Lire les documents pertinents dans `docs/` en commençant par `architecture.md`. Pour l’interface, l’overlay, le mining ou les cartes Anki, lire aussi `PRODUCT.md` et `DESIGN.md`. Documenter uniquement les changements durables.
@@ -19,6 +19,7 @@
   - Tokenisation, recherche dictionnaire ou rang de fréquence : adapter les tests unitaires existants, couvrir les nouvelles règles et lancer `npm.cmd test`.
   - Tokenisation (expressions comprises) : ajouter les phrases à `src/tokenizer/segmentation-corpus.txt` et lancer `npm.cmd test -- segmentation`.
   - Fréquence : ajouter les mots à `src/dictionary/frequency-corpus.txt` et lancer `npm.cmd test -- frequency-corpus`. Voir `docs/testing.md`.
+- En cas d’échec, relancer uniquement le ou les tests en échec, sans relancer toute la suite. Avec Vitest, cibler le fichier et le nom du test avec `npm.cmd test -- <fichier> -t "<nom>"`. Le contrôle pédagogique avant commit reste obligatoire.
 - Une fois l’implémentation vérifiée, committer uniquement les changements concernés. Après un worktree, fusionner dans `master` puis lancer `npm.cmd run build`. Si Vite ou les tests ont touché le `dist/` chargé par Chrome, arrêter leurs serveurs et refaire ce build en dernier.
 
 ## Journal des nouveautés
