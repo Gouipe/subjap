@@ -2116,7 +2116,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
             <ImmersionSettings />
             <Row
               label="Fréquences des mots"
-              hint="Anime et Conversation regroupent les graphies d’un même lexème UniDic selon sa lecture et sa catégorie grammaticale. Anime couvre les 20 000 premiers rangs. Le CEJC est téléchargé une fois sur ce PC."
+              hint="Anime favorise les mots présents dans plusieurs séries. La mention Jiten indique le rang d’une expression absente du classement par lexème. Conversation utilise le CEJC, téléchargé une fois sur ce PC."
             >
               <div>
                 <a href="https://github.com/Ajatt-Tools/kitsunekko-mirror" target="_blank" rel="noreferrer" style={s.link}>
@@ -2124,7 +2124,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 </a>
                 <br />
                 <a href="https://jiten.moe/frequency-dictionaries" target="_blank" rel="noreferrer" style={s.link}>
-                  Jiten Anime · aide au choix de lecture
+                  Jiten Anime · expressions et aide au choix de lecture
                 </a>{" · "}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style={s.link}>
                   CC BY-SA 4.0

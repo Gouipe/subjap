@@ -497,7 +497,7 @@ Seule une fiche courante classée dans les 5 000 premières de Jiten Anime
 et de JPDB peut remplacer une fiche non courante. Toute autre lecture
 classée dans une des listes embarquées bloque la correction. Le calcul reste
 local, sans mémoriser la déduction ni modifier la clé de vocabulaire.
-Jiten est chargé à la demande pour cette vérification de graphie seulement.
+La table complète de Jiten est chargée à la demande pour cette vérification de graphie.
 Le nouveau rang Anime par lexème ne sert pas à valider la lecture déduite par UniDic.
 
 ### Classements de fréquence
@@ -509,8 +509,15 @@ les deux [sources](../public/frequency/README.md) une fois par vie du worker.
 catégorie principale). Ainsi 捕る, 撮る et 取る partagent un rang sans changer
 de fiche. Les homophones de lexèmes différents restent séparés. Anime est
 calculé hors ligne sur des sous-titres de séries japonaises, par unité courte,
-avec le dictionnaire embarqué. Une expression fusionnée au rendu peut donc
-ne pas avoir de rang. Les ex æquo sont conservés jusqu’au rang 20 000 inclus.
+avec le dictionnaire embarqué. Chaque dossier de série contribue la racine
+carrée du nombre d’occurrences du lexème dans l’épisode retenu. Les scores
+s’additionnent avant le classement, ex æquo compris jusqu’au rang 20 000.
+
+Après la clé exacte, Anime accepte une variante de graphie et de lecture
+observée sans ambiguïté sous le même lexème et la même catégorie. Le comptage
+applique la même lecture par défaut que la vidéo pour 私. Les expressions
+absentes peuvent ensuite recevoir leur rang de graphie et de lecture Jiten
+(`animeJiten`). Il reste distinct du score pondéré et la fiche en indique la source.
 Le CEJC conserve ses rangs publiés, calculés avec des distinctions plus fines
 (sous-catégorie du lexème, origine du mot et catégorie détaillée).
 

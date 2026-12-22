@@ -1,10 +1,8 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { rankAnimeLexemes } from "@/dictionary/frequency";
-import { tokenizer } from "./unidic.mjs";
-import { stripLexemeGloss } from "@/core/lexical-key";
-import { toHiragana } from "@/core/kana";
+import { AnimeCorpus } from "./anime-ranks.mjs";
+import { episodeCounts } from "./anime-episodes.mjs";
 
 // Accept the extracted anime_tv directory or a flat sample of preselected SRTs.
 const dir = process.argv[2];
@@ -25,9 +23,9 @@ function chooseEpisode(paths) {
   return best;
 }
 
-const counts = new Map();
+const corpus = new AnimeCorpus();
 const hashes = new Set();
-let total = 0;
+
 for (const item of readdirSync(dir, { withFileTypes: true })) {
   const path = join(dir, item.name);
   const episode = chooseEpisode(item.isDirectory()
@@ -37,26 +35,9 @@ for (const item of readdirSync(dir, { withFileTypes: true })) {
   if (!episode || hashes.has(episode.hash)) continue;
   const { hash, data } = episode;
   hashes.add(hash);
-  for (const cue of data.toString("utf8").split(/\r?\n[ \t]*\r?\n/)) {
-    const lines = cue.split(/\r?\n/);
-    const time = lines.findIndex(line => line.includes("-->"));
-    if (time < 0) continue;
-    const text = lines.slice(time + 1).join(" ").normalize("NFKC")
-      .replace(/<[^>]*>|\{[^}]*\}|\([^()]*\)|【[^】]*】/gu, " ").trim();
-    if (!/[ぁ-んァ-ン一-龯]/u.test(text) || /[♪♫]/u.test(text)) continue;
-    for (const t of tokenizer.tokenize(text)) {
-      if (!t.lexeme || !t.reading || !t.partOfSpeech || /^(補助記号|記号|空白)$/.test(t.partOfSpeech)) continue;
-      const lemma = stripLexemeGloss(t.lexeme).normalize("NFKC").trim();
-      const reading = toHiragana(t.reading);
-      if (!lemma || !reading || /[\t\r\n*]/u.test(lemma + reading)) continue;
-      const key = [lemma, reading, t.partOfSpeech].join("\t");
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-      total++;
-    }
-  }
+  corpus.add(episodeCounts(data));
 }
-const rows = rankAnimeLexemes(counts, 20000);
-if (counts.size < 20000 || rows.length < 18000) throw new Error("Insufficient anime corpus");
+const rows = corpus.rows();
 writeFileSync("public/frequency/anime-unidic.tsv", rows.join("\n") + "\n");
-console.log(hashes.size, "episodes,", total, "tokens,", counts.size, "keys,", rows.length, "rows");
+console.log(hashes.size, "episodes,", corpus.total, "tokens,", corpus.scores.size, "keys,", rows.length, "rows");
 console.log("Sample SHA-256", sha([...hashes].sort().join("\n")));

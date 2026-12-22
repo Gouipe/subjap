@@ -29,7 +29,7 @@ async function loadAnime(): Promise<VideoFrequencyIndex | undefined> {
     if (!index.ranks.size) throw new Error("Empty Anime list");
     return index;
   } catch (error) {
-    console.warn("[SubJap] Anime Anime unavailable:", error);
+    console.warn("[SubJap] Anime unavailable:", error);
     return undefined;
   }
 }
@@ -123,6 +123,7 @@ export async function videoFrequencyRanks(
     if (!animeMatch && !spokenMatch) continue;
     const pair: FrequencyRanks = {};
     if (animeMatch) pair.anime = animeMatch.rank;
+    if (animeMatch?.jiten) pair.animeJiten = true;
     if (animeMatch?.base) pair.animeBase = animeMatch.base;
     if (spokenMatch) pair.conversation = spokenMatch.rank;
     if (spokenMatch?.base) pair.conversationBase = spokenMatch.base;

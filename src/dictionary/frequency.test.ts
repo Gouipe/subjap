@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { frequencyTerm } from "@/core/frequency-term";
 import type { Token } from "@/core/types";
-import { parseFrequencyList, parseVideoFrequencyList, rankAnimeLexemes, rankVideoTerm } from "@/dictionary/frequency";
+import { addAnimeTitle, matchVideoTerm, parseFrequencyList, parseVideoFrequencyList, rankAnimeLexemes, rankVideoTerm } from "@/dictionary/frequency";
 
 describe("JPDB list for triage", () => {
   it("parses ranked lexical entries and keeps the lowest duplicate rank", () => {
@@ -52,6 +52,32 @@ describe("frequencyTerm", () => {
 });
 
 describe("video frequency sources", () => {
+  it("rewards recurrence across titles and keeps equal distributions tied", () => {
+    const scores = new Map<string, number>();
+    addAnimeTitle(scores, new Map([["猫\tねこ\t名詞", 4], ["犬\tいぬ\t名詞", 2], ["鳥\tとり\t名詞", 2]]));
+    addAnimeTitle(scores, new Map([["犬\tいぬ\t名詞", 2], ["鳥\tとり\t名詞", 2]]));
+    expect(rankAnimeLexemes(scores, 3)).toEqual([
+      "犬\t1\tいぬ\t名詞", "鳥\t1\tとり\t名詞", "猫\t3\tねこ\t名詞",
+    ]);
+  });
+
+  it("requires the full observed variant and reserves Jiten for missing anime ranks", () => {
+    const rows = [
+      "何\t8\tなに\t代名詞",
+      "[alias]\t8\t何\tなん\t何\t代名詞",
+      "[Jiten]\t50\t何\tなん",
+      "[Jiten]\t60\t何でも\tなんでも",
+      "[Jiten]\t70\t何\tなに",
+    ].join("\n");
+    const index = parseVideoFrequencyList(rows, "anime");
+    expect(matchVideoTerm("何\tなに\t何\t代名詞", index)).toEqual({ rank: 8 });
+    expect(matchVideoTerm("何\tなん\t何\t代名詞", index)).toEqual({ rank: 8 });
+    expect(matchVideoTerm("なん\tなん\t何\t名詞", index)).toBeUndefined();
+    expect(matchVideoTerm("何でも\tなんでも\t何でも\t副詞", index)).toEqual({ rank: 60, jiten: true });
+    expect(matchVideoTerm("何でも\tなにでも\t何でも\t副詞", index)).toBeUndefined();
+    expect(parseVideoFrequencyList(rows, "conversation").ranks.size).toBe(1);
+  });
+
   it("counts grammar before filtering and retains all ties at the cutoff", () => {
     const counts = new Map([
       ["が\tが\t助詞", 12], ["空\tそら\t名詞", 10], ["雨\tあめ\t名詞", 10],

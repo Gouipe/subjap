@@ -21,6 +21,13 @@ Le dossier de sortie par défaut est `test-results/pedagogie/`. Conserver ailleu
 
 Les crochets de l'annotation délimitent la cible après nettoyage, en unités UTF-16. La mesure examine le token au début de la cible, y compris si le moteur le fusionne ou n'en garde qu'un fragment. La première glose de chaque sens sert de repère lié à la version de JMdict. Une liste de repères peut accepter plusieurs sens. `null` impose une absence, notamment pour un rang. « Sans objet » exclut une propriété inapplicable, « non évalué » une mesure laissée ouverte et « incertain » une interprétation indécidable. Une erreur sur un autre champ vérifié reste signalée.
 
+## Dispersion et expressions · 22 décembre 2026
+
+Sur les 258 observations, fiches, états, compteurs et cartes restent inchangés.
+Les rangs Jiten de もしかして et お願いします rétablissent le vert au lieu du bleu
+pour « retrait-connu » et « conflit ». Les voisins いけない et 困る des deux
+exemples d’auxiliaire repassent au bleu.
+
 ## Rangs Anime par lexème · 22 décembre 2026
 
 Les 258 observations conservent leurs unités, fiches, états, compteurs et cartes.

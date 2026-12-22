@@ -97,6 +97,8 @@ describe("WordPopover", () => {
     expect(ranks()).toBe("Anime — · Conversation 25ᵉ (話)");
     popover.show({ anchor, token, frequencyRanks: { anime: 2, animeBase: "話", conversation: 25 } });
     expect(ranks()).toBe("Anime 2ᵉ (話) · Conversation 25ᵉ");
+    popover.show({ anchor, token, frequencyRanks: { anime: 601, animeJiten: true } });
+    expect(ranks()).toBe("Anime 601ᵉ (Jiten) · Conversation —");
     popover.show({ anchor, token, frequencyRanks: { anime: 2, conversation: 0, conversationBase: "話" } });
     expect(ranks()).toBe("Anime 2ᵉ · Conversation —");
     popover.show({ anchor, token, frequencyRanks: { anime: NaN, conversation: -1 } });

@@ -99,8 +99,8 @@ export async function checkLevels(pack, analyses) {
       ]);
 
       for (const [word, animeRank, conversation] of [
-        ["過去", 1041, 1000], ["飯", 1607, 2500], ["季節", 3285, 3000],
-        ["失敗", 845, null], ["整理", 3977, null],
+        ["過去", 1003, 1000], ["飯", 1425, 2500], ["季節", 2754, 3000],
+        ["失敗", 796, null], ["整理", 3315, null],
       ]) {
         const card = flags.active && word === "過去";
         const pending = flags.active && word === "失敗";

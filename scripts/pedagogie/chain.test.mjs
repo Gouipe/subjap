@@ -32,7 +32,7 @@ async function checkProfiles(pack) {
       clic: { start: 2, end: 5, surface: "食べる" },
       fiche: { head: "食べる", base: "たべる", first: "to eat" },
       suivi: { status, color, count, anki: profile.cards?.length ?? 0 },
-      frequence: { anime: 211, conversation: 120, mine: color === "vert" },
+      frequence: { anime: 243, conversation: 120, mine: color === "vert" },
       carte: {
         Mot: "<ruby>食べる<rt>たべる</rt></ruby>",
         Lecture: "たべる",

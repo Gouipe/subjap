@@ -83,7 +83,7 @@ describe("Anime subtitle frequency", () => {
     const floor = await resolve("You wanna come to my floor for a bit?");
     expect(floor).toMatchObject({ reading: "かい", dictionaryReading: "かい" });
     expect(floor.manualReading).toBeUndefined();
-    expect(shownRank(floor, anime)).toBe("1451");
+    expect(shownRank(floor, anime)).toBe("1582");
     expect((await lookupTokenReadings(floor, () => entries, () => null)).entry?.reading).toBe("かい");
     for (const clue of ["", "flooring", "stairs", "floor and stairs", "Come over"]) {
       expect(await resolve(clue)).toBe(original);
@@ -105,9 +105,9 @@ describe("Anime subtitle frequency", () => {
     const lookup = (t: Token) => lookupTokenReadings(t, () => entries, () => null);
     const { entry, choices } = await lookup(original);
     expect(entry?.reading).toBe("きざはし");
-    expect(shownRank(original, anime)).toBe("7423");
+    expect(shownRank(original, anime)).toBe("6576");
     const floor = choices.find(c => c.token.reading === "かい")!;
-    expect(shownRank(floor.token, anime)).toBe("1451");
+    expect(shownRank(floor.token, anime)).toBe("1582");
     const memory = new CueReadings();
     const cue = { id: "1", text: "階と階", start: 5, end: 6 };
     memory.setSession("episode A");
@@ -115,19 +115,27 @@ describe("Anime subtitle frequency", () => {
     const repeated = [0, 2].map(startOffset => ({ ...original, startOffset, endOffset: startOffset + 1 }));
     const replay = (line = cue) => memory.restore(line, repeated).map(t => shownRank(t, anime));
     memory.setSession("episode A");
-    expect(replay({ ...cue, end: 7 })).toEqual(["7423", "1451"]);
-    expect(replay({ ...cue, id: "2", start: 11 })).toEqual(["7423", "7423"]);
+    expect(replay({ ...cue, end: 7 })).toEqual(["6576", "1582"]);
+    expect(replay({ ...cue, id: "2", start: 11 })).toEqual(["6576", "6576"]);
     memory.setSession("episode B");
-    expect(replay()).toEqual(["7423", "7423"]);
+    expect(replay()).toEqual(["6576", "6576"]);
     expect((await lookup(floor.token)).entry?.senses[0]?.glosses).toEqual(["floor"]);
-    expect(shownRank(original, anime)).toBe("7423");
+    expect(shownRank(original, anime)).toBe("6576");
   });
 
   it("does not give an explicitly chosen わたくし the rank of わたし", () => {
     const pronoun = segment("私は")[0]!;
-    expect(shownRank(pronoun, anime)).toBe("244");
-    expect(shownRank(withChosenReading(pronoun, "わたくし"), anime)).toBe("31");
-    expect(shownRank(withChosenReading(pronoun, "わたし"), anime)).toBe("244");
+    expect(shownRank(pronoun, anime)).toBe("31");
+    expect(shownRank(withChosenReading(pronoun, "わたくし"), anime)).toBe("1234");
+    expect(shownRank(withChosenReading(pronoun, "わたし"), anime)).toBe("31");
+  });
+
+  it("labels fallback expressions while leaving the short-unit ranking intact", () => {
+    const rank = (word: string) => matchVideoTerm(frequencyTerm(segment(word)[0]!)!, anime);
+    expect(rank("どうでもいい")).toEqual({ rank: 1083, jiten: true });
+    expect(rank("お願いします")).toEqual({ rank: 533, jiten: true });
+    expect(rank("あんた")).toEqual(rank("あなた"));
+    expect(rank("捕れた")).toEqual({ rank: 145 });
   });
 
   it("uses a stable batch key for every inflection of the same word", () => {

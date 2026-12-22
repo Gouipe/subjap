@@ -98,6 +98,15 @@ export function isVideoLexeme(surface: string, pos: string): boolean {
   return !!pos && !EXCLUDED.has(pos) && !isNonLexicalToken({ surface, partOfSpeech: [pos] });
 }
 
+/** Sum sublinear contributions after merging all forms within each title. */
+export function addAnimeTitle(scores: Map<string, number>, counts: ReadonlyMap<string, number>) {
+  for (const [key, count] of counts) {
+    // Integer millionths keep ties independent of the order of the titles.
+    const weight = Math.round(Math.sqrt(count) * 1_000_000);
+    scores.set(key, (scores.get(key) ?? 0) + weight);
+  }
+}
+
 /** Offline export. A tie across the cutoff keeps every key at that rank. */
 export function rankAnimeLexemes(counts: ReadonlyMap<string, number>, limit: number): string[] {
   const sorted = [...counts].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
@@ -117,6 +126,8 @@ export function rankAnimeLexemes(counts: ReadonlyMap<string, number>, limit: num
 export interface VideoFrequencyIndex {
   source: "anime" | "conversation";
   ranks: ReadonlyMap<string, number>;
+  aliases: ReadonlyMap<string, number>;
+  expressions: ReadonlyMap<string, number>;
 }
 
 /**
@@ -129,8 +140,21 @@ export function parseVideoFrequencyList(
   source: VideoFrequencyIndex["source"],
 ): VideoFrequencyIndex {
   const ranks = new Map<string, number>();
+  const aliases = new Map<string, number>();
+  const expressions = new Map<string, number>();
   for (const line of text.split(/\r?\n/u)) {
     const fields = line.split("\t");
+    if (source === "anime" && (fields[0] === "[alias]" || fields[0] === "[Jiten]")) {
+      const alias = fields[0] === "[alias]";
+      const rank = Number(fields[1]);
+      const parts = fields.slice(2).map(normalizeKey);
+      if (parts.length !== (alias ? 4 : 2) || parts.some(p => !p) ||
+          !/^[1-9]\d*$/u.test(fields[1] ?? "") || !Number.isSafeInteger(rank)) continue;
+      const index = alias ? aliases : expressions;
+      const key = parts.join("\t");
+      if (!index.has(key)) index.set(key, rank);
+      continue;
+    }
     if (fields.length !== 4) continue;
     const [form = "", rawRank = "", kana = "", pos = "*"] = fields.map(normalizeKey);
     const rank = Number(rawRank);
@@ -145,12 +169,13 @@ export function parseVideoFrequencyList(
     const key = [form, toHiragana(kana), pos].join("\t");
     if (!ranks.has(key)) ranks.set(key, rank);
   }
-  return { source, ranks };
+  return { source, ranks, aliases, expressions };
 }
 
 interface FrequencyMatch {
   rank: number;
   base?: string;
+  jiten?: true;
 }
 
 export function rankVideoTerm(term: string, index: VideoFrequencyIndex): number | undefined {
@@ -168,13 +193,15 @@ export function matchVideoTerm(term: string, index: VideoFrequencyIndex): Freque
 
   const exact = rank(lexeme);
   if (exact !== undefined) return exact;
+  const alias = index.aliases.get(term);
+  if (alias) return { rank: alias };
   const base = honorificBase(form, reading, pos);
   if (base) {
     // The JMdict headword and UniDic may spell the prefix differently.
     const full = (form !== lexeme ? rank(form) : undefined) ?? rank("御" + base);
     if (full) return full;
     const noun = rank(base, reading.slice(1));
-    return noun && { ...noun, base };
+    if (noun) return { ...noun, base };
   }
   // These common alternations are grouped under the lemma reading.
   if (lexeme === "良い" && reading === "いい") return rank(lexeme, "よい");
@@ -185,7 +212,9 @@ export function matchVideoTerm(term: string, index: VideoFrequencyIndex): Freque
   if (pos === "動詞" && lexeme.endsWith("ずる") && /[じず]る$/u.test(reading)) {
     const modern = rank(lexeme.slice(0, -2) + "じる", reading.slice(0, -2) + "じる");
     const literary = rank(lexeme, reading.slice(0, -2) + "ずる");
-    return literary ?? modern;
+    if (literary || modern) return literary ?? modern;
   }
-  return undefined;
+  // Only prevalidated multi-unit forms. Never infer a word from kana alone.
+  const fallback = index.expressions.get([form, reading].join("\t"));
+  return fallback ? { rank: fallback, jiten: true } : undefined;
 }

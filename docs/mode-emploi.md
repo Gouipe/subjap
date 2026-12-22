@@ -163,8 +163,10 @@ que le rang est indisponible. Si les deux manquent, la ligne disparaît.
 Les classements sont les mêmes sur tous les lecteurs, même pour les mots connus.
 Les deux classements regroupent les graphies et conjugaisons selon le lexème,
 sa lecture et sa catégorie grammaticale. Ainsi, 捕れた et 撮った partagent le rang
-de 取る, même si leurs fiches expliquent des sens différents. Une expression
-formée de plusieurs mots peut ne pas avoir de rang propre.
+de 取る, même si leurs fiches expliquent des sens différents. Anime donne plus de poids à un mot qui revient dans plusieurs séries qu’à un
+mot aussi fréquent dans une seule. Pour les expressions sans rang propre,
+la mention « Jiten » indique un rang de graphie issu du classement de Jiten.
+Ce rang compte aussi pour la couleur.
 
 Pour certains noms en お ou ご sans rang propre dans une liste, SubJap utilise
 le rang du nom sans préfixe et l’indique entre parenthèses. Sur お話, par

@@ -625,6 +625,8 @@ export interface FrequencyRanks {
   conversation?: number;
   /** Per-source noun used when the full form with お or ご has no rank. */
   animeBase?: string;
+  /** Multi-unit expression ranked by Jiten instead of a short UniDic unit. */
+  animeJiten?: true;
   conversationBase?: string;
 }
 

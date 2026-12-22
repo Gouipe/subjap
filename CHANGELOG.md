@@ -15,7 +15,7 @@ elle serait annoncée à nouveau.
 
 ### Refonte
 
-- La fréquence Anime regroupe désormais les graphies d’un même mot comme en Conversation, par exemple 捕る et 取る.
+- Le rang Anime regroupe les variantes d’un mot, favorise les mots présents dans plusieurs séries et indique les rangs d’expressions issus de Jiten.
 
 ## 2026-12-21
 

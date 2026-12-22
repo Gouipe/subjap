@@ -57,6 +57,16 @@ describe("video frequency service", () => {
     vi.unstubAllGlobals();
   });
 
+  it("marks an expression rank from Jiten without changing the conversation result", async () => {
+    asset.mockResolvedValue(new Response("犬\t5\tいぬ\t名詞\n[Jiten]\t601\t宇宙船\tうちゅうせん"));
+    settings.get.mockResolvedValue({ value: "宇宙船\t900\tうちゅうせん\t名詞" });
+    const { videoFrequencyRanks } = await import("./video-frequency");
+    const ship = term("宇宙船", "うちゅうせん");
+    expect(await videoFrequencyRanks([ship])).toEqual({
+      [ship]: { anime: 601, animeJiten: true, conversation: 900 },
+    });
+  });
+
   it("reports the noun only for borrowed ranks, keeping exact ranks first", async () => {
     asset.mockResolvedValue(new Response("お話\t88\tおはなし\t名詞\n金\t7\tかね\t名詞"));
     settings.get.mockResolvedValue({ value: [

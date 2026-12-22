@@ -15,27 +15,40 @@ Seasons may have separate folders. The sample is not weighted by audience.
 
 After removing markup, bracketed annotations and musical cues, count short
 units with the embedded Lindera UniDic in normal mode. Group by lemma without
-gloss, lemma reading and main POS. Rank by descending count, keeping ties,
+gloss, lemma reading and main POS. For each title sum occurrences of all forms of the same key, then take the
+square root (rounded to millionths). Rank by descending sum of these weights,
+keeping ties,
 then drop grammar and nonlexical rows as for CEJC. Format for both sources:
 `lemma<TAB>rank<TAB>hiragana reading<TAB>POS`. Automated subtitle analysis
 can misidentify readings. SubJap matches both sources on these three fields.
 The [original CEJC statistics](https://www2.ninjal.ac.jp/conversation/cejc/data/0_CEJC短単位語彙表と語数表の解説_ver202209.pdf)
 also distinguish more detailed POS, lemma subclass and word origin.
 
-Snapshot: 2,790 files, 6,816,896 counted units, 49,210 distinct keys and
-20,713 exported entries including ties. SHA-256 of sorted file hashes joined
+Snapshot: 2,790 files, 6,816,896 counted units, 49,211 distinct keys and
+19,671 exported lexemes including ties. SHA-256 of sorted file hashes joined
 with LF (no trailing LF):
 `c6907227421c3a6023889431c90935eaa7d52f59b3bdab6ab9de0534a0df6ac7`.
 
-## English reading disambiguation only
+After the ranked rows, 1,907 `[alias]` rows pair a rank with a full SubJap
+lookup key (spelling, reading, lemma, POS). A variant must point to a single
+lexeme across all observed analyses. Direct matches always win. Default
+reading corrections used in playback also apply when counting (e.g. 私).
+
+## Jiten expressions and English reading disambiguation
 
 SubJap adapts the Anime list from [Jiten](https://jiten.moe/frequency-dictionaries)
 ([original CSV](https://api.jiten.moe/api/frequency-list/download?downloadType=csv&mediaType=1)).
 Jiten publishes the list under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-The adapted data in `jiten-anime-top20000.tsv` are distributed under the
+The adapted data in `jiten-anime-top20000.tsv` and the 5,747 `[Jiten]` rows of
+`anime-unidic.tsv` (rank, spelling, reading) are distributed under the
 same license. The adaptation retains original ranks up to 20,000, removes
 the header and changes the field order and format to
 `spelling<TAB>rank<TAB>reading`. No ranks are recomputed.
+
+The offline generator keeps Jiten spellings split into multiple UniDic units.
+A unique headword from the bundled JMdict expression lists can also use its
+kana spelling if the reading matches. These fallback ranks are marked Jiten
+in the popover and never enter the weighted counts.
 
 Regenerate the spelling evidence with `node scripts/update-jiten-readings.mjs [export.csv]`.
 The bundled snapshot has 19,728 rows. Original CSV SHA-256
