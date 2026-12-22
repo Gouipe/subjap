@@ -497,23 +497,29 @@ Seule une fiche courante classée dans les 5 000 premières de Jiten Anime
 et de JPDB peut remplacer une fiche non courante. Toute autre lecture
 classée dans une des listes embarquées bloque la correction. Le calcul reste
 local, sans mémoriser la déduction ni modifier la clé de vocabulaire.
+Jiten est chargé à la demande pour cette vérification de graphie seulement.
+Le nouveau rang Anime par lexème ne sert pas à valider la lecture déduite par UniDic.
 
 ### Classements de fréquence
 
 [`video-frequency.ts`](../src/background/video-frequency.ts) indexe séparément
 les deux [sources](../public/frequency/README.md) une fois par vie du worker.
 `frequency:batch` répond par clé avec les champs facultatifs `anime` et
-`conversation`. Jiten Anime est livré en TSV jusqu’au rang 20 000. La graphie
-et la lecture de la forme de base priment sur les variantes. Le CEJC suit
-le lexème UniDic, sa lecture et sa catégorie, ce qui peut réunir des graphies
-distinctes. Les rangs d’origine et les ex æquo sont conservés.
+`conversation`. Les deux corpus utilisent la même clé (lexème UniDic, lecture,
+catégorie principale). Ainsi 捕る, 撮る et 取る partagent un rang sans changer
+de fiche. Les homophones de lexèmes différents restent séparés. Anime est
+calculé hors ligne sur des sous-titres de séries japonaises, par unité courte,
+avec le dictionnaire embarqué. Une expression fusionnée au rendu peut donc
+ne pas avoir de rang. Les ex æquo sont conservés jusqu’au rang 20 000 inclus.
+Le CEJC conserve ses rangs publiés, calculés avec des distinctions plus fines
+(sous-catégorie du lexème, origine du mot et catégorie détaillée).
 
 Pour les noms en お ou ご de la [liste vérifiée](../src/core/honorifics.ts),
 la forme complète reste prioritaire, y compris avec le préfixe écrit 御.
 À défaut, si la lecture correspond, le worker cherche le nom sans préfixe
-avec sa lecture dans le CEJC. Le résultat inclut alors `conversationBase`
-pour indiquer dans la popover à quel nom appartient le rang `conversation`.
-La clé de cache, le rang Anime et l’identité du mot restent ceux du composé.
+avec sa lecture dans chaque liste. Le résultat inclut alors `animeBase`
+ou `conversationBase` pour indiquer à quel nom appartient chaque rang.
+La clé de cache et l’identité du mot restent celles du composé.
 
 Le worker restaure la table CEJC à l’installation, au démarrage ou au premier
 usage. Si elle manque, il télécharge directement auprès du NINJAL la seule

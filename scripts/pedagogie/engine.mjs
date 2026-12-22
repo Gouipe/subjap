@@ -172,9 +172,11 @@ export function session({ states = [], cards = [], pending = [], unset }, analys
       const key = tokenVocabularyKey(token);
       const term = frequencyTerm(token);
       if (term && !ranks.has(term)) {
+        const local = matchVideoTerm(term, anime);
         const spoken = matchVideoTerm(term, options.spoken);
         ranks.set(term, {
-          anime: matchVideoTerm(term, anime)?.rank,
+          anime: local?.rank,
+          animeBase: local?.base,
           conversation: spoken?.rank,
           conversationBase: spoken?.base,
         });

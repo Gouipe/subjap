@@ -3,7 +3,6 @@ import { toHiragana } from "@/core/kana";
 import {
   tokenDictionaryForm,
   type DictionaryEntry,
-  type FrequencyRanks,
   type Token,
 } from "@/core/types";
 import { readingChoices } from "./token-lookup";
@@ -20,7 +19,7 @@ export function eligibleNoun(token: Token): boolean {
   );
 }
 
-type Evidence = { ranks: Record<string, FrequencyRanks>; jpdb?: Record<string, number> };
+type Evidence = { jiten?: Record<string, number>; jpdb?: Record<string, number> };
 type RankLookup = (terms: string[], jpdbForm: string) => Promise<Evidence>;
 
 /** A translation may confirm an exact noun sense. It never supplies a reading. */
@@ -50,12 +49,12 @@ export async function resolveEnglishReading(
 
   const terms = choices.map((c) => frequencyTerm(c.token));
   if (!terms.every((term): term is string => !!term)) return token;
-  const { ranks, jpdb } = await lookup(terms, token.surface);
+  const { jiten, jpdb } = await lookup(terms, token.surface);
   const reading = winner.token.reading;
-  const animeRank = ranks[terms[choices.indexOf(winner)]!]?.anime;
+  const spellingRank = jiten?.[reading];
   const jpdbRank = jpdb?.[reading];
-  if (!animeRank || animeRank > 5000 || !jpdbRank || jpdbRank > 5000) return token;
-  if (choices.some((c, i) => c !== winner && (ranks[terms[i]!]?.anime || jpdb?.[c.token.reading])))
+  if (!spellingRank || spellingRank > 5000 || !jpdbRank || jpdbRank > 5000) return token;
+  if (choices.some(c => c !== winner && (jiten?.[c.token.reading] || jpdb?.[c.token.reading])))
     return token;
 
   return { ...token, reading, dictionaryReading: reading };

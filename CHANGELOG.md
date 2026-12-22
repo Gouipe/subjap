@@ -13,6 +13,10 @@ elle serait annoncée à nouveau.
 - Le pointillé Anki propose un seuil fixe réglable (60 jours par défaut) ou un mode adaptatif selon les rencontres en immersion.
 - Les rencontres des mots étudiés se comptent localement et s’exportent dans Options → Données, avec un rappel facultatif dans la popup.
 
+### Refonte
+
+- La fréquence Anime regroupe désormais les graphies d’un même mot comme en Conversation, par exemple 捕る et 取る.
+
 ## 2026-12-21
 
 ### Refonte

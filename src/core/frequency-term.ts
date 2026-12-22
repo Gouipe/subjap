@@ -5,7 +5,7 @@ import { tokenCanonicalKey, tokenDictionaryForm, tokenDictionaryReading, type To
 /**
  * One cache and batch key per lexical unit. A conjugation changes neither
  * the base spelling nor its reading. Compounds keep their own key even
- * when Conversation falls back to a noun without its honorific prefix.
+ * when either corpus falls back to a noun without its honorific prefix.
  */
 export function frequencyTerm(token: Token): string | undefined {
   if (

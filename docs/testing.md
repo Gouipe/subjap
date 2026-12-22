@@ -52,7 +52,7 @@ Quatre contrôles complètent ce parcours avant chaque commit de code.
   statuts relus dans les phrases. Il contrôle les homophones, les graphies
   alternatives, les rangs groupés, le curseur, la reprise et le compteur.
 - [Profils](../scripts/pedagogie/profiles.mjs) ajoute huit vocabulaires fictifs
-  de 100 à 6 000 mots, construits avec JPDB et Jiten. Chaque profil passe par
+  de 100 à 6 000 mots, construits avec JPDB et le corpus Anime. Chaque profil passe par
   les deux packs et les trois sélectivités. Les contrôles portent sur les
   rangs limites et leurs voisins, les lacunes, les alias, les cartes existantes,
   les mots en apprentissage et les mots mis de côté. Les profils partagent
@@ -103,11 +103,11 @@ voulu, jamais pour faire passer le test.
 
 [`src/dictionary/frequency-corpus.txt`](../src/dictionary/frequency-corpus.txt)
 donne, sur le même format, le rang Anime affiché pour chaque mot d'un sous-titre
-(`未だ分からない → 未だ=3192|分からない=149`, `-` pour aucun rang). Le test
+(`捕れた！ → 捕れた=145|！=-`, `-` pour aucun rang). Le test
 passe par UniDic, la clé de recherche du content script et le classement
-Jiten embarqué. Pour les noms en お ou ご, le test simule des entrées JMdict
-avec les graphies et lectures Jiten afin de vérifier aussi les composés fusionnés.
-Dans `お話=1172(話)`, le nom entre parenthèses indique la base attendue pour
+Anime embarqué. Pour les noms en お ou ご, le test simule des entrées JMdict
+avec les graphies et lectures de la liste vérifiée afin de vérifier aussi les composés fusionnés.
+Dans `お話=149(話)`, le nom entre parenthèses indique la base attendue pour
 Conversation quand elle seule figure dans la table fictive.
 Ne jamais ajouter de copie du CEJC au dépôt ou au bundle.
 

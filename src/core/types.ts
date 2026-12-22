@@ -427,7 +427,11 @@ export interface MessageMap {
 
   // Frequency ranks
   "frequency:batch": { terms: string[]; jpdbForm?: string };
-  "frequency:batchResult": { ranks: Record<string, FrequencyRanks>; jpdb?: Record<string, number> };
+  "frequency:batchResult": {
+    ranks: Record<string, FrequencyRanks>;
+    jpdb?: Record<string, number>;
+    jiten?: Record<string, number>;
+  };
   "frequency:install": Record<string, never>;
   "frequency:installResult": { ready: boolean };
 
@@ -619,7 +623,8 @@ export type MiningSelectivity = "strict" | "balanced" | "relaxed";
 export interface FrequencyRanks {
   anime?: number;
   conversation?: number;
-  /** Present only when Conversation uses the noun without お or ご. */
+  /** Per-source noun used when the full form with お or ご has no rank. */
+  animeBase?: string;
   conversationBase?: string;
 }
 

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { resolveEnglishReading } from "./english-reading";
 import { CueReadings, withChosenReading } from "./cue-readings";
 import { lookupTokenReadings } from "./token-lookup";
+import { HONORIFIC_NOUNS } from "@/core/honorifics";
 import { frequencyTerm } from "@/core/frequency-term";
 import type { DictionaryEntry, Token } from "@/core/types";
 import { mergeDictionaryCompounds } from "@/dictionary/compound";
@@ -18,17 +19,19 @@ import {
 } from "@/dictionary/frequency";
 import { describeUnits, readCorpus, segment } from "@/tokenizer/corpus-pipeline";
 import corpus from "./frequency-corpus.txt?raw";
+import jitenList from "../../public/frequency/jiten-anime-top20000.tsv?raw";
 import jpdbList from "../../public/frequency/jpdb-v2.2-top10000.tsv?raw";
-import frequencyList from "../../public/frequency/jiten-anime-top20000.tsv?raw";
+import frequencyList from "../../public/frequency/anime-unidic.tsv?raw";
 
 const anime = parseVideoFrequencyList(frequencyList, "anime");
 
-// Stand in for an installed JMdict pack using the bundled spellings and readings.
+// Stand in for an installed JMdict pack independently of either frequency list.
 const compounds: Record<string, DictionaryEntry[]> = {};
 const nounRows: string[] = [];
-for (const line of frequencyList.split(/\r?\n/u)) {
-  const [headword, , reading] = line.split("\t");
-  if (!headword || !reading || !/^[おご]\p{Script=Han}/u.test(headword)) continue;
+for (const [headword, reading] of [
+  ...HONORIFIC_NOUNS,
+  ["お前", "おまえ"], ["ご飯", "ごはん"], ["お決まり", "おきまり"], ["お出で", "おいで"],
+] as const) {
   (compounds[headword] ??= []).push({
     headword,
     reading,
@@ -36,6 +39,7 @@ for (const line of frequencyList.split(/\r?\n/u)) {
     senses: [],
     common: true,
   });
+  if (!HONORIFIC_NOUNS.has(headword)) continue;
   nounRows.push(`${headword.slice(1)}\t99\t${reading.slice(1)}\t名詞`);
 }
 const nouns = parseVideoFrequencyList(nounRows.join("\n"), "conversation");
@@ -69,15 +73,17 @@ describe("Anime subtitle frequency", () => {
       senses: [{ glosses: index ? ["stairs"] : ["storey", "floor", "stairs"] }],
     }));
     const jpdb = parseFrequencyList(jpdbList).find(e => e.key === "階")!.readings!;
+    const jiten = parseFrequencyList(jitenList).find(e => e.key === "階")!.readings!;
     const resolve = (english: string, ranks = jpdb, token = original) =>
-      resolveEnglishReading(token, entries, english, async terms => ({
-        jpdb: ranks,
-        ranks: Object.fromEntries(terms.map(term => [term, { anime: rankVideoTerm(term, anime) }])),
-      }));
+      resolveEnglishReading(token, entries, english, async () => ({ jpdb: ranks, jiten }));
+    expect(await resolveEnglishReading(original, entries, "floor", async () => ({ jpdb }))).toBe(original);
+    expect(await resolveEnglishReading(original, entries, "floor", async () => ({
+      jpdb, jiten: { ...jiten, きざはし: 15000 },
+    }))).toBe(original);
     const floor = await resolve("You wanna come to my floor for a bit?");
     expect(floor).toMatchObject({ reading: "かい", dictionaryReading: "かい" });
     expect(floor.manualReading).toBeUndefined();
-    expect(shownRank(floor, anime)).toBe("4421");
+    expect(shownRank(floor, anime)).toBe("1451");
     expect((await lookupTokenReadings(floor, () => entries, () => null)).entry?.reading).toBe("かい");
     for (const clue of ["", "flooring", "stairs", "floor and stairs", "Come over"]) {
       expect(await resolve(clue)).toBe(original);
@@ -90,7 +96,7 @@ describe("Anime subtitle frequency", () => {
     expect(await resolve("floor", jpdb, manual)).toBe(manual);
   });
 
-  it("keeps 階 unranked without English until the learner selects the floor reading", async () => {
+  it("keeps the original rank of 階 until the learner selects the floor reading", async () => {
     const original = segment("よかったら俺の階に遊びに来る？").find(t => t.surface === "階")!;
     const entries = ["かい", "きざはし"].map((reading, index) => ({
       headword: "階", reading, common: !index, partOfSpeech: ["n"],
@@ -99,9 +105,9 @@ describe("Anime subtitle frequency", () => {
     const lookup = (t: Token) => lookupTokenReadings(t, () => entries, () => null);
     const { entry, choices } = await lookup(original);
     expect(entry?.reading).toBe("きざはし");
-    expect(shownRank(original, anime)).toBe("-");
+    expect(shownRank(original, anime)).toBe("7423");
     const floor = choices.find(c => c.token.reading === "かい")!;
-    expect(shownRank(floor.token, anime)).toBe("4421");
+    expect(shownRank(floor.token, anime)).toBe("1451");
     const memory = new CueReadings();
     const cue = { id: "1", text: "階と階", start: 5, end: 6 };
     memory.setSession("episode A");
@@ -109,19 +115,19 @@ describe("Anime subtitle frequency", () => {
     const repeated = [0, 2].map(startOffset => ({ ...original, startOffset, endOffset: startOffset + 1 }));
     const replay = (line = cue) => memory.restore(line, repeated).map(t => shownRank(t, anime));
     memory.setSession("episode A");
-    expect(replay({ ...cue, end: 7 })).toEqual(["-", "4421"]);
-    expect(replay({ ...cue, id: "2", start: 11 })).toEqual(["-", "-"]);
+    expect(replay({ ...cue, end: 7 })).toEqual(["7423", "1451"]);
+    expect(replay({ ...cue, id: "2", start: 11 })).toEqual(["7423", "7423"]);
     memory.setSession("episode B");
-    expect(replay()).toEqual(["-", "-"]);
+    expect(replay()).toEqual(["7423", "7423"]);
     expect((await lookup(floor.token)).entry?.senses[0]?.glosses).toEqual(["floor"]);
-    expect(shownRank(original, anime)).toBe("-");
+    expect(shownRank(original, anime)).toBe("7423");
   });
 
   it("does not give an explicitly chosen わたくし the rank of わたし", () => {
     const pronoun = segment("私は")[0]!;
-    expect(shownRank(pronoun, anime)).toBe("27");
-    expect(shownRank(withChosenReading(pronoun, "わたくし"), anime)).toBe("-");
-    expect(shownRank(withChosenReading(pronoun, "わたし"), anime)).toBe("27");
+    expect(shownRank(pronoun, anime)).toBe("244");
+    expect(shownRank(withChosenReading(pronoun, "わたくし"), anime)).toBe("31");
+    expect(shownRank(withChosenReading(pronoun, "わたし"), anime)).toBe("244");
   });
 
   it("uses a stable batch key for every inflection of the same word", () => {
@@ -191,6 +197,7 @@ describe("Conversation subtitle frequency (synthetic ranks)", () => {
     ["部屋の中", "-|-|17"],
     ["世界中", "-|19"],
     ["取る", "20"],
+    ["捕れた！", "20|-"],
     ["撮った", "20"],
     ["まだだ", "21|-"],
     ["未だに", "22|-"],

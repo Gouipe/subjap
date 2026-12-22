@@ -11,7 +11,7 @@ vi.mock("@/core/db", () => ({ db: { settings } }));
 vi.mock("./conversation-data", () => ({ fetchConversationList: download }));
 
 // Synthetic tables only. No CEJC data in the repository.
-const bundled = "猫\t50\tねこ\n犬\t75\tいぬ";
+const bundled = "猫\t50\tねこ\t名詞\n犬\t75\tいぬ\t名詞";
 const spoken = "猫\t105\tねこ\t名詞\n鳥\t226\tとり\t名詞";
 function term(lemma: string, reading: string): string {
   const key = frequencyTerm({ surface: lemma, lemma, reading, partOfSpeech: ["名詞"] });
@@ -57,8 +57,8 @@ describe("video frequency service", () => {
     vi.unstubAllGlobals();
   });
 
-  it("reports the noun only for borrowed Conversation ranks, keeping exact ranks first", async () => {
-    asset.mockResolvedValue(new Response("お話\t88\tおはなし\n金\t7\tかね"));
+  it("reports the noun only for borrowed ranks, keeping exact ranks first", async () => {
+    asset.mockResolvedValue(new Response("お話\t88\tおはなし\t名詞\n金\t7\tかね\t名詞"));
     settings.get.mockResolvedValue({ value: [
       "話\t40\tはなし\t名詞",
       "金\t41\tきん\t名詞",
@@ -75,7 +75,7 @@ describe("video frequency service", () => {
     const contact = term("ご連絡", "ごれんらく");
     expect(await videoFrequencyRanks([story, money, work, contact])).toStrictEqual({
       [story]: { anime: 88, conversation: 40, conversationBase: "話" },
-      [money]: { conversation: 42, conversationBase: "金" },
+      [money]: { anime: 7, animeBase: "金", conversation: 42, conversationBase: "金" },
       [work]: { conversation: 99 },
       [contact]: { conversation: 100 },
     });
@@ -101,7 +101,7 @@ describe("video frequency service", () => {
       [bird]: { conversation: 226 },
     });
     expect(asset).toHaveBeenCalledWith(
-      "chrome-extension://test/frequency/jiten-anime-top20000.tsv",
+      "chrome-extension://test/frequency/anime-unidic.tsv",
     );
     expect(asset).toHaveBeenCalledOnce();
     expect(download).toHaveBeenCalledOnce();

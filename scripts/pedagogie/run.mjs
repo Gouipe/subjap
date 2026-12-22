@@ -44,7 +44,7 @@ const report = {
   resources: Object.fromEntries(
     [
       "public/expressions/jmdict-expressions.json",
-      "public/frequency/jiten-anime-top20000.tsv",
+      "public/frequency/anime-unidic.tsv",
       "public/frequency/jpdb-v2.2-top10000.tsv",
     ].map((f) => [f, fingerprint(f)]),
   ),

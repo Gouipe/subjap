@@ -987,8 +987,7 @@ function frequencyRanksLabel(ranks?: FrequencyRanks): string {
   if (!isFrequencyRank(ranks?.anime) && !isFrequencyRank(ranks?.conversation)) return "";
   const ordinal = (rank?: number) =>
     !isFrequencyRank(rank) ? "—" : rank === 1 ? "1ᵉʳ" : `${rank.toLocaleString("fr-FR")}ᵉ`;
-  const base = isFrequencyRank(ranks?.conversation) && ranks?.conversationBase
-    ? ` (${ranks.conversationBase})`
-    : "";
-  return `Anime ${ordinal(ranks?.anime)} · Conversation ${ordinal(ranks?.conversation)}${base}`;
+  const label = (rank?: number, base?: string) =>
+    isFrequencyRank(rank) && base ? `${ordinal(rank)} (${base})` : ordinal(rank);
+  return `Anime ${label(ranks?.anime, ranks?.animeBase)} · Conversation ${label(ranks?.conversation, ranks?.conversationBase)}`;
 }

@@ -3,7 +3,7 @@ import { tokenDictionaryForm, tokenDictionaryReading, type Token } from "./types
 
 // Only these spelling/reading pairs preserve the noun's meaning. Forms
 // such as お守り and お休み can have distinct uses.
-const HONORIFIC_NOUNS = new Map([
+export const HONORIFIC_NOUNS: ReadonlyMap<string, string> = new Map([
   ["お金", "おかね"],
   ["お話", "おはなし"],
   ["お友達", "おともだち"],

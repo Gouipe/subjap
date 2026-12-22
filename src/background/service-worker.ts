@@ -30,6 +30,7 @@ import { lookupExpressions, lookupExpressionSpellings } from "@/dictionary/expre
 import { toHiragana } from "@/core/kana";
 import {
   fetchJapaneseFrequencyRanks,
+  jitenReadingEvidence,
   FREQUENCY_DATA_VERSION,
   type FrequencyEntry,
 } from "@/dictionary/frequency";
@@ -445,7 +446,7 @@ onMessage("frequency:batch", async ({ terms, jpdbForm }) => {
   if (!jpdbForm) return { ranks };
   await ensureFrequencyRanks();
   const jpdb = (await db.frequencyEntries.get(jpdbForm))?.readings;
-  return { ranks, jpdb };
+  return { ranks, jpdb, jiten: await jitenReadingEvidence(jpdbForm) };
 });
 
 onMessage("frequency:install", async () => ({

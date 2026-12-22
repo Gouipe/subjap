@@ -2,7 +2,7 @@
 // frequency table v2022.09. Educational / research use, no redistribution.
 // Fetch from the publisher for local use only. Never bundle the data.
 // https://www2.ninjal.ac.jp/conversation/cejc/cejc-wc.html (guide, §7)
-import { isNonLexicalToken } from "@/core/frequency";
+import { isVideoLexeme } from "@/dictionary/frequency";
 import { toHiragana } from "@/core/kana";
 
 const ARCHIVE =
@@ -43,8 +43,6 @@ async function readExact(stream: ReadableStream<Uint8Array>, size: number): Prom
   return data.buffer;
 }
 
-const EXCLUDED = new Set(["助詞", "助動詞", "感動詞", "フィラー", "言いよどみ", "空白"]);
-
 /** Retain lexical rows, in source order, with the original ranks including ties. */
 function compactTable(raw: Uint8Array): string {
   const lines: string[] = [];
@@ -59,9 +57,7 @@ function compactTable(raw: Uint8Array): string {
     if (!rank || !/^[1-9]\d*$/.test(rank) || !reading || !lemma || !tag) continue;
     const pos = tag.trim().split("-", 1)[0];
     const key = lemma.normalize("NFKC").trim();
-    if (!pos || EXCLUDED.has(pos) || isNonLexicalToken({ surface: key, partOfSpeech: [pos] })) {
-      continue;
-    }
+    if (!pos || !isVideoLexeme(key, pos)) continue;
     const kana = toHiragana(reading.normalize("NFKC").trim());
     if (kana) lines.push(`${key}\t${rank}\t${kana}\t${pos}`);
   }

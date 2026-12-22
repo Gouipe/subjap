@@ -1,3 +1,4 @@
+import { isNonLexicalToken } from "@/vocabulary/presentation";
 import { honorificBase } from "@/core/honorifics";
 import { toHiragana } from "@/core/kana";
 
@@ -64,8 +65,8 @@ function extensionUrl(path: string): string {
   return `/${path}`;
 }
 
-async function fetchSubtitleFrequencyRanks(): Promise<FrequencyEntry[]> {
-  const response = await fetch(extensionUrl(SUBTITLE_FREQUENCY_PATH));
+async function fetchSubtitleFrequencyRanks(path: string): Promise<FrequencyEntry[]> {
+  const response = await fetch(extensionUrl(path));
   if (!response.ok) {
     throw new Error(`Subtitle frequency list HTTP ${response.status}: ${response.statusText}`);
   }
@@ -73,10 +74,45 @@ async function fetchSubtitleFrequencyRanks(): Promise<FrequencyEntry[]> {
 }
 
 export async function fetchJapaneseFrequencyRanks(): Promise<FrequencyEntry[]> {
-  return fetchSubtitleFrequencyRanks();
+  return fetchSubtitleFrequencyRanks(SUBTITLE_FREQUENCY_PATH);
 }
 
-export const ANIME_FREQUENCY_PATH = "frequency/jiten-anime-top20000.tsv";
+// A spelling-sensitive source independent of the UniDic analysis being checked.
+let jiten: Promise<Map<string, FrequencyEntry["readings"]>> | undefined;
+export async function jitenReadingEvidence(form: string) {
+  jiten ??= fetchSubtitleFrequencyRanks("frequency/jiten-anime-top20000.tsv")
+    .then(entries => new Map(entries.map(entry => [entry.key, entry.readings])))
+    .catch((error: unknown) => {
+      console.warn("[SubJap] Jiten reading evidence unavailable:", error);
+      return new Map<string, FrequencyEntry["readings"]>();
+    });
+  return (await jiten).get(form);
+}
+
+export const ANIME_FREQUENCY_PATH = "frequency/anime-unidic.tsv";
+
+const EXCLUDED = new Set(["助詞", "助動詞", "感動詞", "フィラー", "言いよどみ", "空白"]);
+
+/** Filter after ranking so grammatical units retain their place in each corpus. */
+export function isVideoLexeme(surface: string, pos: string): boolean {
+  return !!pos && !EXCLUDED.has(pos) && !isNonLexicalToken({ surface, partOfSpeech: [pos] });
+}
+
+/** Offline export. A tie across the cutoff keeps every key at that rank. */
+export function rankAnimeLexemes(counts: ReadonlyMap<string, number>, limit: number): string[] {
+  const sorted = [...counts].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0));
+  const rows: string[] = [];
+  let rank = 0;
+  for (const [i, [key, count]] of sorted.entries()) {
+    if (count !== sorted[i - 1]?.[1]) rank = i + 1;
+    if (rank > limit) break;
+    const [lemma, reading, pos] = key.split("\t");
+    if (lemma && reading && pos && isVideoLexeme(lemma, pos)) {
+      rows.push([lemma, rank, reading, pos].join("\t"));
+    }
+  }
+  return rows;
+}
 
 export interface VideoFrequencyIndex {
   source: "anime" | "conversation";
@@ -84,7 +120,7 @@ export interface VideoFrequencyIndex {
 }
 
 /**
- * Jiten ranks written forms. CEJC ranks UniDic lexemes by reading and POS.
+ * Both corpora rank UniDic lexemes by reading and POS.
  * Both lists arrive in source order. Keep the first occurrence of a duplicate
  * key and every distinct key in a tie, without renumbering.
  */
@@ -95,7 +131,7 @@ export function parseVideoFrequencyList(
   const ranks = new Map<string, number>();
   for (const line of text.split(/\r?\n/u)) {
     const fields = line.split("\t");
-    if (fields.length !== (source === "anime" ? 3 : 4)) continue;
+    if (fields.length !== 4) continue;
     const [form = "", rawRank = "", kana = "", pos = "*"] = fields.map(normalizeKey);
     const rank = Number(rawRank);
     if (
@@ -112,21 +148,6 @@ export function parseVideoFrequencyList(
   return { source, ranks };
 }
 
-// A different kanji can change the sense even under a shared UniDic lexeme
-// (撮る / 取る). Only use verified alternate spellings when the written one
-// is missing from Jiten. A kana reading alone is not evidence of identity.
-const ANIME_VARIANTS = new Map([
-  // JMdict 2083140 lists both readings for the same spelling.
-  ["どうでも良い\tどうでもいい", "どうでもいい"],
-  ["どうでも良い\tどうでもよい", "どうでもよい"],
-  ["未だ\tいまだ", "いまだ"],
-  ["明日\tあす", "あす"],
-  ["見付ける\tみつける", "見つける"],
-  ["云う\tいう", "言う"],
-  ["観る\tみる", "見る"],
-  ["恐い\tこわい", "怖い"],
-]);
-
 interface FrequencyMatch {
   rank: number;
   base?: string;
@@ -140,45 +161,31 @@ export function rankVideoTerm(term: string, index: VideoFrequencyIndex): number 
 export function matchVideoTerm(term: string, index: VideoFrequencyIndex): FrequencyMatch | undefined {
   const [form, reading, lexeme, pos, extra] = term.split("\t");
   if (!form || !reading || !lexeme || !pos || extra !== undefined) return undefined;
-  const anime = index.source === "anime";
   const rank = (word: string, kana = reading) => {
-    const value = index.ranks.get([word, kana, anime ? "*" : pos].join("\t"));
+    const value = index.ranks.get([word, kana, pos].join("\t"));
     return value === undefined ? undefined : { rank: value };
   };
 
-  if (anime) {
-    const exact = rank(form);
-    if (exact !== undefined) return exact;
-    const variant = ANIME_VARIANTS.get([form, reading].join("\t"));
-    if (variant) return rank(variant);
-    if (form !== lexeme && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(form)) {
-      // Stylistic katakana, then the lexeme chosen by UniDic under this
-      // reading. Never pick an unrelated kanji by pronunciation alone.
-      const kanaRank = rank(toHiragana(form)) ?? rank(lexeme);
-      if (kanaRank !== undefined) return kanaRank;
-    }
-  } else {
-    const exact = rank(lexeme);
-    if (exact !== undefined) return exact;
-    const base = honorificBase(form, reading, pos);
-    if (base) {
-      // The JMdict headword and UniDic may spell the prefix differently.
-      const full = (form !== lexeme ? rank(form) : undefined) ?? rank("御" + base);
-      if (full) return full;
-      const noun = rank(base, reading.slice(1));
-      return noun && { ...noun, base };
-    }
-    // These common alternations are grouped under the lemma reading.
-    if (lexeme === "良い" && reading === "いい") return rank(lexeme, "よい");
-    if (lexeme === "皆" && reading === "みんな") return rank(lexeme, "みな");
+  const exact = rank(lexeme);
+  if (exact !== undefined) return exact;
+  const base = honorificBase(form, reading, pos);
+  if (base) {
+    // The JMdict headword and UniDic may spell the prefix differently.
+    const full = (form !== lexeme ? rank(form) : undefined) ?? rank("御" + base);
+    if (full) return full;
+    const noun = rank(base, reading.slice(1));
+    return noun && { ...noun, base };
   }
+  // These common alternations are grouped under the lemma reading.
+  if (lexeme === "良い" && reading === "いい") return rank(lexeme, "よい");
+  if (lexeme === "皆" && reading === "みんな") return rank(lexeme, "みな");
 
   // UniDic conjugates 信じる as 信ずる. Change the reading together with
   // the ending, and only for verbs whose lexeme confirms that alternation.
   if (pos === "動詞" && lexeme.endsWith("ずる") && /[じず]る$/u.test(reading)) {
     const modern = rank(lexeme.slice(0, -2) + "じる", reading.slice(0, -2) + "じる");
     const literary = rank(lexeme, reading.slice(0, -2) + "ずる");
-    return anime ? (modern ?? literary) : (literary ?? modern);
+    return literary ?? modern;
   }
   return undefined;
 }

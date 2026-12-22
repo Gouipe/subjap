@@ -30,7 +30,7 @@ const please = {
   base: "おねがいします",
   pos: "表現",
   sense: "please",
-  anime: 533,
+  anime: null,
   conversation: 220,
 };
 const request = [ignore("お願い")];
@@ -39,6 +39,7 @@ const kakeru = {
   pos: "動詞",
   base: "かかる",
   lexeme: "掛かる",
+  anime: 425,
   states: verbs,
   count: 1,
   head: "掛かる",
@@ -48,7 +49,7 @@ const any = {
   form: "何でも",
   base: "なんでも",
   pos: "副詞",
-  anime: 963,
+  anime: null,
   keys: ["何でも", "なんでも"],
 };
 const what = {
@@ -58,7 +59,7 @@ const what = {
   head: "何",
   pos: "代名詞",
   sense: "what",
-  anime: 104,
+  anime: null,
   keys: ["何", "なん"],
 };
 const understand = {
@@ -66,7 +67,7 @@ const understand = {
   base: "わかる",
   pos: "動詞",
   sense: "to understand",
-  anime: 149,
+  anime: 62,
   color: "bleu",
   label: "négation",
 };
@@ -75,7 +76,7 @@ const eat = {
   base: "たべる",
   pos: "動詞",
   sense: "to eat",
-  anime: 197,
+  anime: 211,
   conversation: 120,
   color: "vert",
 };
@@ -94,8 +95,8 @@ const context = {
   partielle: ["bleu"],
   modalité: ["gris"],
   bloqué: ["gris", "blanc"],
-  "auxiliaire-devoir": ["bleu"],
-  "auxiliaire-condition": ["bleu"],
+  "auxiliaire-devoir": ["gris"],
+  "auxiliaire-condition": ["gris"],
 };
 const cases = [];
 function add(family, id, a) {
@@ -218,7 +219,7 @@ add("graphies", "ambigu", {
   base: "なんで",
   pos: "副詞",
   sense: "incertain",
-  anime: 915,
+  anime: null,
   states: [known("なんで")],
   count: 1,
 });
@@ -250,7 +251,7 @@ add("formules", "conflit", {
   ...please,
   states: [...request, known("御願い")],
   count: 1,
-  color: "vert",
+  color: "bleu",
 });
 add("formules", "anki", { ...please, states: request, cards: ["お願いします"] });
 add("formules", "nom", {
@@ -260,7 +261,7 @@ add("formules", "nom", {
   base: "おはなし",
   pos: "名詞",
   sense: "story",
-  anime: 1172,
+  anime: 149,
   conversation: 88,
   via: "話",
   states: [["話", "known", "import", "はなし"]],
@@ -276,7 +277,6 @@ add("identités", "durée", {
   form: "かかる",
   keys: ["掛かる", "かかる"],
   sense: "to take (a resource, e.g. time or money)",
-  anime: 402,
   status: "unknown",
   source: "manual",
   resolved: "かかる",
@@ -288,7 +288,6 @@ add("identités", "enjeu", {
   form: "懸かる",
   key: "懸かる",
   sense: "to depend on",
-  anime: 6695,
   status: "known",
   source: "import",
   color: "blanc",
@@ -317,7 +316,7 @@ const indifferent = {
   base: "どうでもいい",
   pos: "表現",
   sense: "inconsequential",
-  anime: 1083,
+  anime: null,
   keys: ["どうでも良い", "どうでもいい"],
 };
 add("frontières", "indifférence", indifferent);
@@ -339,7 +338,7 @@ add("expressions", "apparence", {
   base: "どうやら",
   pos: "副詞",
   sense: "possibly",
-  anime: 800,
+  anime: null,
 });
 add("expressions", "opposition", {
   marked: "[それなのに]…",
@@ -348,7 +347,7 @@ add("expressions", "opposition", {
   base: "それなのに",
   pos: "接続詞",
   sense: "and yet",
-  anime: 2432,
+  anime: null,
 });
 add("expressions", "pause", {
   marked: "[いくら なんでも]",
@@ -358,7 +357,7 @@ add("expressions", "pause", {
   keys: ["いくら何でも", "いくらなんでも"],
   pos: "表現",
   sense: "no matter how you put it",
-  anime: 5763,
+  anime: null,
   states: [ignore("いくらなんでも")],
   status: "ignored",
   source: "manual",
@@ -384,7 +383,7 @@ add("frontières", "libre", {
   base: "どうでも",
   pos: "副詞",
   sense: "anyway",
-  anime: 6127,
+  anime: null,
 });
 add("frontières", "composé", {
   marked: "[宇宙船]",
@@ -393,7 +392,7 @@ add("frontières", "composé", {
   base: "うちゅうせん",
   pos: "名詞",
   sense: "spaceship",
-  anime: 9162,
+  anime: null,
 });
 add("oral", "familier", {
   ...understand,
@@ -460,11 +459,11 @@ for (const [session, state] of [
   };
   add("oral", session + "-standard", {
     ...shared, marked: "[というか]、", parts: "と|いう|か",
-    form: "と言うか", base: "というか", anime: 19403,
+    form: "と言うか", base: "というか", anime: null,
   });
   add("oral", session + "-familière", {
     ...shared, marked: "…[って\nいうか]、", parts: "って|\n|いう|か",
-    form: "って言うか", base: "っていうか", anime: 15944,
+    form: "って言うか", base: "っていうか", anime: null,
   });
 }
 const knownVerb = {
@@ -475,7 +474,7 @@ add("oral", "auxiliaire-devoir", {
   marked: "[持ってなきゃ]\nいけない",
   parts: "持っ|て|なきゃ",
   form: "持つ", base: "もつ", reading: "もってなきゃ",
-  sense: "to hold (in one's hand)", anime: 116,
+  sense: "to hold (in one's hand)", anime: 143,
   states: [known("持つ")],
   label: "obligation (devoir …)",
 });
@@ -484,7 +483,7 @@ add("oral", "auxiliaire-condition", {
   marked: "[寝てなきゃ]困る",
   parts: "寝|て|なきゃ",
   form: "寝る", base: "ねる", reading: "ねてなきゃ",
-  sense: "to sleep (lying down)", anime: 386,
+  sense: "to sleep (lying down)", anime: 445,
   states: [known("寝る")],
   label: "condition négative",
 });
@@ -493,7 +492,7 @@ add("oral", "auxiliaire-suspendu", {
   parts: "やっ|て|み|なきゃ",
   form: "やる", head: "遣る", lexeme: "遣る", keys: ["遣る", "やる"],
   pos: "動詞", base: "やる", reading: "やってみなきゃ",
-  sense: "to do", anime: 43,
+  sense: "to do", anime: 47,
   states: [ignore("遣る")], status: "ignored", source: "manual", color: "blanc",
   label: "suite sous-entendue",
 });
@@ -503,7 +502,7 @@ add("oral", "souhait-connu", {
   marked: "[見たく\nねえ]",
   parts: "見|たく|ねえ",
   form: "見る", base: "みる", reading: "みたくねえ",
-  sense: "to see", anime: 49,
+  sense: "to see", anime: 56,
   states: [known("見る")],
 });
 add("oral", "souhait-ignoré", {
@@ -511,7 +510,7 @@ add("oral", "souhait-ignoré", {
   marked: "[裏切りたくねえ]",
   parts: "裏切り|たく|ねえ",
   form: "裏切る", base: "うらぎる", reading: "うらぎりたくねえ",
-  sense: "to betray", anime: 1344,
+  sense: "to betray", anime: 1348,
   states: [ignore("裏切る")], status: "ignored", source: "manual", color: "blanc",
 });
 export default cases;

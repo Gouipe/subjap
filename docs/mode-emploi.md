@@ -156,15 +156,17 @@ reste prioritaire.
 
 ### Choisir les mots à miner
 
-Survolez un mot pour comparer **Anime** (sous-titres japonais de Jiten)
+Survolez un mot pour comparer **Anime** (sous-titres japonais de séries animées)
 et **Conversation** (conversations quotidiennes du CEJC du NINJAL).
 Le rang 1 désigne le mot le plus fréquent de chaque liste. Un tiret signifie
 que le rang est indisponible. Si les deux manquent, la ligne disparaît.
 Les classements sont les mêmes sur tous les lecteurs, même pour les mots connus.
-Certains mots proches partagent une entrée dans le CEJC, tandis que Jiten peut
-distinguer leurs graphies.
+Les deux classements regroupent les graphies et conjugaisons selon le lexème,
+sa lecture et sa catégorie grammaticale. Ainsi, 捕れた et 撮った partagent le rang
+de 取る, même si leurs fiches expliquent des sens différents. Une expression
+formée de plusieurs mots peut ne pas avoir de rang propre.
 
-Pour certains noms en お ou ご sans rang Conversation propre, SubJap utilise
+Pour certains noms en お ou ご sans rang propre dans une liste, SubJap utilise
 le rang du nom sans préfixe et l’indique entre parenthèses. Sur お話, par
 exemple, « Conversation 120ᵉ (話) » donne le rang de 話. Ce rang compte pour
 la couleur du sous-titre. Le mot à apprendre et à miner reste お話.

@@ -21,6 +21,14 @@ Le dossier de sortie par défaut est `test-results/pedagogie/`. Conserver ailleu
 
 Les crochets de l'annotation délimitent la cible après nettoyage, en unités UTF-16. La mesure examine le token au début de la cible, y compris si le moteur le fusionne ou n'en garde qu'un fragment. La première glose de chaque sens sert de repère lié à la version de JMdict. Une liste de repères peut accepter plusieurs sens. `null` impose une absence, notamment pour un rang. « Sans objet » exclut une propriété inapplicable, « non évalué » une mesure laissée ouverte et « incertain » une interprétation indécidable. Une erreur sur un autre champ vérifié reste signalée.
 
+## Rangs Anime par lexème · 22 décembre 2026
+
+Les 258 observations conservent leurs unités, fiches, états, compteurs et cartes.
+Dans les deux packs, la formule お願いします passe du vert au bleu dans le cas
+« conflit » car seule Conversation fournit encore un rang. Les voisins いけない
+et 困る des deux exemples d’auxiliaire passent du bleu au gris. Les trois
+graphies de かかる partagent le rang 425 et gardent leurs statuts distincts.
+
 ## Négation du souhait en たくねえ · 14 décembre 2026
 
 La référence passe à 43 cibles. Les 246 observations précédentes sont identiques à celles du moteur de `69f2775`. Les ajouts vérifient 見たくねえ sur deux lignes avec 見る connu par import et 裏切りたくねえ avec 裏切る ignoré manuellement. Les 12 écarts de suivi avant/après correspondent à la disparition du fragment gris ねえ. Les clés et les statuts des verbes sont inchangés.

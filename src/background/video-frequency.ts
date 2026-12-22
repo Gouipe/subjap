@@ -5,7 +5,6 @@ import {
   ANIME_FREQUENCY_PATH,
   matchVideoTerm,
   parseVideoFrequencyList,
-  rankVideoTerm,
   type VideoFrequencyIndex,
 } from "@/dictionary/frequency";
 import { fetchConversationList } from "./conversation-data";
@@ -25,12 +24,12 @@ let anime: Promise<VideoFrequencyIndex | undefined> | undefined;
 async function loadAnime(): Promise<VideoFrequencyIndex | undefined> {
   try {
     const response = await fetch(chrome.runtime.getURL(ANIME_FREQUENCY_PATH));
-    if (!response.ok) throw new Error(`Jiten HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`Anime HTTP ${response.status}`);
     const index = parseVideoFrequencyList(await response.text(), "anime");
-    if (!index.ranks.size) throw new Error("Empty Jiten list");
+    if (!index.ranks.size) throw new Error("Empty Anime list");
     return index;
   } catch (error) {
-    console.warn("[SubJap] Jiten Anime unavailable:", error);
+    console.warn("[SubJap] Anime Anime unavailable:", error);
     return undefined;
   }
 }
@@ -119,11 +118,12 @@ export async function videoFrequencyRanks(
   const ranks: Record<string, FrequencyRanks> = {};
   for (const term of new Set(terms)) {
     if (typeof term !== "string" || !term.trim()) continue;
-    const animeRank = local && rankVideoTerm(term, local);
+    const animeMatch = local && matchVideoTerm(term, local);
     const spokenMatch = spoken && matchVideoTerm(term, spoken);
-    if (!animeRank && !spokenMatch) continue;
+    if (!animeMatch && !spokenMatch) continue;
     const pair: FrequencyRanks = {};
-    if (animeRank) pair.anime = animeRank;
+    if (animeMatch) pair.anime = animeMatch.rank;
+    if (animeMatch?.base) pair.animeBase = animeMatch.base;
     if (spokenMatch) pair.conversation = spokenMatch.rank;
     if (spokenMatch?.base) pair.conversationBase = spokenMatch.base;
     ranks[term] = pair;

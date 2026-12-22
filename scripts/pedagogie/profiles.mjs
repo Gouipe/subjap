@@ -98,17 +98,19 @@ export async function checkLevels(pack, analyses) {
         "relevant", "unknown", "unknown", "near", "unknown", "near", "unknown", "unknown",
       ]);
 
-      for (const [word, rank, twoLists] of [
-        ["過去", 1000, true], ["飯", 2500, true], ["季節", 3000, true],
-        ["失敗", 700, false], ["整理", 3500, false],
+      for (const [word, animeRank, conversation] of [
+        ["過去", 1041, 1000], ["飯", 1607, 2500], ["季節", 3285, 3000],
+        ["失敗", 845, null], ["整理", 3977, null],
       ]) {
         const card = flags.active && word === "過去";
         const pending = flags.active && word === "失敗";
-        const eligible = rank <= (twoLists ? both : either) && !card && !pending;
+        const green = conversation !== null && animeRank <= both && conversation <= both;
+        const blue = animeRank <= either || (conversation !== null && conversation <= either);
+        const eligible = (green || blue) && !card && !pending;
         const row = await probe(word);
         expect(row, label + " / " + word).toMatchObject({
-          suivi: { count, anki: card ? 1 : 0, color: eligible ? (twoLists ? "vert" : "bleu") : "gris" },
-          frequence: { anime: rank, conversation: twoLists ? rank : null, mine: eligible },
+          suivi: { count, anki: card ? 1 : 0, color: eligible ? (green ? "vert" : "bleu") : "gris" },
+          frequence: { anime: animeRank, conversation, mine: eligible },
         });
       }
       if (flags.variants) {
