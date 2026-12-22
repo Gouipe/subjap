@@ -425,7 +425,8 @@ Le service worker ouvre la base Dexie `SubJap` au démarrage. Les tables
 actuelles sont :
 
 - `wordStates` conserve la décision visible par clé et le signal Anki éventuel sous une décision manuelle.
-- `ankiWords` compte les notes d’étude par graphie.
+- `ankiWords` compte les notes par graphie et signale les cartes de compréhension étudiées.
+- `encounters` agrège les [rencontres en immersion](rencontres.md) par clé Anki, uniquement sur cet appareil.
 - `mineCards` : cartes de phrases, métadonnées de l’épisode et état SRS ;
 - `pendingMines` : mots mis de côté avec **Plus tard**, avec la phrase
   tokenisée, l’image et l’audio, jusqu’à la création de leur carte ;
@@ -471,7 +472,8 @@ JPDB avant de proposer un mot.
 
 ### Conservation des décisions
 
-[Le stockage](../src/background/vocabulary-store.ts) garde le schéma Dexie v6.
+[Le stockage](../src/background/vocabulary-store.ts) conserve le format des décisions de la v6.
+La v7 ajoute uniquement la table locale des rencontres.
 Aucune réécriture initiale. Un marquage manuel conserve le dernier import local
 dans le champ facultatif `anki` de la ligne. Chaque synchronisation Anki réussie
 actualise aussi ces imports masqués. Un retrait révèle immédiatement le signal

@@ -1,3 +1,4 @@
+import { fingerprint } from "@/core/fingerprint";
 import { youtubeVideoId } from "@/core/youtube";
 import type { SubtitleCue } from "@/core/types";
 import { parseSubtitleFile } from "@/subtitles/parse";
@@ -74,19 +75,10 @@ export function localSubtitleVideoId(url: string): string | null {
         leftKey.localeCompare(rightKey) || leftValue.localeCompare(rightValue),
       ),
     ).toString();
-    return `url:${hashVideoUrl(parsed.href)}`;
+    return `url:${fingerprint(parsed.href)}`;
   } catch {
     return null;
   }
-}
-
-function hashVideoUrl(value: string): string {
-  let hash = 0xcbf29ce484222325n;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= BigInt(value.charCodeAt(index));
-    hash = BigInt.asUintN(64, hash * 0x100000001b3n);
-  }
-  return hash.toString(16).padStart(16, "0");
 }
 
 export function netflixWatchId(url: string): string | null {

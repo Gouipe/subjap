@@ -17,6 +17,7 @@ import {
   getOptions,
   saveOptions,
   DEFAULT_OPTIONS,
+  YOUNG_INTERVALS,
   PAUSE_MIN_MEANINGFUL_WORDS_MAX,
   PAUSE_MIN_MEANINGFUL_WORDS_MIN,
   SUBTITLE_HEIGHT_RATIO,
@@ -1176,7 +1177,7 @@ function OnboardingWizard(props: {
             <div>
               <div style={s.lifecycleTitle}>En cours</div>
               <div style={s.legendText}>
-                Carte Anki en apprentissage ou à intervalle de révision inférieur à 45 jours.
+                Carte Anki en apprentissage ou à intervalle de révision inférieur à {options.youngIntervalDays} jours.
               </div>
             </div>
 
@@ -1756,7 +1757,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 </Row>
                 <Row
                   label="Pointiller les mots en cours"
-                  hint="Mots dont la carte Anki est en apprentissage ou dont l’intervalle de révision est inférieur à 45 jours."
+                  hint="Souligne les mots en apprentissage ou en réapprentissage et ceux dont l’intervalle est inférieur au seuil choisi."
                 >
                   <Toggle
                     label="Pointiller les mots en cours"
@@ -1764,6 +1765,23 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                     onChange={(v) => void updateOptions({ markYoungWords: v })}
                   />
                 </Row>
+                {options.markYoungWords && (
+                  <Row
+                    label="Seuil du pointillé"
+                    hint="Intervalle de la carte de compréhension. Appliqué à la prochaine synchronisation Anki."
+                  >
+                    <select
+                      aria-label="Seuil du pointillé"
+                      style={s.select}
+                      value={options.youngIntervalDays}
+                      onChange={(e) => void updateOptions({ youngIntervalDays: Number(e.target.value) })}
+                    >
+                      {YOUNG_INTERVALS.map((days) => (
+                        <option key={days} value={days}>{days} jours</option>
+                      ))}
+                    </select>
+                  </Row>
+                )}
                 <Row
                   label="Traduction"
                   hint="Le japonais reste principal. Si la langue choisie manque, l’autre sert de repli."

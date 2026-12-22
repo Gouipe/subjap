@@ -3072,8 +3072,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (!change) return;
 
   void getOptions().then((opts) => {
+    const thresholdChanged = overlayOptions.youngIntervalDays !== opts.youngIntervalDays;
     overlayOptions = opts;
     if (!enabled) return;
+    if (thresholdChanged && !document.hidden) void syncKnownWordsFromAnki(true);
     adapter.setSecondarySubtitleLanguage?.(opts.secondarySubtitleLanguage);
     overlay?.setOptions(opts);
     applyNativeSubtitleVisibility();

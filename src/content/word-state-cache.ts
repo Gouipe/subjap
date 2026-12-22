@@ -60,6 +60,7 @@ export class WordStateCache {
           const status = this.state(word, text)?.status;
           return status === "known" || status === "ignored";
         }),
+      ...(metadata?.studiedKey && { studiedKey: metadata.studiedKey }),
       ankiNoteCount: metadata?.ankiNoteCount ?? 0,
       minedLater: metadata?.minedLater === true,
     };

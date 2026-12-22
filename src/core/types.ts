@@ -225,7 +225,7 @@ export interface WordState {
   updatedAt?: number;
   /** "default" is derived at render time and never persisted. */
   source: "manual" | "frequency-list" | "import" | "default";
-  /** Known through a studied Anki card that is within the learning window (interval under 45 days). */
+  /** Known through a studied Anki card that is within the learning window (configurable interval). */
   young?: boolean;
 }
 
@@ -253,6 +253,7 @@ export interface KnownTriageBatch {
 export interface AnkiWordPresence {
   key: string; // normalized lexical identity from the Anki `Mot` field
   noteCount: number;
+  studied?: boolean;
 }
 
 export interface MineCard {
@@ -393,6 +394,7 @@ export interface MessageMap {
       key: string;
       state: WordState | null;
       ankiNoteCount: number;
+      studiedKey?: string;
       /** Set aside with « Plus tard », card not created yet. */
       minedLater: boolean;
     }>;
@@ -564,6 +566,7 @@ export interface MessageMap {
   // AnkiConnect
   "anki:status": Record<string, never>;
   "anki:statusResult": { connected: boolean; deckNames: string[] };
+  "immersion:record": import("./immersion").EncounterBatch;
   "anki:syncKnown": Record<string, never>;
   "anki:syncKnownResult": {
     imported: number;
@@ -623,6 +626,7 @@ export interface SpanToken {
   isParenthetical?: boolean;
   /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */
   ankiNoteCount?: number;
+  studiedKey?: string;
   frequencyRanks?: FrequencyRanks;
   /** Set aside with « Plus tard »: grey like a mined word until its card exists. */
   minedLater?: boolean;
@@ -648,6 +652,7 @@ export interface OverlayOptions {
   pauseMinMeaningfulWords: number;
   /** Dot-underline known words whose Anki card is eligible for the learning indicator. */
   markYoungWords: boolean;
+  youngIntervalDays: number;
 }
 
 /**

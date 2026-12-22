@@ -38,6 +38,8 @@ export function clampPauseMinMeaningfulWords(value: number): number {
   );
 }
 
+export const YOUNG_INTERVALS = [14, 21, 30, 45, 60, 90];
+
 export const DEFAULT_OPTIONS: OverlayOptions = {
   // The former fixed `fontSize` (px) has no player-independent equivalent and
   // is dropped by sanitizeOptions, so existing installs start at 100 %.
@@ -48,6 +50,7 @@ export const DEFAULT_OPTIONS: OverlayOptions = {
   pauseAfterHiddenSentence: false,
   pauseMinMeaningfulWords: 3,
   markYoungWords: true,
+  youngIntervalDays: 60,
   miningSelectivity: "balanced",
 };
 
@@ -89,6 +92,9 @@ export function sanitizeOptions(
     Number.isFinite(raw.pauseMinMeaningfulWords)
   ) {
     out.pauseMinMeaningfulWords = clampPauseMinMeaningfulWords(raw.pauseMinMeaningfulWords);
+  }
+  if (typeof raw.youngIntervalDays === "number" && YOUNG_INTERVALS.includes(raw.youngIntervalDays)) {
+    out.youngIntervalDays = raw.youngIntervalDays;
   }
   if (typeof raw.markYoungWords === "boolean") {
     out.markYoungWords = raw.markYoungWords;

@@ -2,6 +2,7 @@
 // SubJap — vanilla-DOM subtitle overlay renderer
 // ---------------------------------------------------------------------------
 
+import { observeEncounter } from "./immersion";
 import { tokenVocabularyKey } from "@/core/types";
 import type {
   OverlayOptions,
@@ -398,6 +399,12 @@ export class OverlayRenderer {
   private styleEl: HTMLStyleElement;
   private rafId: number | null = null;
   private visible = false;
+  private encounterObservers: (() => void)[] = [];
+
+  private stopObservingEncounters(): void {
+    for (const stop of this.encounterObservers) stop();
+    this.encounterObservers.length = 0;
+  }
   /**
    * Cue identity for the last X reveal, and how many hidden layers it has
    * revealed so far (Japanese first, then the translation).
@@ -573,6 +580,7 @@ export class OverlayRenderer {
 
   /** Tear down the overlay completely: cancel animation, remove DOM nodes. */
   destroy(): void {
+    this.stopObservingEncounters();
     this.stopRepositionLoop();
     forgetVideoSurface(this.container);
     this.container.remove();
@@ -582,6 +590,7 @@ export class OverlayRenderer {
   // ── Rendering ─────────────────────────────────────────────────────────
 
   private render(): void {
+    this.stopObservingEncounters();
     // Clear container
     this.container.replaceChildren();
 
@@ -612,6 +621,10 @@ export class OverlayRenderer {
         if (hideJapanese) line.classList.add("subjap-cue-line--hidden");
         this.container.appendChild(line);
         if (hideJapanese) blurredLine = line;
+        if (!this.runtimeUnavailable) {
+          const stop = observeEncounter(line, rc, this.options.markYoungWords, hideJapanese);
+          if (stop) this.encounterObservers.push(stop);
+        }
       }
     }
     if (this.translation) {

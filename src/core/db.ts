@@ -2,6 +2,7 @@
 // SubJap — IndexedDB schema (Dexie)
 // ---------------------------------------------------------------------------
 
+import type { EncounterStats } from "./immersion";
 import type { StoredWord } from "@/vocabulary/decisions";
 import Dexie, { type Table } from "dexie";
 import type {
@@ -15,6 +16,7 @@ import type { FrequencyEntry } from "@/dictionary/frequency";
 import { stripLexemeGloss } from "@/core/lexical-key";
 
 export class SubJapDb extends Dexie {
+  encounters!: Table<EncounterStats, string>;
   ankiWords!: Table<AnkiWordPresence, string>; // primary key = lemma
   wordStates!: Table<StoredWord, string>; // spelling or reading-specific decision
   mineCards!: Table<MineCard, string>; // primary key = uuid
@@ -104,6 +106,8 @@ export class SubJapDb extends Dexie {
             item.key = stripLexemeGloss(item.key);
           });
       });
+
+    this.version(7).stores({ encounters: "key" });
   }
 }
 

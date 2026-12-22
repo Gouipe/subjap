@@ -107,7 +107,9 @@ export function extractAnkiWordStates(
 /** Count every Anki study note (status notes excluded) by its normalized `Mot` field. */
 export function extractAnkiWordPresences(
   notes: AnkiNoteInfoForWordStates[],
+  learned?: ReadonlySet<number>,
 ): AnkiWordPresence[] {
+  const studied = new Set<string>();
   const counts = new Map<string, number>();
   for (const note of notes) {
     // Status notes feed word states through their tags, but they are not
@@ -116,21 +118,24 @@ export function extractAnkiWordPresences(
     if (note.modelName === MIGAKU_STATUS_MODEL_NAME) continue;
     const key = normalizeAnkiWord(note.fields.Mot?.value ?? "");
     if (!key) continue;
+    if (note.noteId !== undefined && learned?.has(note.noteId)) studied.add(key);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return [...counts].map(([key, noteCount]) => ({ key, noteCount }));
+  return [...counts].map(([key, noteCount]) => ({ key, noteCount, ...(studied.has(key) && { studied: true }) }));
 }
 
 export function countAnkiWordPresenceChanges(
   current: AnkiWordPresence[],
   desired: AnkiWordPresence[],
 ): number {
-  const currentByKey = new Map(current.map((entry) => [entry.key, entry.noteCount]));
-  const desiredByKey = new Map(desired.map((entry) => [entry.key, entry.noteCount]));
+  const currentByKey = new Map(current.map((entry) => [entry.key, entry]));
+  const desiredByKey = new Map(desired.map((entry) => [entry.key, entry]));
   const keys = new Set([...currentByKey.keys(), ...desiredByKey.keys()]);
   let changed = 0;
   for (const key of keys) {
-    if (currentByKey.get(key) !== desiredByKey.get(key)) changed += 1;
+    const before = currentByKey.get(key);
+    const after = desiredByKey.get(key);
+    if (before?.noteCount !== after?.noteCount || before?.studied !== after?.studied) changed += 1;
   }
   return changed;
 }

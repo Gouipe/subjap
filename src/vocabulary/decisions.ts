@@ -44,9 +44,11 @@ export function resolveWordMetadata(
   cards: ReadonlyMap<string, AnkiWordPresence | undefined>,
   pending: ReadonlySet<string>,
 ): MessageMap["word:getBatchResult"]["items"][number] {
+  const state = chooseWordState(candidates.map((candidate) => states.get(candidate)));
   return {
     key,
-    state: chooseWordState(candidates.map((candidate) => states.get(candidate))),
+    state,
+    ...(state?.status === "known" && cards.get(state.key)?.studied && { studiedKey: state.key }),
     ankiNoteCount: candidates.reduce(
       (n, candidate) => n + (cards.get(candidate)?.noteCount ?? 0),
       0,

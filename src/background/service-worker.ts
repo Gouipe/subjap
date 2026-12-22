@@ -2,6 +2,8 @@
 // SubJap — Background service worker
 // ---------------------------------------------------------------------------
 
+import { getOptions } from "@/core/options";
+import { recordEncounters } from "./immersion";
 import { db, LEXEME_KEY_MIGRATION_SETTING_KEY } from "@/core/db";
 import { AI_SETTINGS_STORAGE_KEY, AI_UNAVAILABLE_MESSAGE } from "@/core/ai-settings";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
@@ -641,6 +643,7 @@ onMessage("data:reset", async ({ scope }) => {
 onMessage("sync:status", () => syncStatus(), { extensionPagesOnly: true });
 
 async function wipeLocalData(): Promise<void> {
+  await db.encounters.clear();
   await db.ankiWords.clear();
   await db.wordStates.clear();
   await db.mineCards.clear();
@@ -995,8 +998,7 @@ interface AnkiNoteInfo {
   tags: string[];
 }
 
-/** Exclusive review interval limit for the dotted underline. */
-const DOTTED_INTERVAL_DAYS = 45;
+onMessage("immersion:record", batch => recordEncounters(batch));
 
 /** Combine global status tags with acquired comprehension vocabulary in 日本語. */
 onMessage("anki:syncKnown", async () => {
@@ -1006,13 +1008,14 @@ onMessage("anki:syncKnown", async () => {
   // reviews). Production progress must never qualify its
   // comprehension sibling.
   const comprehension = `Mot:* "deck:日本語" "card:${MIGAKU_COMPREHENSION_TEMPLATE_NAME}"`;
+  const { youngIntervalDays } = await getOptions();
   const [noteIds, learnedNoteIds, youngNoteIds] = await Promise.all([
     ankiInvoke<number[]>("findNotes", { query: "Mot:*" }),
     ankiInvoke<number[]>("findNotes", {
       query: `${comprehension} (is:learn OR is:review)`,
     }),
     ankiInvoke<number[]>("findNotes", {
-      query: `${comprehension} (is:learn OR (is:review prop:ivl<${DOTTED_INTERVAL_DAYS}))`,
+      query: `${comprehension} (is:learn OR (is:review prop:ivl<${youngIntervalDays}))`,
     }),
   ]);
   const notes: AnkiNoteInfo[] = [];
@@ -1023,12 +1026,13 @@ onMessage("anki:syncKnown", async () => {
       })),
     );
   }
+  const learned = new Set(learnedNoteIds);
   const desired = extractAnkiWordStates(
     notes,
-    new Set(learnedNoteIds),
+    learned,
     new Set(youngNoteIds),
   );
-  const desiredPresences = extractAnkiWordPresences(notes);
+  const desiredPresences = extractAnkiWordPresences(notes, learned);
   // Read and reconcile atomically so a concurrent manual mark cannot be
   // overwritten by an import planned against an earlier snapshot.
   const { upserts, removals, presenceChanged } = await reconcileImports(desired, desiredPresences);

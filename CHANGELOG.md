@@ -9,7 +9,8 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Le pointillé disparaît quand l’intervalle de révision Anki atteint 45 jours au lieu de 21.
+- Le seuil du pointillé Anki est réglable de 14 à 90 jours, avec 60 jours par défaut.
+- SubJap compte localement les rencontres des mots étudiés dans les sous-titres japonais.
 
 ## 2026-12-21
 
