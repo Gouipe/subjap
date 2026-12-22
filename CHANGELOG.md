@@ -9,9 +9,8 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Le seuil du pointillé Anki est réglable (60 jours par défaut) ou adaptatif selon vos rencontres en immersion.
-- Dans Options → Données, consultez et exportez le bilan de vos rencontres en immersion.
-- Les Notes IA distinguent jusqu’à deux homophones de votre vocabulaire.
+- Le seuil du pointillé Anki peut être fixe (60 jours par défaut) ou varier selon les rencontres en immersion.
+- Les Notes IA distinguent jusqu’à deux homophones familiers.
 
 ### Refonte
 
