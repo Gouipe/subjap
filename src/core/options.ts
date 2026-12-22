@@ -11,6 +11,15 @@ import type { OverlayOptions } from "@/core/types";
 
 export const OPTIONS_STORAGE_KEY = "subjap_options";
 
+// The adaptive mode depends on local encounter history. Never sync this switch.
+export const ADAPTIVE_DOTS_KEY = "subjap_adaptive_dots";
+export const ADAPTIVE_DOTS = { minimumInterval: 45, maximumInterval: 90, contexts: 10, days: 5 } as const;
+
+export async function adaptiveDotsEnabled(): Promise<boolean> {
+  const values = await chrome.storage.local.get(ADAPTIVE_DOTS_KEY);
+  return values[ADAPTIVE_DOTS_KEY] === true;
+}
+
 export const SLOW_REPLAY_RATE = 0.85;
 export const SLOW_REPLAY_SPEED = SLOW_REPLAY_RATE.toLocaleString("fr-FR") + "×";
 

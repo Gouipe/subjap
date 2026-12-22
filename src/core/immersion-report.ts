@@ -15,7 +15,7 @@ export function reminderDue(value: unknown, now = Date.now()): boolean {
 export interface ImmersionReport {
   version: 1;
   exportedAt: string;
-  currentOptions: { markYoungWords: boolean; youngIntervalDays: number };
+  currentOptions: { markYoungWords: boolean; youngIntervalDays: number; adaptiveDots: boolean };
   targets: Progress;
   progress: Progress;
   diversityCap: number;

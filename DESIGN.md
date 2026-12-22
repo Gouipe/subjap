@@ -302,8 +302,9 @@ Le token japonais est le composant signature. **The Mine-Now Rule.** Un mot
 phrase prend le vert ou le bleu, souligné d'un trait plein de sa couleur. Les
 autres mots encore illisibles, y compris ceux déjà dans Anki mais pas encore
 acquis, sont seulement grisés, sans soulignement, afin que le blanc se lise
-comme « compris ». Un mot connu dont la carte Anki est en apprentissage ou a un intervalle inférieur au seuil choisi (60 jours par défaut) reste
-blanc avec un fin pointillé blanc translucide : jamais de couleur ni de trait
+comme « compris ». Un mot connu signalé par le seuil fixe (60 jours par défaut)
+ou par le [mode adaptatif](docs/rencontres.md#mode-adaptatif) reste
+blanc avec un fin pointillé blanc translucide, sans couleur ni trait
 plein, réservés aux mots à miner. La présence dans Anki n'est précisée que dans
 la popover.
 Chaque état porte un seul signal, et les soulignements restent droits jusqu'aux

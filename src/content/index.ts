@@ -19,7 +19,7 @@ import { YouTubeAdapter } from "@/adapters/youtube";
 import { forgetVideoSurface, mountVideoSurface } from "@/overlay/mount";
 import { adapterRegistry, GENERIC_HTML5_ADAPTER } from "@/core/adapters/registry";
 import { onMessage, sendMessage } from "@/core/messaging";
-import { getOptions, DEFAULT_OPTIONS } from "@/core/options";
+import { ADAPTIVE_DOTS_KEY, getOptions, DEFAULT_OPTIONS } from "@/core/options";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
 import { lookupCandidates } from "@/dictionary";
 import { LexicalPipeline } from "@/tokenizer/pipeline";
@@ -3068,6 +3068,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     enqueueCues(lastCues);
   }
 
+  if (changes[ADAPTIVE_DOTS_KEY] && enabled && !document.hidden) void syncKnownWordsFromAnki(true);
   const change = changes["subjap_options"];
   if (!change) return;
 

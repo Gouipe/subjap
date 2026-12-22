@@ -23,6 +23,36 @@ reflète l’habitude de regarder les pointillés même dans une phrase délaiss
 Elle ne prouve ni le regard, ni le rappel du sens, ni la compréhension.
 Un pointillé désactivé ne compte jamais comme un indice vu.
 
+## Mode adaptatif
+
+Dans **Options → Affichage des sous-titres → Mode du pointillé**, le choix
+**Adaptatif (expérimental)** est propre au profil local. Il conserve le
+réglage du mode fixe pour le retour à ce mode. Le mode fixe reste la valeur
+par défaut, avec un seuil initial de 60 jours.
+
+Pour une carte de compréhension éligible, la règle est identique dans
+toutes les phrases. On utilise l’intervalle Anki actuel et les rencontres
+probables déjà enregistrées, sans attendre le bilan de la popup.
+
+| Carte | Pointillé |
+|---|---|
+| Apprentissage ou réapprentissage | Oui |
+| Révision à moins de 45 jours | Oui, même si les deux objectifs sont atteints |
+| Révision de 45 à 89 jours inclus | Retrait seulement à partir de 10 répliques distinctes **et** 5 jours distincts |
+| Révision à partir de 90 jours | Non, même sans rencontre |
+
+Les deux compteurs sont cumulatifs. Les jours ne doivent pas être consécutifs.
+Une même réplique revue un autre jour peut ajouter un jour sans ajouter de
+contexte. Une simple exposition ne fait progresser aucun des deux objectifs.
+Le plafond limite les signalements au démarrage, au prix d’écarter aussi des
+mots stables dans Anki encore jamais rencontrés en immersion.
+
+La synchronisation Anki réévalue le pointillé, y compris si un oubli raccourcit
+l’intervalle. Elle ne remet pas les rencontres à zéro. En mode adaptatif,
+une requête Anki supplémentaire cible les cartes de 45 à 89 jours, puis une
+lecture groupée récupère leurs compteurs. Le rendu ne fait aucune lecture
+supplémentaire. L’export indique le mode actuel dans `currentOptions.adaptiveDots`.
+
 ## Filtrage et coût
 
 - L’overlay observe uniquement les répliques déjà analysées contenant un mot
@@ -93,10 +123,8 @@ donc arriver un peu tard.
 2. Examiner séparément le bénéfice du signal dans ces phrases et dans
    celles qui sont lues spontanément. Mesurer la densité et les répétitions
    par épisode sur un échantillon avant de changer la règle.
-3. Expérimenter un retrait progressif dans les phrases connues, puis plus
-   tard dans les phrases avec inconnu. Tester 10 contextes sur 5 jours comme
-   hypothèse, sans en faire une preuve de maîtrise. Prévoir une réactivation
-   après oubli et une période de démarrage pour les anciens mots.
+3. Évaluer la règle commune des 10 contextes sur 5 jours et le plafond
+   de 90 jours. Ces seuils expérimentaux ne prouvent pas la maîtrise.
 4. Comparer à seuil fixe la reconnaissance sans indice dans des répliques
    inédites, le rappel différé et la compréhension générale. N’intégrer
    la stabilité FSRS que si elle améliore cette décision. Conserver un mode

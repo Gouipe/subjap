@@ -20,6 +20,9 @@ import {
   saveOptions,
   DEFAULT_OPTIONS,
   YOUNG_INTERVALS,
+  ADAPTIVE_DOTS_KEY,
+  ADAPTIVE_DOTS,
+  adaptiveDotsEnabled,
   PAUSE_MIN_MEANINGFUL_WORDS_MAX,
   PAUSE_MIN_MEANINGFUL_WORDS_MIN,
   SUBTITLE_HEIGHT_RATIO,
@@ -1179,7 +1182,7 @@ function OnboardingWizard(props: {
             <div>
               <div style={s.lifecycleTitle}>En cours</div>
               <div style={s.legendText}>
-                Carte Anki en apprentissage ou à intervalle de révision inférieur à {options.youngIntervalDays} jours.
+                Carte de compréhension en apprentissage ou encore signalée selon le mode de pointillé choisi.
               </div>
             </div>
 
@@ -1559,6 +1562,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
   const [dict, setDict] = useState<DictStatus | null>(null);
   const [anki, setAnki] = useState<AnkiStatus | null>(null);
   const [options, setOptions] = useState<OverlayOptions | null>(null);
+  const [adaptive, setAdaptive] = useState(false);
   const [pack, setPack] = useState<JmdictPack>(JMDICT_PACKS[0]);
   const [downloading, setDownloading] = useState(false);
   const [checkingAnki, setCheckingAnki] = useState(false);
@@ -1592,12 +1596,14 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
 
   const refresh = useCallback(async () => {
     try {
-      const [d, a, o, ai] = await Promise.all([
+      const [d, a, o, ai, adaptiveMode] = await Promise.all([
         sendMessage("dict:status", {}),
         sendMessage("anki:status", {}),
         getOptions(),
         getAiSettings(),
+        adaptiveDotsEnabled(),
       ]);
+      setAdaptive(adaptiveMode);
       setDict(d);
       setAnki(a);
       setOptions(o);
@@ -1656,6 +1662,17 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
     chrome.storage.onChanged.addListener(onChange);
     return () => chrome.storage.onChanged.removeListener(onChange);
   }, []);
+
+  async function setDotMode(next: boolean): Promise<void> {
+    try {
+      await chrome.storage.local.set({ [ADAPTIVE_DOTS_KEY]: next });
+      setAdaptive(next);
+      setSavedAt(Date.now());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
 
   /** Save a partial options update and refresh the local state. */
   const updateOptions = useCallback(async (partial: Partial<OverlayOptions>) => {
@@ -1792,7 +1809,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 </Row>
                 <Row
                   label="Pointiller les mots en cours"
-                  hint="Souligne les mots en apprentissage ou en réapprentissage et ceux dont l’intervalle est inférieur au seuil choisi."
+                  hint="Les mots pointillés restent connus. Les cartes en apprentissage ou en réapprentissage sont toujours signalées."
                 >
                   <Toggle
                     label="Pointiller les mots en cours"
@@ -1801,6 +1818,25 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                   />
                 </Row>
                 {options.markYoungWords && (
+                  <Row
+                    label="Mode du pointillé"
+                    hint="Ce choix reste sur ce profil. Il s’applique à la prochaine synchronisation Anki."
+                    note={adaptive
+                      ? `Le pointillé reste visible pour tout intervalle inférieur à ${ADAPTIVE_DOTS.minimumInterval} jours. De ${ADAPTIVE_DOTS.minimumInterval} à ${ADAPTIVE_DOTS.maximumInterval - 1} jours, il disparaît après ${ADAPTIVE_DOTS.contexts} répliques distinctes sur au moins ${ADAPTIVE_DOTS.days} jours. Dès ${ADAPTIVE_DOTS.maximumInterval} jours, il disparaît même sans rencontre.`
+                      : undefined}
+                  >
+                    <select
+                      aria-label="Mode du pointillé"
+                      style={s.select}
+                      value={adaptive ? "adaptive" : "fixed"}
+                      onChange={e => void setDotMode(e.target.value === "adaptive")}
+                    >
+                      <option value="fixed">Seuil fixe</option>
+                      <option value="adaptive">Adaptatif (expérimental)</option>
+                    </select>
+                  </Row>
+                )}
+                {options.markYoungWords && !adaptive && (
                   <Row
                     label="Seuil du pointillé"
                     hint="Intervalle de la carte de compréhension. Appliqué à la prochaine synchronisation Anki."

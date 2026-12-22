@@ -6,7 +6,8 @@ import { accountTime, accountDecision, decodeBucket, encodeBucket } from "@/core
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { encounterBatch } from "@/core/immersion";
 import { DEFAULT_OPTIONS, sanitizeOptions } from "@/core/options";
-import { extractAnkiWordPresences } from "./anki-known";
+import { extractAnkiWordPresences, extractAnkiWordStates } from "./anki-known";
+import { dottedNotes, dottedQueries } from "./adaptive-dots";
 import { immersionProgress, immersionReport, recordEncounters } from "./immersion";
 import { readyForReview, reminderDue, TARGETS } from "@/core/immersion-report";
 import { db } from "@/core/db";
@@ -164,7 +165,7 @@ it("counts distinct days and words across tabs and exports only aggregate word d
   await recordEncounters({ ...batch, words: marked, known: true, context: "second" }, morning);
   await recordEncounters({ ...batch, known: true, words: [{ key, dotted: false }] }, new Date(2026, 0, 2));
   await recordEncounters({ ...batch, words: [{ key, dotted: false }] }, new Date(2026, 0, 3));
-  const report = await immersionReport({ markYoungWords: true, youngIntervalDays: 60 });
+  const report = await immersionReport({ markYoungWords: true, youngIntervalDays: 60, adaptiveDots: false });
   expect(report.progress).toEqual({ dotted: 4, words: 2, days: 2, mixed: 2 });
   expect(report.words).toHaveLength(2);
   expect(report.words.find(row => row.word === key)).toMatchObject({
@@ -174,4 +175,38 @@ it("counts distinct days and words across tabs and exports only aggregate word d
   await db.settings.clear();
   await recordEncounters({ ...batch, words: marked }, new Date(2026, 0, 4));
   expect(await immersionProgress()).toEqual({ dotted: 6, words: 2, days: 3, mixed: 4 });
+});
+
+it("keeps the fixed interval independent of the adaptive 45–89 day window", () => {
+  expect(dottedQueries("cards", 60, false)).toEqual({
+    always: "cards (is:learn OR (is:review prop:ivl<60))",
+    conditional: null,
+  });
+  expect(dottedQueries("cards", 21, true)).toEqual({
+    always: "cards (is:learn OR (is:review prop:ivl<45))",
+    conditional: "cards is:review prop:ivl>=45 prop:ivl<90",
+  });
+});
+
+it("requires both context and day targets only inside the adaptive window", async () => {
+  const notes = ["猫", "犬", "鳥", "魚", "牛", "馬", "兎"].map((word, i) => ({
+    noteId: i + 1, fields: { Mot: { value: word } }, tags: i === 6 ? ["KNOWN"] : [],
+  }));
+  // 1 below 45, 2–5 and 7 in the window, 6 at 90. No history for 5–7.
+  const windowIds = [2, 3, 4, 5, 7];
+  for (const [word, contexts, days] of [
+    ["猫", 10, 5], ["犬", 10, 4], ["鳥", 9, 5], ["魚", 10, 5],
+  ] as const) {
+    for (let i = 0; i < contexts; i++) {
+      await recordEncounters({
+        context: String(i), known: i % 2 === 0, words: [{ key: word, dotted: true }],
+      }, new Date(2026, 0, 1 + Math.floor(i * days / contexts)));
+    }
+  }
+  const ids = await dottedNotes(notes, [1], windowIds);
+  const desired = extractAnkiWordStates(notes, new Set(notes.map(note => note.noteId)), ids);
+  expect(desired.filter(state => state.young).map(state => state.key)).toEqual(["猫", "犬", "鳥", "牛"]);
+  expect(desired.every(state => state.status === "known")).toBe(true);
+  // A lapse makes 4 eligible again, irrespective of past encounters.
+  expect((await dottedNotes(notes, [4], [])).has(4)).toBe(true);
 });

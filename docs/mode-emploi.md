@@ -429,13 +429,16 @@ présent dans Anki mais pas encore acquis compte comme inconnu : il empêche la
 coloration. Les autres inconnus sont seulement grisés, si bien que le blanc se
 lit comme « compris » ; `KNOWN` et `IGNORED` sont blancs sans trait. Un mot
 **en cours** — connu grâce à une carte `Compréhension` en apprentissage,
-en réapprentissage ou en révision avec un intervalle inférieur au seuil choisi — reste blanc avec un
+en réapprentissage ou en révision selon le mode choisi — reste blanc avec un
 fin pointillé, pour le remarquer en contexte ; il compte comme connu et
-n’empêche pas la coloration. Le pointillé disparaît quand l’intervalle de révision
-atteint ce seuil, si le mot est tagué `KNOWN` ou marqué **Connu** dans SubJap. Il se
+n’empêche pas la coloration. Les mots tagués `KNOWN` ou marqués **Connu**
+dans SubJap restent sans pointillé. Celui-ci se
 désactive dans les Options, **Affichage des sous-titres** → **Pointiller les
-mots en cours**. Le **Seuil du pointillé** vaut 60 jours par défaut. Choisissez
-14, 21, 30, 45, 60 ou 90 jours. La prochaine synchronisation réussie avec Anki
+mots en cours**. En **Seuil fixe**, le pointillé disparaît au seuil choisi
+(14, 21, 30, 45, 60 ou 90 jours, par défaut 60). Le [mode adaptatif](rencontres.md#mode-adaptatif)
+est facultatif et propre au profil du navigateur. De 45 à 89 jours de révision,
+il tient compte des rencontres. Dès 90 jours, le pointillé disparaît même
+sans rencontre. La prochaine synchronisation réussie avec Anki
 applique ce changement. Les [rencontres en immersion](rencontres.md) sont
 comptées localement, même si le pointillé est désactivé. Elles ne changent
 ni le statut du mot ni la programmation Anki. Dans **Options → Données**,

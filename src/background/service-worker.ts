@@ -2,8 +2,9 @@
 // SubJap — Background service worker
 // ---------------------------------------------------------------------------
 
-import { getOptions } from "@/core/options";
+import { ADAPTIVE_DOTS_KEY, adaptiveDotsEnabled, getOptions } from "@/core/options";
 import { REMINDER_KEY } from "@/core/immersion-report";
+import { dottedNotes, dottedQueries } from "./adaptive-dots";
 import { immersionProgress, immersionReport, recordEncounters } from "./immersion";
 import { db, LEXEME_KEY_MIGRATION_SETTING_KEY } from "@/core/db";
 import { AI_SETTINGS_STORAGE_KEY, AI_UNAVAILABLE_MESSAGE } from "@/core/ai-settings";
@@ -657,6 +658,7 @@ async function wipeLocalData(): Promise<void> {
     chrome.storage.local.remove([
       "subjap_options",
       REMINDER_KEY,
+      ADAPTIVE_DOTS_KEY,
       AI_SETTINGS_STORAGE_KEY,
       "subjap_dictionary_loaded",
       CONVERSATION_STATUS_KEY,
@@ -1003,8 +1005,8 @@ interface AnkiNoteInfo {
 onMessage("immersion:record", batch => recordEncounters(batch));
 onMessage("immersion:progress", () => immersionProgress(), { extensionPagesOnly: true });
 onMessage("immersion:export", async () => {
-  const { markYoungWords, youngIntervalDays } = await getOptions();
-  return immersionReport({ markYoungWords, youngIntervalDays });
+  const [{ markYoungWords, youngIntervalDays }, adaptiveDots] = await Promise.all([getOptions(), adaptiveDotsEnabled()]);
+  return immersionReport({ markYoungWords, youngIntervalDays, adaptiveDots });
 }, { extensionPagesOnly: true });
 
 /** Combine global status tags with acquired comprehension vocabulary in 日本語. */
@@ -1015,15 +1017,15 @@ onMessage("anki:syncKnown", async () => {
   // reviews). Production progress must never qualify its
   // comprehension sibling.
   const comprehension = `Mot:* "deck:日本語" "card:${MIGAKU_COMPREHENSION_TEMPLATE_NAME}"`;
-  const { youngIntervalDays } = await getOptions();
-  const [noteIds, learnedNoteIds, youngNoteIds] = await Promise.all([
+  const [{ youngIntervalDays }, adaptive] = await Promise.all([getOptions(), adaptiveDotsEnabled()]);
+  const queries = dottedQueries(comprehension, youngIntervalDays, adaptive);
+  const [noteIds, learnedNoteIds, always, conditional] = await Promise.all([
     ankiInvoke<number[]>("findNotes", { query: "Mot:*" }),
     ankiInvoke<number[]>("findNotes", {
       query: `${comprehension} (is:learn OR is:review)`,
     }),
-    ankiInvoke<number[]>("findNotes", {
-      query: `${comprehension} (is:learn OR (is:review prop:ivl<${youngIntervalDays}))`,
-    }),
+    ankiInvoke<number[]>("findNotes", { query: queries.always }),
+    queries.conditional ? ankiInvoke<number[]>("findNotes", { query: queries.conditional }) : [],
   ]);
   const notes: AnkiNoteInfo[] = [];
   for (let offset = 0; offset < noteIds.length; offset += 500) {
@@ -1037,7 +1039,7 @@ onMessage("anki:syncKnown", async () => {
   const desired = extractAnkiWordStates(
     notes,
     learned,
-    new Set(youngNoteIds),
+    await dottedNotes(notes, always, conditional),
   );
   const desiredPresences = extractAnkiWordPresences(notes, learned);
   // Read and reconcile atomically so a concurrent manual mark cannot be
