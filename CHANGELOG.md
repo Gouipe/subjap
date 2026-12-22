@@ -9,25 +9,17 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Les Notes IA distinguent jusqu’à deux homophones que vous connaissez, apprenez ou avez dans Anki.
-- Le pointillé Anki propose un seuil fixe réglable (60 jours par défaut) ou un mode adaptatif selon les rencontres en immersion.
-- Les rencontres des mots étudiés se comptent localement et s’exportent dans Options → Données, avec un rappel facultatif dans la popup.
+- Le seuil du pointillé Anki est réglable (60 jours par défaut) ou adaptatif selon vos rencontres en immersion.
+- Dans Options → Données, consultez et exportez le bilan de vos rencontres en immersion.
+- Les Notes IA distinguent jusqu’à deux homophones de votre vocabulaire.
 
 ### Refonte
 
-- Le rang Anime regroupe les variantes d’un mot, favorise les mots présents dans plusieurs séries et indique les rangs d’expressions issus de Jiten.
-
-## 2026-12-21
-
-### Refonte
-
-- Quand la fiche propose plusieurs lectures, « Connu » et « Ignoré » s’appliquent à la lecture choisie. Vos anciens choix restent disponibles.
+- « Connu » et « Ignoré » s’appliquent à la lecture choisie sans modifier les autres.
+- Le classement Anime regroupe les variantes et favorise les mots présents dans plusieurs séries.
 
 ### Corrections
 
-- Une expression reste reconnue sur deux lignes et reste visible si vous l’avez déclarée inconnue.
-- Retirer un marquage manuel retrouve le dernier statut Anki disponible, même hors connexion.
-- La fenêtre de définition reste ouverte sous la souris quand vous affichez les autres lectures du mot.
 - Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji.
 
 ## 2026-12-20
@@ -35,10 +27,6 @@ elle serait annoncée à nouveau.
 ### Fonctionnalités
 
 - `S` rejoue désormais toujours à vitesse habituelle. Pour réécouter au ralenti (0,85×), appuyez sur `Shift + S`.
-
-### Corrections
-
-- Les homographes gardent leurs propres variantes en mémoire. Retirer « Connu » ou « Ignoré » préserve les autres marquages manuels.
 
 ## 2026-12-19
 
