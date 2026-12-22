@@ -12,6 +12,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@/ui/theme.css";
 import { triageSelection } from "@/core/known-count";
+import { TARGETS } from "@/core/immersion-report";
+import { useImmersionReport } from "@/ui/immersion-report";
 import { sendMessage } from "@/core/messaging";
 import {
   getOptions,
@@ -1520,6 +1522,39 @@ function isResetConfirmed(typed: string | null): boolean {
   return typed?.trim().toLowerCase() === RESET_CONFIRMATION_WORD;
 }
 
+function ImmersionSettings(): JSX.Element {
+  const { progress, reminder, busy, notice, error, act } = useImmersionReport("options");
+  const p = progress;
+  const delayed = reminder && reminder > Date.now()
+    ? "Rappel reporté au " + new Date(reminder).toLocaleDateString("fr-FR") + "."
+    : undefined;
+  return (
+    <>
+      <Row
+        label="Rappel du premier bilan du pointillé"
+        hint="Dans la popup de ce profil uniquement, une fois les quatre objectifs atteints. L’export du bilan complet désactive le rappel."
+        note={delayed}
+      >
+        <Toggle label="Rappel du premier bilan du pointillé" checked={reminder !== null}
+          onChange={checked => void act(checked ? "enable" : "disable")} />
+      </Row>
+      <Row
+        label="Statistiques d’immersion"
+        hint="Fichier JSON local avec les mots étudiés et leurs compteurs, sans les phrases ni les vidéos. Export possible à tout moment."
+        note={p && [
+          p.dotted + "/" + TARGETS.dotted + " rencontres pointillées",
+          p.words + "/" + TARGETS.words + " mots distincts",
+          p.days + "/" + TARGETS.days + " jours",
+          p.mixed + "/" + TARGETS.mixed + " rencontres pointillées en présence d’un inconnu",
+        ].join(" · ")}
+      >
+        <Btn variant="ghost" disabled={busy} onClick={() => void act("export")}>Exporter les données</Btn>
+      </Row>
+      {(error || notice) && <p role="status" style={s.rowHint}>{error || notice}</p>}
+    </>
+  );
+}
+
 function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
   const [dict, setDict] = useState<DictStatus | null>(null);
   const [anki, setAnki] = useState<AnkiStatus | null>(null);
@@ -2042,6 +2077,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
           </Section>
 
           <Section title="Données" id="donnees">
+            <ImmersionSettings />
             <Row
               label="Fréquences des mots"
               hint="Anime utilise les 20 000 premiers rangs de Jiten, convertis en TSV. Conversation utilise le CEJC du NINJAL, téléchargé une fois sur ce PC."

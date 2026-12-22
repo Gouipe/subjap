@@ -438,7 +438,9 @@ mots en cours**. Le **Seuil du pointillé** vaut 60 jours par défaut. Choisisse
 14, 21, 30, 45, 60 ou 90 jours. La prochaine synchronisation réussie avec Anki
 applique ce changement. Les [rencontres en immersion](rencontres.md) sont
 comptées localement, même si le pointillé est désactivé. Elles ne changent
-ni le statut du mot ni la programmation Anki.
+ni le statut du mot ni la programmation Anki. Dans **Options → Données**,
+vous pouvez [exporter les statistiques et activer le rappel du premier bilan](rencontres.md#premier-bilan)
+pour ce profil uniquement.
 
 La fiche du mot conserve les rangs disponibles et signale les
 cartes existantes par « Déjà miné », avec leur nombre en cas de doublon.

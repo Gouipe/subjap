@@ -3,7 +3,8 @@
 // ---------------------------------------------------------------------------
 
 import { getOptions } from "@/core/options";
-import { recordEncounters } from "./immersion";
+import { REMINDER_KEY } from "@/core/immersion-report";
+import { immersionProgress, immersionReport, recordEncounters } from "./immersion";
 import { db, LEXEME_KEY_MIGRATION_SETTING_KEY } from "@/core/db";
 import { AI_SETTINGS_STORAGE_KEY, AI_UNAVAILABLE_MESSAGE } from "@/core/ai-settings";
 import { ENABLED_STORAGE_KEY, isEnabledValue, isSubJapEnabled } from "@/core/enabled";
@@ -655,6 +656,7 @@ async function wipeLocalData(): Promise<void> {
     db.settings.clear(),
     chrome.storage.local.remove([
       "subjap_options",
+      REMINDER_KEY,
       AI_SETTINGS_STORAGE_KEY,
       "subjap_dictionary_loaded",
       CONVERSATION_STATUS_KEY,
@@ -999,6 +1001,11 @@ interface AnkiNoteInfo {
 }
 
 onMessage("immersion:record", batch => recordEncounters(batch));
+onMessage("immersion:progress", () => immersionProgress(), { extensionPagesOnly: true });
+onMessage("immersion:export", async () => {
+  const { markYoungWords, youngIntervalDays } = await getOptions();
+  return immersionReport({ markYoungWords, youngIntervalDays });
+}, { extensionPagesOnly: true });
 
 /** Combine global status tags with acquired comprehension vocabulary in 日本語. */
 onMessage("anki:syncKnown", async () => {

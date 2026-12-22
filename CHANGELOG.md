@@ -11,7 +11,7 @@ elle serait annoncée à nouveau.
 
 - Les Notes IA distinguent jusqu’à deux homophones que vous connaissez, apprenez ou avez dans Anki.
 - Le seuil du pointillé Anki est réglable de 14 à 90 jours, avec 60 jours par défaut.
-- SubJap compte localement les rencontres des mots étudiés dans les sous-titres japonais.
+- Les rencontres des mots étudiés se comptent localement et s’exportent dans Options → Données, avec un rappel facultatif dans la popup.
 
 ## 2026-12-21
 

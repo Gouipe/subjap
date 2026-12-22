@@ -565,10 +565,16 @@ export interface MessageMap {
   "tts:speak": { text: string };
   "tts:speakResult": void;
 
+  // Immersion
+  "immersion:record": import("./immersion").EncounterBatch;
+  "immersion:progress": Record<string, never>;
+  "immersion:progressResult": import("./immersion-report").Progress;
+  "immersion:export": Record<string, never>;
+  "immersion:exportResult": import("./immersion-report").ImmersionReport;
+
   // AnkiConnect
   "anki:status": Record<string, never>;
   "anki:statusResult": { connected: boolean; deckNames: string[] };
-  "immersion:record": import("./immersion").EncounterBatch;
   "anki:syncKnown": Record<string, never>;
   "anki:syncKnownResult": {
     imported: number;

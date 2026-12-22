@@ -24,6 +24,8 @@ import type {
   SecondarySubtitleLanguage,
 } from "@/core/types";
 import { isOnboardingComplete } from "@/onboarding";
+import { useImmersionReport } from "@/ui/immersion-report";
+import { reminderDue, readyForReview } from "@/core/immersion-report";
 import { ReleaseNotes } from "./release-notes";
 import {
   cancelPlayerJapaneseSync,
@@ -252,6 +254,31 @@ function TrackActions(props: {
         </div>
       )}
     </>
+  );
+}
+
+function ImmersionReminder(): JSX.Element | null {
+  const { reminder, progress, busy, error, act } = useImmersionReport("popup");
+  if (!reminderDue(reminder) || !progress || !readyForReview(progress)) return null;
+  return (
+    <section style={styles.setupBox} aria-label="Bilan d’immersion">
+      <p style={styles.setupText}>
+        <strong>Premier bilan du pointillé disponible</strong><br />
+        {progress.dotted} rencontres avec {progress.words} mots pointillés sur {progress.days} jours.
+        Dans {progress.mixed} cas, la phrase contenait aussi un mot inconnu.
+      </p>
+      <p style={styles.setupText}>Le fichier JSON contient vos mots et leurs compteurs. Aucun envoi automatique.</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <button style={styles.compactButton} disabled={busy} onClick={() => void act("export")}>
+          Exporter les données
+        </button>
+        <button style={styles.compactButton} disabled={busy} onClick={() => void act("later")}
+          title="Me le rappeler dans 7 jours" aria-label="Plus tard, dans 7 jours">
+          Plus tard (7 j)
+        </button>
+      </div>
+      {error && <p role="alert" style={styles.error}>{error}</p>}
+    </section>
   );
 }
 
@@ -971,6 +998,7 @@ const Popup: React.FC = () => {
       </header>
 
       <ReleaseNotes />
+      {enabled && onboarded && <ImmersionReminder />}
 
       {enabled === false && (
         <p style={styles.disabledNote}>

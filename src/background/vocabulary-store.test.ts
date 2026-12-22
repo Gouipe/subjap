@@ -7,7 +7,8 @@ import { afterAll, beforeEach, expect, it } from "vitest";
 import { encounterBatch } from "@/core/immersion";
 import { DEFAULT_OPTIONS, sanitizeOptions } from "@/core/options";
 import { extractAnkiWordPresences } from "./anki-known";
-import { recordEncounters } from "./immersion";
+import { immersionProgress, immersionReport, recordEncounters } from "./immersion";
+import { readyForReview, reminderDue, TARGETS } from "@/core/immersion-report";
 import { db } from "@/core/db";
 import type { WordState } from "@/core/types";
 import { decide, reconcileImports, withdraw, readVocabulary } from "./vocabulary-store";
@@ -138,4 +139,39 @@ it("separates mixed exposures, marked encounters and autonomous reading without 
   expect(await db.encounters.get(key)).toMatchObject({
     days: 2, knownPlain: 2, mixedDotted: 1, contexts: [dotted.context, known.context],
   });
+});
+
+it("requires every target and a local opt-in, respecting a postponed reminder", () => {
+  expect(readyForReview(TARGETS)).toBe(true);
+  for (const field of Object.keys(TARGETS) as Array<keyof typeof TARGETS>) {
+    expect(readyForReview({ ...TARGETS, [field]: TARGETS[field] - 1 })).toBe(false);
+  }
+  expect(reminderDue(undefined)).toBe(false);
+  expect(reminderDue(null)).toBe(false);
+  expect(reminderDue(0)).toBe(true);
+  expect(reminderDue(100, 99)).toBe(false);
+  expect(reminderDue(100, 100)).toBe(true);
+});
+
+it("counts distinct days and words across tabs and exports only aggregate word data", async () => {
+  const batch = { context: "private-context", session: "private-session", known: false,
+    words: [{ key, dotted: true }, { key: "犬", dotted: false }] };
+  const morning = new Date(2026, 0, 1, 8);
+  await Promise.all([recordEncounters(batch, morning), recordEncounters(batch, morning)]);
+  expect(await immersionProgress()).toEqual({ dotted: 1, words: 1, days: 1, mixed: 1 });
+  const marked = batch.words.map(word => ({ ...word, dotted: true }));
+  await recordEncounters({ ...batch, words: marked }, morning);
+  await recordEncounters({ ...batch, words: marked, known: true, context: "second" }, morning);
+  await recordEncounters({ ...batch, known: true, words: [{ key, dotted: false }] }, new Date(2026, 0, 2));
+  await recordEncounters({ ...batch, words: [{ key, dotted: false }] }, new Date(2026, 0, 3));
+  const report = await immersionReport({ markYoungWords: true, youngIntervalDays: 60 });
+  expect(report.progress).toEqual({ dotted: 4, words: 2, days: 2, mixed: 2 });
+  expect(report.words).toHaveLength(2);
+  expect(report.words.find(row => row.word === key)).toMatchObject({
+    probable: 3, days: 2, contexts: 2, sessions: 1, mixedPlain: 1,
+  });
+  expect(JSON.stringify(report)).not.toContain("private-");
+  await db.settings.clear();
+  await recordEncounters({ ...batch, words: marked }, new Date(2026, 0, 4));
+  expect(await immersionProgress()).toEqual({ dotted: 6, words: 2, days: 3, mixed: 4 });
 });

@@ -47,7 +47,42 @@ Un pointillé désactivé ne compte jamais comme un indice vu.
   conservés par ce compteur. Les empreintes servent à comparer les contextes.
 - Aucune synchronisation de ces données entre appareils. La réinitialisation
   locale les efface. Les limites temporelles et de stockage sont des choix
-  techniques ajustables. Il n’y a pas encore de tableau de bord.
+  techniques ajustables.
+
+## Premier bilan
+
+Dans **Options → Données**, le rappel est désactivé par défaut et propre au
+profil local du navigateur. Il ne suit pas le compte synchronisé. Deux
+personnes utilisant le même profil partagent les mêmes réglages et compteurs.
+
+La popup vérifie les quatre objectifs à son ouverture si SubJap est actif et
+le rappel activé. Ce sont des repères pour commencer une analyse, sans
+garantie de maîtrise ni changement automatique du pointillé.
+
+- 750 rencontres pointillées (somme de `knownDotted` et `mixedDotted`).
+- 100 mots distincts ayant été pointillés au moins une fois.
+- 14 jours locaux distincts avec au moins une rencontre probable, guidée ou autonome.
+- 150 rencontres pointillées dans une réplique avec un mot à apprendre (`mixedDotted`).
+
+**Plus tard** reporte le rappel de sept jours, sans suspendre la collecte.
+**Exporter les données** lance le téléchargement d’un JSON local. Dès que
+les quatre objectifs sont atteints, lancer l’export désactive le rappel,
+même si le téléchargement est ensuite annulé. On peut le réactiver ou
+réexporter à tout moment dans les options. Un export anticipé garde le
+rappel actif et aucun export ne remet les compteurs à zéro.
+
+Le fichier inclut les mots japonais, les compteurs par catégorie et par mot,
+les nombres de jours, de contextes et de sessions, les objectifs et leur
+progression, la date d’export et le réglage actuel du pointillé. Ce réglage
+a pu varier durant la collecte. Le fichier ne contient ni répliques, ni
+empreintes, ni historique daté des visionnages. Rien n’est envoyé automatiquement.
+
+La ligne locale `settings.immersionProgress` cumule les totaux dans la
+transaction de la réplique. Les versions antérieures conservaient uniquement
+le dernier jour et le nombre de jours de chaque mot. Pour le passé, on
+retient le plus grand des deux minima vérifiables (nombre de dates distinctes
+retrouvées ou plus grand nombre de jours d’un mot). Le premier rappel peut
+donc arriver un peu tard.
 
 ## Plan pédagogique à terme
 
