@@ -105,7 +105,7 @@ export class WordPopover {
     frequencyRanks?: FrequencyRanks;
     /** Number of existing Anki notes whose normalized `Mot` matches the lemma. */
     ankiNoteCount?: number;
-    /** Known through a studied Anki card that is not mature yet. */
+    /** Known through a studied Anki card that is within the learning window. */
     ankiYoung?: boolean;
     /** Already set aside with « Plus tard ». */
     minedLater?: boolean;

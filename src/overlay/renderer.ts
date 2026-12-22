@@ -264,7 +264,7 @@ function injectStyles(opts: OverlayOptions): HTMLStyleElement {
       color: var(--sj-subtitle);
       border-bottom-color: transparent;
     }
-    /* Studied in Anki but not mature yet: still white (readable), with a
+    /* Studied in Anki with the learning indicator: still white (readable), with a
        discreet dotted underline so the word gets noticed in context. A solid
        coloured underline stays reserved for words to mine. */
     #${CONTAINER_ID} .subjap-known.subjap-young {

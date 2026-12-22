@@ -428,11 +428,11 @@ Un mot mis de côté, marqué `LEARNING` ou déjà
 présent dans Anki mais pas encore acquis compte comme inconnu : il empêche la
 coloration. Les autres inconnus sont seulement grisés, si bien que le blanc se
 lit comme « compris » ; `KNOWN` et `IGNORED` sont blancs sans trait. Un mot
-**en cours** — connu grâce à une carte `Compréhension` étudiée dont
-l’intervalle est inférieur à 21 jours (pas encore mûre) — reste blanc avec un
+**en cours** — connu grâce à une carte `Compréhension` en apprentissage,
+en réapprentissage ou en révision avec un intervalle inférieur à 45 jours — reste blanc avec un
 fin pointillé, pour le remarquer en contexte ; il compte comme connu et
-n’empêche pas la coloration. Le pointillé disparaît quand la carte devient
-mûre, si le mot est tagué `KNOWN` ou marqué **Connu** dans SubJap. Il se
+n’empêche pas la coloration. Le pointillé disparaît quand l’intervalle de révision
+atteint 45 jours, si le mot est tagué `KNOWN` ou marqué **Connu** dans SubJap. Il se
 désactive dans les Options, **Affichage des sous-titres** → **Pointiller les
 mots en cours**. La fiche du mot conserve les rangs disponibles et signale les
 cartes existantes par « Déjà miné », avec leur nombre en cas de doublon.

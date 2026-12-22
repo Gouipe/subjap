@@ -115,7 +115,7 @@ const WORD_COLOR_GUIDE = [
     word: "覚える",
     color: "#f4f1ea",
     underline: "3px dotted rgba(255, 255, 255, 0.9)",
-    label: "En cours : carte Anki étudiée, pas encore mûre",
+    label: "En cours : carte Anki en apprentissage ou à intervalle de révision inférieur à 45 jours",
   },
   {
     word: "知る",

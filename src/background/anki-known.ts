@@ -17,7 +17,7 @@ export interface ImportedAnkiWordState {
   key: string;
   status: WordStatus;
   knownBaseReading?: string;
-  /** Known only through studied cards that are not mature yet. */
+  /** Known only through studied cards that are within the learning window. */
   young?: boolean;
 }
 
@@ -61,7 +61,7 @@ export function extractAnkiWordStates(
 ): ImportedAnkiWordState[] {
   const byWord = new Map<string, WordStatus>();
   const baseReadings = new Map<string, string>();
-  // A word is young when a studied card is not mature yet and nothing else
+  // A word is young when a studied card is within the learning window and nothing else
   // (a mature card, a KNOWN tag) says it is firmly known.
   const youngWords = new Set<string>();
   const firmlyKnownWords = new Set<string>();

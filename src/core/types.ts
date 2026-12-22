@@ -225,7 +225,7 @@ export interface WordState {
   updatedAt?: number;
   /** "default" is derived at render time and never persisted. */
   source: "manual" | "frequency-list" | "import" | "default";
-  /** Known through a studied Anki card that is not mature yet (interval under 21 days). */
+  /** Known through a studied Anki card that is within the learning window (interval under 45 days). */
   young?: boolean;
 }
 
@@ -646,7 +646,7 @@ export interface OverlayOptions {
   pauseAfterHiddenSentence: boolean;
   /** Hidden sentences with fewer meaningful words than this play through. */
   pauseMinMeaningfulWords: number;
-  /** Dot-underline known words whose Anki card is studied but not mature yet. */
+  /** Dot-underline known words whose Anki card is eligible for the learning indicator. */
   markYoungWords: boolean;
 }
 

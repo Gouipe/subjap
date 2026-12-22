@@ -1176,7 +1176,7 @@ function OnboardingWizard(props: {
             <div>
               <div style={s.lifecycleTitle}>En cours</div>
               <div style={s.legendText}>
-                Carte Anki étudiée, pas encore mûre (moins de 21 jours).
+                Carte Anki en apprentissage ou à intervalle de révision inférieur à 45 jours.
               </div>
             </div>
 
@@ -1756,7 +1756,7 @@ function SettingsPanel(props: { onStartOnboarding: () => void }): JSX.Element {
                 </Row>
                 <Row
                   label="Pointiller les mots en cours"
-                  hint="Mots dont la carte Anki est étudiée mais pas encore mûre (intervalle de moins de 21 jours)."
+                  hint="Mots dont la carte Anki est en apprentissage ou dont l’intervalle de révision est inférieur à 45 jours."
                 >
                   <Toggle
                     label="Pointiller les mots en cours"

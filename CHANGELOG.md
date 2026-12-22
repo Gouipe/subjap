@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-22
+
+### Fonctionnalités
+
+- Le pointillé disparaît quand l’intervalle de révision Anki atteint 45 jours au lieu de 21.
+
 ## 2026-12-21
 
 ### Refonte
