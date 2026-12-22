@@ -605,7 +605,7 @@ glosses au plus par sens),
 vignette de l’image, phrase surlignée, audio et traduction, puis Notes. Le modal
 peut :
 
-- enrichir manuellement `Notes` avec Gemini Helium (effort `low`) via un endpoint
+- enrichir manuellement `Notes` avec Gemini Helium (effort `minimal`) via un endpoint
   Cloudflare Worker ; sa clé reste dans le secret du Worker ;
 - découper l’audio réel du lecteur dans `AudioPhrase` quand le navigateur
   expose le flux audio ; la relecture couvre 300 ms avant le début de la cue et
@@ -638,17 +638,22 @@ vidéo (`videoKey` : source et durée), jamais d’une autre.
 L’enrichissement IA est lancé uniquement par le bouton du modal. Le service
 worker construit d’abord, dans
 [`ai-enrichment.ts`](../src/background/ai-enrichment.ts), une liste d’au plus dix
-mots candidats par kanji. Il ne retient que le vocabulaire `known`, puis
-`learning`, puis simplement présent dans Anki, et joint les lectures et glosses
-JMdict. La liste complète du vocabulaire n’est jamais donnée au modèle.
+mots candidats par kanji, complétée si besoin par des mots fréquents.
+En parallèle, la lecture entière normalisée permet de retenir au plus deux
+homophones familiers (connus, en apprentissage, puis présents dans Anki).
+Les deux sélections respectent les restrictions de graphie et de sens de JMdict.
+Une graphie ambiguë exige une lecture attestée. Les lectures des notes Anki
+et leurs statuts sont conservés dans `ankiWords.readings` à la synchronisation,
+sans changer les statuts des sous-titres. La liste complète du vocabulaire n’est jamais donnée au modèle.
 
 [`src/mining/ai-enrichment.ts`](../src/mining/ai-enrichment.ts) demande ensuite
-une réponse JSON contrainte à Gemini Helium (effort `low`) : synonymes importants, définition en
+une réponse JSON contrainte avec le profil `explanation` des explications de mot et de phrase.
+Elle contient les contrastes entre homophones, les synonymes importants, la définition en
 un mot de chaque kanji, au plus deux exemples familiers de même lecture et une
 phrase mnémotechnique d’association lorsque le mot possède plusieurs kanjis.
 Après génération, SubJap rejette les exemples absents de la liste locale et les
 synonymes absents des entrées JMdict courantes. La phrase d’association doit
-citer tous les kanjis du mot ; sinon, une seconde requête locale corrige
+citer tous les kanjis du mot ; sinon, une seconde requête au même modèle corrige
 uniquement cette phrase avant son affichage. Le texte validé est découpé par
 [`ai-notes.ts`](../src/mining/ai-notes.ts) en paragraphes structurés (tuiles de
 kanji et lignes libellées) que le modal édite sans exposer le format de ligne ;

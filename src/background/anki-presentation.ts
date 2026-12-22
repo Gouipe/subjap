@@ -1666,7 +1666,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
       tile = null;
       rest.push(line);
     });
-    if (tiles.length === 0 && !rest.some((line) => /^(?:Synonyme|Nuance|Association) :/u.test(lineText(line)))) return;
+    if (tiles.length === 0 && !rest.some((line) => /^(?:Synonyme|Nuance|Homophone|Association) :/u.test(lineText(line)))) return;
 
     // Drop the blank lines left around extracted tiles.
     const textLines = [];
@@ -1716,7 +1716,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
       if (line) {
         const [first, ...others] = line;
         const label = first && first.nodeType === Node.TEXT_NODE
-          ? /^(\\s*)((?:Synonyme|Nuance|Association) :)/u.exec(first.data)
+          ? /^(\\s*)((?:Synonyme|Nuance|Homophone|Association) :)/u.exec(first.data)
           : null;
         if (label) {
           const remainder = first.splitText(label[0].length);

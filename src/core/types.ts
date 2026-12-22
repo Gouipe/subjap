@@ -253,6 +253,8 @@ export interface KnownTriageBatch {
 export interface AnkiWordPresence {
   key: string; // normalized lexical identity from the Anki `Mot` field
   noteCount: number;
+  /** Status on study notes with this exact reading, used only for enrichment. */
+  readings?: Record<string, WordStatus | "anki">;
   studied?: boolean;
 }
 
@@ -446,8 +448,8 @@ export interface MessageMap {
   "mineLater:getResult": { item: PendingMineData | null };
   "mineLater:remove": { id: string };
   "mineLater:removeResult": { count: number };
-  "ai:prepareEnrichment": { targetWord: string };
-  "ai:prepareEnrichmentResult": { kanji: AiKanjiCandidates[] };
+  "ai:prepareEnrichment": { targetWord: string; targetReading: string };
+  "ai:prepareEnrichmentResult": { kanji: AiKanjiCandidates[]; homophones: AiWordCandidate[] };
   "ai:generateEnrichment": {
     prompt: string;
     responseSchema: Record<string, unknown>;

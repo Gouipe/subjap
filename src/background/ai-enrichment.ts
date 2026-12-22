@@ -1,13 +1,11 @@
-import { scopedReading } from "@/vocabulary/identity";
+import { familiarVocabulary, type FamiliarWord } from "./ai-vocabulary";
 import { db } from "@/core/db";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import type { FrequencyEntry } from "@/dictionary/frequency";
 import type {
-  AiKanjiCandidates,
   AiWordCandidate,
   AiWordFamiliarity,
   DictionaryEntry,
-  WordState,
 } from "@/core/types";
 
 const MAX_CANDIDATES_PER_KANJI = 10;
@@ -15,12 +13,6 @@ const MAX_CANDIDATES_PER_KANJI = 10;
 const MIN_FAMILIAR_CANDIDATES = 3;
 /** Only words this common are offered to a learner who has not marked them. */
 const MAX_FREQUENT_RANK = 5000;
-
-interface FamiliarWord {
-  word: string;
-  familiarity: AiWordFamiliarity;
-  knownAt?: number;
-}
 
 function extractKanji(text: string): string[] {
   return [...new Set(text.match(/\p{Script=Han}/gu) ?? [])];
@@ -40,35 +32,6 @@ function familiarityRank(familiarity: AiWordFamiliarity): number {
   return 3;
 }
 
-function collectIgnoredWords(states: WordState[]): Set<string> {
-  return new Set(states.filter((state) => state.status === "ignored").map((state) => state.key));
-}
-
-function collectFamiliarWords(
-  states: WordState[],
-  ankiWords: string[],
-  ignored: Set<string>,
-): FamiliarWord[] {
-  const byWord = new Map<string, FamiliarWord>();
-
-  for (const state of states) {
-    if (state.status !== "known" && state.status !== "learning") continue;
-    byWord.set(state.key, {
-      word: state.key,
-      familiarity: state.status,
-      knownAt: state.knownAt,
-    });
-  }
-
-  for (const word of ankiWords) {
-    if (!ignored.has(word) && !byWord.has(word)) {
-      byWord.set(word, { word, familiarity: "anki" });
-    }
-  }
-
-  return [...byWord.values()];
-}
-
 async function buildFrequentCandidates(
   character: string,
   targetKey: string,
@@ -85,7 +48,6 @@ async function buildFrequentCandidates(
     if (!entry) continue;
     // Usually written in kana (事, 出来る, 居る): a poor example of the kanji.
     if (entry.senses[0]?.tags?.includes("uk")) continue;
-    excluded.add(key);
     candidates.push({
       word: key,
       reading: entry.reading,
@@ -102,25 +64,21 @@ async function buildCandidatesForKanji(
   targetKey: string,
   familiarWords: FamiliarWord[],
   frequentWords: FrequencyEntry[],
-  ignored: Set<string>,
+  excluded: Set<string>,
 ): Promise<AiWordCandidate[]> {
   const matching = familiarWords.filter(
     ({ word }) => word.includes(character) && canonicalizeLexicalKey(word) !== targetKey,
   );
   const resolved = await Promise.all(
     matching.map(async (familiar) => {
-      const entry = await lookupDictionaryEntry(familiar.word);
-      if (!entry) return null;
-      const rank =
-        (await db.frequencyEntries.get(familiar.word))?.rank ??
-        (await db.frequencyEntries.get(entry.headword))?.rank;
+      const rank = (await db.frequencyEntries.get(familiar.word))?.rank;
       return {
         familiar,
-        common: entry.common,
+        common: familiar.common,
         candidate: {
           word: familiar.word,
-          reading: entry.reading,
-          definitions: entry.senses.flatMap((sense) => sense.glosses).slice(0, 3),
+          reading: familiar.reading,
+          definitions: familiar.definitions,
           familiarity: familiar.familiarity,
           ...(rank == null ? undefined : { frequencyRank: rank }),
         } satisfies AiWordCandidate,
@@ -128,9 +86,8 @@ async function buildCandidatesForKanji(
     }),
   );
 
-  const unique = new Map<string, NonNullable<(typeof resolved)[number]>>();
+  const unique = new Map<string, (typeof resolved)[number]>();
   for (const item of resolved) {
-    if (!item) continue;
     const current = unique.get(item.candidate.word);
     if (
       !current ||
@@ -162,7 +119,6 @@ async function buildCandidatesForKanji(
 
   // A learner with few marked words still deserves examples: complete with
   // common words they will likely meet, never words they chose to ignore.
-  const excluded = new Set([...ignored, ...familiarWords.map(({ word }) => word)]);
   const frequent = await buildFrequentCandidates(
     character,
     targetKey,
@@ -178,36 +134,25 @@ async function buildCandidatesForKanji(
  * with frequent words when that vocabulary is sparse; ignored words stay excluded.
  */
 export async function prepareAiEnrichmentCandidates(
-  targetWord: string,
-): Promise<AiKanjiCandidates[]> {
+  targetWord: string, targetReading: string,
+) {
   const characters = extractKanji(targetWord);
-  if (characters.length === 0) return [];
+  if (!characters.length && !targetReading) return { kanji: [], homophones: [] };
 
   const [stored, ankiPresences, frequentWords] = await Promise.all([
     db.wordStates.toArray(),
     db.ankiWords.toArray(),
     db.frequencyEntries.where("rank").belowOrEqual(MAX_FREQUENT_RANK).sortBy("rank"),
   ]);
-  // The example picker cannot verify the selected reading. Never present a scoped key as a word.
-  const states = stored.filter(state => !scopedReading(state.key));
-  const ignored = collectIgnoredWords(states);
-  const familiarWords = collectFamiliarWords(
-    states,
-    ankiPresences.map(({ key }) => key),
-    ignored,
+  const { familiar, homophones, excluded } = await familiarVocabulary(
+    targetWord, targetReading, characters, stored, ankiPresences,
   );
   const targetKey = canonicalizeLexicalKey(targetWord);
-
-  return Promise.all(
+  const kanji = await Promise.all(
     characters.map(async (character) => ({
       character,
-      words: await buildCandidatesForKanji(
-        character,
-        targetKey,
-        familiarWords,
-        frequentWords,
-        ignored,
-      ),
+      words: await buildCandidatesForKanji(character, targetKey, familiar, frequentWords, excluded),
     })),
   );
+  return { kanji, homophones };
 }

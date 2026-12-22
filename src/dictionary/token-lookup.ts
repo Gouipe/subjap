@@ -13,8 +13,7 @@ import { toHiragana } from "@/core/kana";
 import { isKanaExclamation } from "@/core/frequency";
 import {
   dictionaryReadingForToken,
-  entryReadings,
-  entrySpellings,
+  spellingReadings,
   lexicalHead,
   selectDictionaryEntry,
   type DictionaryLookupOptions,
@@ -63,18 +62,10 @@ export function readingChoices(token: Token, entries: DictionaryEntry[], current
 
   const candidates = new Map<string, DictionaryEntry[]>();
   for (const entry of entries) {
-    if (!entrySpellings(entry).includes(form)) continue;
-    for (const kana of entryReadings(entry)) {
-      if (entry.readingSpellings?.[kana] && !entry.readingSpellings[kana].includes(form)) continue;
-      const senses = entry.senses.filter(
-        (s) =>
-          (!s.appliesToKana || s.appliesToKana.includes(kana)) &&
-          (!s.appliesToKanji || s.appliesToKanji.includes(form)),
-      );
-      if (!senses.length) continue;
-      const reading = toHiragana(kana);
+    for (const variant of spellingReadings(entry, form)) {
+      const reading = variant.reading;
       const group = candidates.get(reading) ?? [];
-      group.push({ ...entry, reading, senses });
+      group.push(variant);
       candidates.set(reading, group);
     }
   }

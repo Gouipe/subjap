@@ -747,7 +747,7 @@ export class MiningModal {
           <button type="button" class="subjap-ai-button subjap-modal-btn-ai" data-action="ai" data-testid="mining-ai-enrich" aria-keyshortcuts="I" ${disabled}>
             ${state.aiGenerating ? "Analyse en cours…" : "Enrichir avec l’IA"}<kbd aria-hidden="true">I</kbd>
           </button>
-          ${status || '<span class="subjap-ai-status">Kanjis, synonymes et association</span>'}
+          ${status || '<span class="subjap-ai-status">Kanjis, synonymes, homophones et association</span>'}
         </div>
         ${error}`;
       return;
@@ -1082,9 +1082,9 @@ export class MiningModal {
     try {
       // Start both operations from the explicit click while IndexedDB builds
       // the small candidate list.
-      const candidatesPromise = sendMessage("ai:prepareEnrichment", {
-        targetWord: state.targetWordText.trim(),
-      });
+      const targetWord = state.targetWordText.trim();
+      const targetReading = state.readingText.trim();
+      const candidatesPromise = sendMessage("ai:prepareEnrichment", { targetWord, targetReading });
       const sessionPromise = createAiSession((message) => {
         if (this.state !== state) return;
         state.aiStatus = message;
@@ -1093,12 +1093,11 @@ export class MiningModal {
         aiSessionRef.current = session;
         return session;
       });
-      const [session, { kanji }] = await Promise.all([sessionPromise, candidatesPromise]);
+      const [session, { kanji, homophones }] = await Promise.all([sessionPromise, candidatesPromise]);
       if (this.state !== state) return;
 
       const input: AiEnrichmentInput = {
-        targetWord: state.targetWordText.trim(),
-        targetReading: state.readingText.trim(),
+        targetWord, targetReading, homophones,
         sentence: state.sentenceText.trim(),
         definitions: selectedSenses(state).map((glosses) => glosses.join(", ")),
         kanjiCandidates: kanji,
@@ -1106,6 +1105,10 @@ export class MiningModal {
       const raw = await session.generate(input, state.aiGeneratedOnce);
       const formatted = await formatValidatedAiEnrichment(raw, input);
       if (this.state !== state) return;
+      if (targetWord !== state.targetWordText.trim() || targetReading !== state.readingText.trim()) {
+        state.aiStatus = "Le mot ou sa lecture a changé. Relance l’enrichissement.";
+        return;
+      }
 
       state.aiGeneratedOnce = true;
       state.aiParagraphs = parseAiNotes(formatted);

@@ -1,7 +1,8 @@
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
 import { sendMessage } from "@/core/messaging";
 import { DEFAULT_ENRICHMENT_PROMPT, getAiSettings } from "@/core/ai-settings";
-import type { AiKanjiCandidates } from "@/core/types";
+import { toHiragana } from "@/core/kana";
+import type { AiKanjiCandidates, AiWordCandidate } from "@/core/types";
 
 const responseCache = new Map<string, RawAiEnrichment>();
 
@@ -11,6 +12,7 @@ export interface AiEnrichmentInput {
   sentence: string;
   definitions: string[];
   kanjiCandidates: AiKanjiCandidates[];
+  homophones?: AiWordCandidate[];
 }
 
 interface RawSynonym {
@@ -32,6 +34,7 @@ interface RawKanjiNote {
 }
 
 interface RawAiEnrichment {
+  homophones?: { word: string; contrast: string }[];
   synonyms: RawSynonym[];
   kanji: RawKanjiNote[];
   association: string;
@@ -45,6 +48,19 @@ export interface AiSession {
 const RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
+    homophones: {
+      type: "array",
+      maxItems: 2,
+      items: {
+        type: "object",
+        properties: {
+          word: { type: "string" },
+          contrast: { type: "string", maxLength: 140 },
+        },
+        required: ["word", "contrast"],
+        additionalProperties: false,
+      },
+    },
     synonyms: {
       type: "array",
       maxItems: 2,
@@ -109,6 +125,7 @@ function parseRawEnrichment(value: string): RawAiEnrichment {
     throw new Error("Réponse IA incomplète");
   }
   return {
+    homophones: Array.isArray(record.homophones) ? record.homophones : [],
     synonyms: record.synonyms as RawSynonym[],
     kanji: record.kanji as RawKanjiNote[],
     association: typeof record.association === "string" ? record.association : "",
@@ -123,9 +140,16 @@ function buildPrompt(input: AiEnrichmentInput, template: string): string {
     definitions: input.definitions.join(" ; ") || "aucune",
     kanjiCandidates: JSON.stringify(input.kanjiCandidates),
   };
-  return template.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
+  const prompt = template.replace(/\{\{([a-zA-Z]+)\}\}/g, (placeholder, key: string) =>
     values[key] ?? placeholder,
   );
+  if (!input.homophones?.length) return prompt + "\nRetourne un tableau homophones vide.";
+  const words = input.homophones.map(({ word, definitions }) => ({ word, definitions }));
+  return prompt + `
+Homophones de même lecture complète : ${JSON.stringify(words)}
+Dans homophones, reprends chaque word exactement. Dans contrast, donne son sens en français
+et un indice bref pour le distinguer de la cible dans cette réplique. Omets les cas douteux.
+Ne présume pas que l’accent de hauteur est identique.`;
 }
 
 function associationCoversEveryKanji(input: AiEnrichmentInput, association: string): boolean {
@@ -172,6 +196,7 @@ export async function createAiSession(onStatus: (message: string) => void): Prom
       onStatus("Analyse du mot et de tes exemples…");
       const response = await sendMessage("ai:generateEnrichment", {
         prompt: buildPrompt(input, promptTemplate),
+        model: "explanation",
         responseSchema: RESPONSE_SCHEMA,
       });
       const parsed = parseRawEnrichment(response.text);
@@ -183,6 +208,7 @@ export async function createAiSession(onStatus: (message: string) => void): Prom
         onStatus("Correction de l’association des kanjis…");
         const repairedResponse = await sendMessage("ai:generateEnrichment", {
           prompt: buildAssociationRepairPrompt(input, parsed),
+          model: "explanation",
           responseSchema: ASSOCIATION_SCHEMA,
         });
         parsed.association = parseRepairedAssociation(repairedResponse.text);
@@ -257,6 +283,16 @@ export async function formatValidatedAiEnrichment(
     lines.push(`Nuance : ${synonym.nuance}`);
   }
 
+  for (const item of input.homophones ?? []) {
+    const match = raw.homophones?.find(h => h?.word === item.word);
+    const contrast = singleLine(match?.contrast, 140);
+    if (!contrast || item.reading !== toHiragana(input.targetReading.normalize("NFKC"))) continue;
+    const label = { known: "connu", learning: "en apprentissage", anki: "dans Anki", frequent: "" }[item.familiarity];
+    if (!label) continue;
+    if (lines.length) lines.push("");
+    lines.push(`Homophone : ${withReading(item.word, item.reading)} · ${label}`, contrast);
+  }
+
   for (const candidates of input.kanjiCandidates) {
     const rawKanji = raw.kanji.find((item) => item.character === candidates.character);
     if (!rawKanji) continue;
@@ -268,7 +304,8 @@ export async function formatValidatedAiEnrichment(
     const used = new Set<string>();
     for (const rawExample of rawKanji.examples.slice(0, 2)) {
       const candidate = findCandidate(candidates, rawExample.word);
-      if (!candidate || used.has(candidate.word)) continue;
+      if (!candidate || used.has(candidate.word) ||
+          toHiragana(singleLine(rawExample.reading, 80)) !== toHiragana(candidate.reading)) continue;
       used.add(candidate.word);
       const exampleMeaning = singleLine(rawExample.meaning, 40);
       lines.push(

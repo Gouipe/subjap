@@ -15,7 +15,7 @@ export type AiNoteParagraph =
 const KANJI_HEADING = /^(\p{Script=Han}{1,2}) — (.+)$/u;
 
 /** Labels emphasized on the card; the modal keeps them out of the editable text. */
-export const AI_NOTE_LABEL = /^((?:Synonyme|Nuance|Association) :)\s*(.*)$/u;
+export const AI_NOTE_LABEL = /^((?:Synonyme|Nuance|Homophone|Association) :)\s*(.*)$/u;
 
 export function parseAiNotes(text: string): AiNoteParagraph[] {
   const paragraphs: AiNoteParagraph[] = [];

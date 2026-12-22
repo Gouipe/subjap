@@ -564,9 +564,9 @@ onMessage("mineLater:remove", async ({ id }) => {
   return { count: await db.pendingMines.count() };
 });
 
-onMessage("ai:prepareEnrichment", async ({ targetWord }) => ({
-  kanji: await prepareAiEnrichmentCandidates(targetWord),
-}));
+onMessage("ai:prepareEnrichment", ({ targetWord, targetReading }) =>
+  prepareAiEnrichmentCandidates(targetWord, targetReading),
+);
 
 interface AiEndpointResponse {
   text?: string;

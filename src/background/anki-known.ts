@@ -1,3 +1,4 @@
+import { toHiragana } from "@/core/kana";
 import { WORD_STATUS_PRIORITY } from "@/vocabulary/decisions";
 import type { AnkiWordPresence, WordState, WordStatus } from "@/core/types";
 import { canonicalizeLexicalKey } from "@/core/lexical-key";
@@ -111,6 +112,7 @@ export function extractAnkiWordPresences(
 ): AnkiWordPresence[] {
   const studied = new Set<string>();
   const counts = new Map<string, number>();
+  const readings = new Map<string, NonNullable<AnkiWordPresence["readings"]>>();
   for (const note of notes) {
     // Status notes feed word states through their tags, but they are not
     // cards the user studies: counting them would mark UNKNOWN words as
@@ -118,10 +120,29 @@ export function extractAnkiWordPresences(
     if (note.modelName === MIGAKU_STATUS_MODEL_NAME) continue;
     const key = normalizeAnkiWord(note.fields.Mot?.value ?? "");
     if (!key) continue;
-    if (note.noteId !== undefined && learned?.has(note.noteId)) studied.add(key);
+    const isStudied = note.noteId !== undefined && learned?.has(note.noteId);
+    if (isStudied) studied.add(key);
+    const reading = toHiragana(cleanAnkiField(note.fields.Lecture?.value ?? "").normalize("NFKC"));
+    if (/^[ぁ-ゖー]+$/u.test(reading)) {
+      const byReading = readings.get(key) ?? {};
+      let status = byReading[reading] ?? "anki";
+      const statuses = (note.tags ?? []).map(tag => TAG_STATUS[tag.toUpperCase()]);
+      if (isStudied) statuses.push("known");
+      for (const candidate of statuses) {
+        if (candidate && (status === "anki" || WORD_STATUS_PRIORITY[candidate] > WORD_STATUS_PRIORITY[status])) {
+          status = candidate;
+        }
+      }
+      byReading[reading] = status;
+      readings.set(key, byReading);
+    }
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return [...counts].map(([key, noteCount]) => ({ key, noteCount, ...(studied.has(key) && { studied: true }) }));
+  return [...counts].map(([key, noteCount]) => ({
+    key, noteCount,
+    ...(studied.has(key) && { studied: true }),
+    ...(readings.has(key) && { readings: readings.get(key) }),
+  }));
 }
 
 export function countAnkiWordPresenceChanges(
@@ -135,7 +156,12 @@ export function countAnkiWordPresenceChanges(
   for (const key of keys) {
     const before = currentByKey.get(key);
     const after = desiredByKey.get(key);
-    if (before?.noteCount !== after?.noteCount || before?.studied !== after?.studied) changed += 1;
+    if (
+      before?.noteCount !== after?.noteCount ||
+      before?.studied !== after?.studied ||
+      Object.keys(before?.readings ?? {}).length !== Object.keys(after?.readings ?? {}).length ||
+      Object.entries(before?.readings ?? {}).some(([reading, status]) => after?.readings?.[reading] !== status)
+    ) changed += 1;
   }
   return changed;
 }

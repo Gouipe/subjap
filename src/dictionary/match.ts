@@ -32,6 +32,19 @@ export function entryReadings(entry: DictionaryEntry): string[] {
   return entry.readings ?? [entry.reading, ...(entry.aliases ?? []).filter(isKana)];
 }
 
+/** Attach only senses licensed for this spelling and reading. */
+export function spellingReadings(entry: DictionaryEntry, form: string): DictionaryEntry[] {
+  if (!entrySpellings(entry).includes(form)) return [];
+  return entryReadings(entry).flatMap(kana => {
+    if (entry.readingSpellings?.[kana] && !entry.readingSpellings[kana].includes(form)) return [];
+    const senses = entry.senses.filter(s =>
+      (!s.appliesToKana || s.appliesToKana.includes(kana)) &&
+      (!s.appliesToKanji || s.appliesToKanji.includes(form)),
+    );
+    return senses.length ? [{ ...entry, reading: toHiragana(kana), senses }] : [];
+  });
+}
+
 export function matchesDictionaryEntry(
   entry: DictionaryEntry,
   term: string,
