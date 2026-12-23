@@ -940,6 +940,33 @@ ruby rt {
   display: none;
 }
 
+/* Let a finger land directly on AnkiMobile's native replay link. */
+.audio-control.audio-mobile {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.audio-control.audio-mobile .audio-label {
+  display: none;
+}
+
+.card .audio-control.audio-mobile .audio :is(a, button, img.replay-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.audio-control.audio-mobile .audio :is(a, button) svg,
+.translation-veil:not(.is-revealed) .translation-line {
+  pointer-events: none;
+}
+
 .card .audio-control.audio-inline .replay-button svg,
 .audio-control.audio-inline img.replay-button {
   width: 24px;
@@ -1307,6 +1334,10 @@ ruby rt {
 }
 `;
 
+const isAnkiMobile = `(element) => element.closest(".iphone, .ipad") ||
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)`;
+
 export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
 {{^Production}}
 <div class="production-activation">
@@ -1338,8 +1369,8 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
     showStatus("Production orale demandée");
     return;
   }
-  if (button.closest(".iphone, .ipad") || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+  const isMobile = ${isAnkiMobile};
+  if (isMobile(button)) {
     showStatus("Pour activer la production orale, ajoute le drapeau bleu.");
     return;
   }
@@ -1433,20 +1464,27 @@ export const MIGAKU_REVIEW_SHORTCUTS_FRAGMENT = `
 export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
 <script id="subjap-anki-audio-controls">
 (() => {
+  const isMobile = ${isAnkiMobile};
+  const replaySelector = "a.replay-button, button.replay-button, img.replay-button, .audio-mobile .audio a, .audio-mobile .audio button";
   const audioShortcuts = [
     { selector: ".audio-word", key: "Z", label: "Rejouer le mot" },
     { selector: ".audio-phrase", key: "Q", label: "Rejouer la phrase" },
   ];
   const controls = document.querySelectorAll(".audio-control");
   controls.forEach((control) => {
+    const mobile = isMobile(control);
+    if (mobile) {
+      control.classList.add("audio-mobile", "tappable");
+      control.querySelector(".audio")?.classList.add("tappable");
+    }
     control.setAttribute("role", "button");
     control.setAttribute("tabindex", "0");
     const shortcut = audioShortcuts.find(({ selector }) => control.matches(selector));
     if (shortcut) {
       control.setAttribute("aria-label", shortcut.label);
       control.setAttribute("aria-keyshortcuts", shortcut.key);
-      control.setAttribute("title", shortcut.label + " (" + shortcut.key + ")");
-      if (!control.querySelector(".audio-shortcut")) {
+      control.setAttribute("title", mobile ? shortcut.label : shortcut.label + " (" + shortcut.key + ")");
+      if (!mobile && !control.querySelector(".audio-shortcut")) {
         const hint = document.createElement("kbd");
         hint.className = "audio-shortcut";
         hint.textContent = shortcut.key;
@@ -1471,7 +1509,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     hint.textContent = "W";
     hint.setAttribute("aria-hidden", "true");
     const veil = document.createElement("div");
-    veil.className = "translation-veil";
+    veil.className = "translation-veil tappable";
     veil.setAttribute("role", "button");
     veil.setAttribute("tabindex", "0");
     veil.setAttribute("aria-label", "Afficher la traduction");
@@ -1786,7 +1824,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
   if (window.__subjapAudioControlsCleanup) window.__subjapAudioControlsCleanup();
 
   const activate = (control) => {
-    const replay = control.querySelector("a.replay-button, button.replay-button, img.replay-button");
+    const replay = control.querySelector(replaySelector);
     const clickable = replay?.closest("a, button") ?? replay;
     if (!(clickable instanceof HTMLElement)) return false;
     clickable.click();
@@ -1817,7 +1855,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
       return;
     }
     const control = event.target.closest(".audio-control");
-    if (!control || event.target.closest("a.replay-button, button.replay-button, img.replay-button")) return;
+    if (!control || event.target.closest(replaySelector)) return;
     activate(control);
   };
   const onKeyDown = (event) => {

@@ -1,6 +1,33 @@
 import { expect, it, vi } from "vitest";
 import { processProductionRequests } from "./anki-production";
-import { MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT } from "./anki-presentation";
+import { MIGAKU_AUDIO_CONTROLS_FRAGMENT, MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT } from "./anki-presentation";
+
+it.each(["iPhone", "Desktop"])("prépare la relecture de phrase sur %s", (userAgent) => {
+  const script = MIGAKU_AUDIO_CONTROLS_FRAGMENT.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
+  const audio = { classList: { add: vi.fn() } };
+  const control = {
+    closest: () => null,
+    matches: (selector: string) => selector === ".audio-phrase",
+    querySelector: (selector: string) => selector === ".audio" ? audio : null,
+    classList: { add: vi.fn() },
+    setAttribute: vi.fn(),
+    appendChild: vi.fn(),
+  };
+  const document = {
+    querySelectorAll: (selector: string) => selector === ".audio-control" ? [control] : [],
+    querySelector: () => null,
+    createElement: () => ({ setAttribute: vi.fn() }),
+    addEventListener: vi.fn(),
+  };
+  new Function("document", "navigator", "window", "setTimeout", script)(document, { userAgent }, {}, vi.fn());
+  if (userAgent === "iPhone") {
+    expect(control.classList.add).toHaveBeenCalledWith("audio-mobile", "tappable");
+    expect(audio.classList.add).toHaveBeenCalledWith("tappable");
+    expect(control.appendChild).not.toHaveBeenCalled();
+  } else {
+    expect(control.appendChild).toHaveBeenCalledWith(expect.objectContaining({ textContent: "Q" }));
+  }
+});
 
 it.each([
   ["iphone", "", "ajoute le drapeau bleu", false],

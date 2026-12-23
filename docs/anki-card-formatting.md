@@ -138,6 +138,11 @@ principale d'Anki les intercepte.
 Le rappel est ajouté par le script audio géré, y compris aux templates existants
 lors de leur synchronisation, sans remplacer leurs personnalisations.
 
+Sur AnkiMobile, les boutons de lecture affichent le symbole ▶ sans les lettres
+Q et Z. Le lien natif occupe la zone tactile. La classe AnkiMobile `tappable`
+réserve les appuis sur les commandes audio et sur la traduction à la carte
+pour éviter une notation involontaire.
+
 ## Raccourci de traduction
 
 Sur les versos de compréhension et de production, la traduction s'affiche

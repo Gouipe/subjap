@@ -13,6 +13,7 @@ elle serait annoncée à nouveau.
 
 ### Corrections
 
+- Sur AnkiMobile, touche ▶ pour rejouer l’audio ou la traduction floutée pour la lire sans noter la carte.
 - Sur les petits écrans, le rappel W reste visible sur la traduction floutée et l’indication de production ne coupe plus le mot japonais.
 
 ## 2026-12-22
