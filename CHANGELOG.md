@@ -11,6 +11,10 @@ elle serait annoncée à nouveau.
 
 - Sur AnkiMobile, ajoute le drapeau bleu à une carte de compréhension pour demander sa carte de production orale après synchronisation.
 
+### Corrections
+
+- Sur les petits écrans, le rappel W reste visible sur la traduction floutée et l’indication de production ne coupe plus le mot japonais.
+
 ## 2026-12-22
 
 ### Fonctionnalités

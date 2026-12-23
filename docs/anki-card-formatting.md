@@ -97,7 +97,8 @@ après la carte dans le template, est déplacé par le script géré dans la fic
 du mot, une fois les scripts de la carte exécutés. La grille de la fiche
 l’affiche en haut à droite, sur la ligne du mot, plutôt que sur une ligne à part
 sous les définitions. Le bouton y est secondaire ; son explication reste dans
-l’infobulle et pour les lecteurs d’écran.
+l’infobulle et pour les lecteurs d’écran. Jusqu’à 520 px de largeur, le bloc
+passe sous la lecture pour laisser toute la ligne au mot japonais.
 
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé
 reçoit cette structure ; ce qui l’entoure (balises HyperTTS, scripts) est
@@ -140,7 +141,9 @@ lors de leur synchronisation, sans remplacer leurs personnalisations.
 ## Raccourci de traduction
 
 Sur les versos de compréhension et de production, la traduction s'affiche
-floutée juste sous la phrase japonaise, avec le rappel `W`. Sa ligne est
+floutée juste sous la phrase japonaise, avec le rappel `W`. Jusqu’à 520 px de
+largeur, le rappel est centré sur le flou. Au-delà, il reste à droite du texte.
+Sa ligne est
 réservée dès l'affichage du verso : la déflouter ne déplace rien. `W`, un clic
 ou `Entrée`/`Espace` sur la zone la défloutent ; elle reste ensuite nette
 jusqu'à la carte suivante, sans possibilité de la reflouter. Le template garde

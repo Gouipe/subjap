@@ -867,6 +867,9 @@ ruby rt {
 .translation-line {
   position: relative;
   display: inline-block;
+  /* Reserve the hint's width on both sides, even after revealing the text. */
+  max-width: calc(100% - 64px);
+  overflow-wrap: anywhere;
 }
 
 .translation-line .translation-shortcut {
@@ -1215,6 +1218,32 @@ ruby rt {
 }
 
 @media (max-width: 520px) {
+  .word-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "word" "action" "definitions";
+  }
+
+  .word-sheet .production-activation {
+    max-width: none;
+    margin-top: 4px;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* Keep the whole translation tappable without narrowing the sentence on phones. */
+  .translation-line {
+    max-width: 100%;
+  }
+
+  .translation-line .translation-shortcut {
+    left: 50%;
+    margin-left: 0;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+
   .explanation-chunks {
     grid-template-columns: minmax(0, 1fr);
   }
