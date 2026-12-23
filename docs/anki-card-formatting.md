@@ -121,7 +121,7 @@ accélérateur supplémentaire.
 
 Sur les versos de compréhension et de production, `Z` rejoue `AudioMot` et `Q`
 rejoue `AudioPhrase` via leur bouton de lecture natif Anki. Chaque bouton est
-placé à côté de ce qu'il fait entendre : ▶ `Z` juste après le mot, ▶ `Q` au bout
+placé à côté de ce qu'il fait entendre, juste après le mot ou au bout
 de la phrase japonaise. Le script géré les y déplace depuis la ligne de
 contrôles du template, qui disparaît une fois vide. Déclencher un audio au clavier
 fait briller son bouton environ 200 ms comme sous un clic (liseré et disque
@@ -135,20 +135,17 @@ n'entraîne pas de répétitions. `A` est réservé à l'ajout de notes dans Ank
 raccourcis natifs de révision, ni `Z` ; un add-on personnalisé peut toutefois
 les utiliser. `S`, `D`, `F`, `T`, `Y` et `B` sont évitées car la fenêtre
 principale d'Anki les intercepte.
-Le rappel est ajouté par le script audio géré, y compris aux templates existants
-lors de leur synchronisation, sans remplacer leurs personnalisations.
+Les raccourcis restent disponibles au clavier et déclarés via `aria-keyshortcuts`
+sans afficher de lettres sur la carte.
 
-Sur AnkiMobile, les boutons de lecture affichent le symbole ▶ sans les lettres
-Q et Z. Le lien natif occupe la zone tactile. La classe AnkiMobile `tappable`
+Sur AnkiMobile, le lien natif occupe la zone tactile. La classe AnkiMobile `tappable`
 réserve les appuis sur les commandes audio et sur la traduction à la carte
 pour éviter une notation involontaire.
 
 ## Raccourci de traduction
 
 Sur les versos de compréhension et de production, la traduction s'affiche
-floutée juste sous la phrase japonaise, avec le rappel `W`. Jusqu’à 520 px de
-largeur, le rappel est centré sur le flou. Au-delà, il reste à droite du texte.
-Sa ligne est
+floutée juste sous la phrase japonaise. Sa ligne est
 réservée dès l'affichage du verso : la déflouter ne déplace rien. `W`, un clic
 ou `Entrée`/`Espace` sur la zone la défloutent ; elle reste ensuite nette
 jusqu'à la carte suivante, sans possibilité de la reflouter. Le template garde
@@ -181,11 +178,9 @@ Règles du verso :
 - `Définitions` : le premier sens garde la taille de la fiche, les sens
   suivants passent en dessous, plus petits et en gris ;
 - traduction floutée directement sous la phrase (18 px), sur sa propre ligne
-  réservée, avec le rappel `W` ;
-- contrôles audio compacts, sans libellé visible : `Z` après le mot, `Q` au
-  bout de la phrase ; une pilule arrondie en relief contenant un disque de
-  lecture clair (vermillon au survol) et sa touche de raccourci pleine, la même
-  que le `W` de la traduction ;
+  réservée ;
+- boutons ▶ circulaires après le mot et au bout de la phrase, avec un disque
+  clair qui devient vermillon au survol ;
 - image affichée en entier avec `object-fit: contain` ;
 - image limitée à `min(460px, 60vh)` en hauteur, ce qui laisse une image 16:9
   remplir la largeur de la colonne dans les fenêtres de révision habituelles ;

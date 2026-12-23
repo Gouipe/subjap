@@ -275,17 +275,6 @@ ruby rt {
   outline-offset: 2px;
 }
 
-.audio-shortcut,
-.translation-shortcut {
-  padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  line-height: 1;
-}
-
 .back-divider {
   height: 1px;
   margin: 0 0 22px;
@@ -863,31 +852,13 @@ ruby rt {
   cursor: pointer;
 }
 
-/* The W hint hangs to the right of the line, outside its width, so the text stays centered. */
-.translation-line {
-  position: relative;
-  display: inline-block;
-  /* Reserve the hint's width on both sides, even after revealing the text. */
-  max-width: calc(100% - 64px);
-  overflow-wrap: anywhere;
-}
-
-.translation-line .translation-shortcut {
-  position: absolute;
-  top: 50%;
-  left: 100%;
-  margin-left: 10px;
-  transform: translateY(-50%);
-}
-
 .translation-veil .translation-text {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   filter: blur(7px);
   user-select: none;
   transition: filter 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.translation-veil:hover .translation-shortcut {
-  background: var(--accent);
 }
 
 .translation-veil:focus-visible {
@@ -910,13 +881,13 @@ ruby rt {
   }
 }
 
-/* Replays beside the word and at the end of the sentence: a rounded pill holding the play
-   disc and its shortcut key, raised enough off the panel to read as a button. */
+/* Keep each replay disc next to the word or sentence it plays. */
 .audio-control.audio-inline {
-  gap: 7px;
+  justify-content: center;
+  min-width: 34px;
   min-height: 34px;
   margin-left: 12px;
-  padding: 0 6px 0 5px;
+  padding: 0 4px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface-raised);
@@ -963,7 +934,7 @@ ruby rt {
 }
 
 .audio-control.audio-mobile .audio :is(a, button) svg,
-.translation-veil:not(.is-revealed) .translation-line {
+.translation-veil:not(.is-revealed) .translation-text {
   pointer-events: none;
 }
 
@@ -995,21 +966,6 @@ ruby rt {
 .card .audio-control.audio-inline:hover .replay-button svg path,
 .card .audio-control.audio-inline.is-pressed .replay-button svg path {
   fill: var(--text);
-}
-
-/* Shortcut reminders beside the replays and the blurred translation: a small filled key. */
-.audio-control.audio-inline .audio-shortcut,
-.translation-line .translation-shortcut {
-  min-width: 18px;
-  padding: 3px 5px;
-  box-sizing: border-box;
-  border: 0;
-  border-radius: 4px;
-  background: var(--border);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1257,20 +1213,6 @@ ruby rt {
     text-align: left;
   }
 
-  /* Keep the whole translation tappable without narrowing the sentence on phones. */
-  .translation-line {
-    max-width: 100%;
-  }
-
-  .translation-line .translation-shortcut {
-    left: 50%;
-    margin-left: 0;
-    transform: translate(-50%, -50%);
-    z-index: 1;
-    padding: 6px 9px;
-    font-size: 13px;
-  }
-
   .explanation-chunks {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1483,14 +1425,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     if (shortcut) {
       control.setAttribute("aria-label", shortcut.label);
       control.setAttribute("aria-keyshortcuts", shortcut.key);
-      control.setAttribute("title", mobile ? shortcut.label : shortcut.label + " (" + shortcut.key + ")");
-      if (!mobile && !control.querySelector(".audio-shortcut")) {
-        const hint = document.createElement("kbd");
-        hint.className = "audio-shortcut";
-        hint.textContent = shortcut.key;
-        hint.setAttribute("aria-hidden", "true");
-        control.appendChild(hint);
-      }
+      control.setAttribute("title", shortcut.label);
     }
   });
 
@@ -1504,22 +1439,14 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     text.className = "translation-text";
     text.setAttribute("aria-hidden", "true");
     text.append(...translationContent.childNodes);
-    const hint = document.createElement("kbd");
-    hint.className = "translation-shortcut";
-    hint.textContent = "W";
-    hint.setAttribute("aria-hidden", "true");
     const veil = document.createElement("div");
     veil.className = "translation-veil tappable";
     veil.setAttribute("role", "button");
     veil.setAttribute("tabindex", "0");
     veil.setAttribute("aria-label", "Afficher la traduction");
     veil.setAttribute("aria-keyshortcuts", "W");
-    veil.setAttribute("title", "Afficher la traduction (W)");
-    // The hint hangs outside the line so the text stays centered once it goes away.
-    const line = document.createElement("span");
-    line.className = "translation-line";
-    line.append(text, hint);
-    veil.appendChild(line);
+    veil.setAttribute("title", "Afficher la traduction");
+    veil.appendChild(text);
     const sentence = document.querySelector(".back-card .back-sentence");
     if (sentence) sentence.after(veil);
     else translationReveal.before(veil);
@@ -1844,7 +1771,6 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     veil.classList.add("is-revealed");
     ["role", "tabindex", "aria-label", "aria-keyshortcuts", "title"].forEach((name) => veil.removeAttribute(name));
     veil.querySelector(".translation-text")?.removeAttribute("aria-hidden");
-    veil.querySelector(".translation-shortcut")?.remove();
   };
 
   const onClick = (event) => {

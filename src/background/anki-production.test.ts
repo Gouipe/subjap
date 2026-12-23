@@ -20,12 +20,12 @@ it.each(["iPhone", "Desktop"])("prépare la relecture de phrase sur %s", (userAg
     addEventListener: vi.fn(),
   };
   new Function("document", "navigator", "window", "setTimeout", script)(document, { userAgent }, {}, vi.fn());
+  expect(control.appendChild).not.toHaveBeenCalled();
+  expect(control.setAttribute).toHaveBeenCalledWith("aria-keyshortcuts", "Q");
+  expect(control.setAttribute).toHaveBeenCalledWith("title", "Rejouer la phrase");
   if (userAgent === "iPhone") {
     expect(control.classList.add).toHaveBeenCalledWith("audio-mobile", "tappable");
     expect(audio.classList.add).toHaveBeenCalledWith("tappable");
-    expect(control.appendChild).not.toHaveBeenCalled();
-  } else {
-    expect(control.appendChild).toHaveBeenCalledWith(expect.objectContaining({ textContent: "Q" }));
   }
 });
 
