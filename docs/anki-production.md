@@ -36,21 +36,33 @@ nouvelles cartes à cinq par jour et utilise un seuil de sangsue plus tolérant.
 
 ## Activation et première révision
 
-Le verso de la carte de compréhension propose **Activer la production orale**.
+Sur ordinateur, le verso de compréhension propose **Activer la production orale**.
 Le clic ajoute seulement le tag `subjap::production-demandee` à la note et
-affiche aussitôt « Production orale activée ». Il ne modifie aucune carte : Anki
+affiche aussitôt « Production orale demandée ». Il ne modifie aucune carte : Anki
 reconstruirait sinon sa file et pourrait remplacer la carte en cours par une
 autre.
+
+Sur iPhone et iPad, ajouter le **drapeau bleu** (drapeau 4) depuis les outils
+de révision. On peut affecter cette action à la barre supérieure ou à un geste
+dans les préférences d’AnkiMobile. Le drapeau suffit, même hors connexion.
+Le retirer avant traitement annule la demande mobile. SubJap réserve ce
+drapeau aux cartes Compréhension des modèles Migaku Memory et Migaku Memory
+Import, quel que soit l’appareil qui l’a posé.
+
+Synchroniser AnkiMobile puis Anki sur ordinateur. Après traitement par
+SubJap, synchroniser dans l’ordre inverse pour retrouver la carte sur iOS.
 
 L’extension termine l’activation dès qu’Anki n’affiche plus de carte (au
 démarrage, toutes les heures, à la synchronisation et via **Configurer les
 decks Anki**). Elle :
 
 1. renseigne le champ technique `Production` avec la valeur `active` ;
-2. génère ainsi la carte sœur conditionnelle et retire le tag ;
+2. génère ainsi la carte sœur conditionnelle ;
 3. la place dans `日本語::Vocabulaire::Production` comme nouvelle carte, sans
    court-circuiter ses étapes d’apprentissage.
 
+SubJap ne retire le tag ou le drapeau bleu qu’après avoir retrouvé la sœur
+et terminé son rangement. Une double demande crée une seule carte.
 Ces opérations sont reportées tant qu’une révision est affichée dans Anki.
 
 Aucun délai n’est imposé avant la première révision : le report hors révision,

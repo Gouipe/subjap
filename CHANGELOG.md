@@ -5,6 +5,12 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-23
+
+### Fonctionnalités
+
+- Sur AnkiMobile, ajoute le drapeau bleu à une carte de compréhension pour demander sa carte de production orale après synchronisation.
+
 ## 2026-12-22
 
 ### Fonctionnalités

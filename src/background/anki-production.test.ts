@@ -1,0 +1,66 @@
+import { expect, it, vi } from "vitest";
+import { processProductionRequests } from "./anki-production";
+import { MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT } from "./anki-presentation";
+
+it.each([
+  ["iphone", "", "ajoute le drapeau bleu", false],
+  ["ipad", "flag4", "Production orale demandée", false],
+  ["win", "flag2", "", true],
+])("affiche la bonne action sur %s avec le drapeau %s", (platform, flag, label, button) => {
+  const script = MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT.match(/<script>([\s\S]*?)<\/script>/)![1]!;
+  const block = { querySelector: () => null, replaceChildren: vi.fn() };
+  const control = {
+    closest: (selector: string) => selector === ".production-activation" || selector.includes("." + platform) ? block : null,
+    addEventListener: vi.fn(),
+  };
+  const document = { getElementById: () => control, createElement: () => ({}) };
+  new Function("document", "navigator", script.replace("{{CardFlag}}", flag))(document, { userAgent: "" });
+  if (button) expect(block.replaceChildren).not.toHaveBeenCalled();
+  else expect(block.replaceChildren).toHaveBeenCalledWith(expect.objectContaining({ textContent: expect.stringContaining(label) }));
+  expect(control.addEventListener).toHaveBeenCalledTimes(button ? 1 : 0);
+});
+
+it("regroupe les demandes mobile et ordinateur et conserve les demandes sans sœur", async () => {
+  const invoke = vi.fn()
+    .mockResolvedValueOnce([11, 12])
+    .mockResolvedValueOnce([51, 52, 53])
+    .mockResolvedValueOnce([{ cardId: 51, note: 11 }, { cardId: 52, note: 12 }, { cardId: 53, note: 13 }])
+    .mockResolvedValueOnce([
+      { noteId: 11, fields: { Production: { value: "" } } },
+      { noteId: 12, fields: { Production: { value: "" } } },
+      { noteId: 13, fields: { Production: { value: "active" } } },
+    ])
+    .mockResolvedValueOnce([null, { error: "échec" }])
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce([51, 52]) // La carte 53 a changé de couleur.
+    .mockResolvedValueOnce([true]);
+  await processProductionRequests(invoke, async () => new Set([11, 13]));
+  expect(invoke).toHaveBeenCalledWith("findCards", {
+    query: 'flag:4 "card:Compréhension" ("note:Migaku Memory" or "note:Migaku Memory Import")',
+  });
+  expect(invoke).toHaveBeenCalledWith("notesInfo", { notes: [11, 12, 13] });
+  expect(invoke).toHaveBeenCalledWith("multi", {
+    actions: [11, 12].map((id) => ({
+      action: "updateNoteFields", version: 6,
+      params: { note: { id, fields: { Production: "active" } } },
+    })),
+  });
+  expect(invoke).toHaveBeenCalledWith("removeTags", { notes: [11], tags: "subjap::production-demandee" });
+  expect(invoke.mock.calls.filter(([action]) => action === "setSpecificValueOfCard")).toEqual([
+    ["setSpecificValueOfCard", { card: 51, keys: ["flags"], newValues: [0] }],
+  ]);
+});
+
+it("reprend une demande bleue déjà activée sans recréer la carte", async () => {
+  const invoke = vi.fn()
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([51])
+    .mockResolvedValueOnce([{ cardId: 51, note: 11 }])
+    .mockResolvedValueOnce([{ noteId: 11, fields: { Production: { value: "active" } } }])
+    .mockResolvedValueOnce([51])
+    .mockResolvedValueOnce([true]);
+  await processProductionRequests(invoke, async () => new Set([11]));
+  expect(invoke.mock.calls.map(([action]) => action)).toEqual([
+    "findNotes", "findCards", "cardsInfo", "notesInfo", "findCards", "setSpecificValueOfCard",
+  ]);
+});

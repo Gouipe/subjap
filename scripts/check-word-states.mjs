@@ -21,6 +21,7 @@ try {
   ];
   if (chain) suites.push(
     "scripts/pedagogie/chain.test.mjs",
+    "src/background/anki-production.test.ts",
     "src/background/known-triage.test.ts",
     "src/background/known-count.test.ts",
   );

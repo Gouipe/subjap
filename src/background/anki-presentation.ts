@@ -36,6 +36,7 @@ export const ANKI_COMPREHENSION_DECK = `${ANKI_VOCABULARY_PARENT_DECK}::Compréh
 export const ANKI_PRODUCTION_DECK = `${ANKI_VOCABULARY_PARENT_DECK}::Production`;
 /** Marks a note whose production card the extension must create outside reviews. */
 export const ANKI_PRODUCTION_REQUEST_TAG = "subjap::production-demandee";
+export const ANKI_PRODUCTION_BLUE_FLAG = 4;
 
 export const MIGAKU_CSS = `
 .card {
@@ -1296,16 +1297,21 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
   const block = button.closest(".production-activation");
   const tags = block && block.querySelector(".production-activation-tags");
 
-  const showActivated = () => {
+  const showStatus = (message) => {
     const done = document.createElement("div");
     done.className = "production-activation-status";
-    done.textContent = "Production orale activée";
+    done.textContent = message;
     block.replaceChildren(done);
   };
 
-  // The sister card is created by the extension outside reviews: until then the tag marks the request.
-  if (tags && tags.textContent.trim().split(" ").includes("${ANKI_PRODUCTION_REQUEST_TAG}")) {
-    showActivated();
+  if ("{{CardFlag}}" === "flag${ANKI_PRODUCTION_BLUE_FLAG}" ||
+      (tags && tags.textContent.trim().split(" ").includes("${ANKI_PRODUCTION_REQUEST_TAG}"))) {
+    showStatus("Production orale demandée");
+    return;
+  }
+  if (button.closest(".iphone, .ipad") || /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+    showStatus("Pour activer la production orale, ajoute le drapeau bleu.");
     return;
   }
 
@@ -1340,7 +1346,7 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
       // Only tag the note: creating, moving or suspending a card now would make Anki
       // rebuild its queue and possibly replace the card under review with another one.
       await invoke("addTags", { notes: [currentInfo.note], tags: "${ANKI_PRODUCTION_REQUEST_TAG}" });
-      showActivated();
+      showStatus("Production orale demandée");
     } catch (error) {
       button.disabled = false;
       status.dataset.state = "error";

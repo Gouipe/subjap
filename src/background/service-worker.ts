@@ -52,10 +52,10 @@ import { announceWordStatesChanged, decide, readVocabulary, reconcileImports, st
 import { commitKnownTriage, nextKnownTriageBatch } from "./known-triage";
 import { registerSelfUpdate } from "./self-update";
 import { queueTriageSync, queueWordSync, registerCloudSync, resetSyncedData, syncStatus } from "./cloud-sync";
+import { MIGAKU_MODEL_NAME, MIGAKU_IMPORT_MODEL_NAME, PRODUCTION_FIELD, processProductionRequests } from "./anki-production";
 import {
   ANKI_COMPREHENSION_DECK,
   ANKI_PRODUCTION_DECK,
-  ANKI_PRODUCTION_REQUEST_TAG,
   ANKI_VOCABULARY_PARENT_DECK,
   MIGAKU_BACK_BODY,
   MIGAKU_BACK_TEMPLATE,
@@ -1059,10 +1059,7 @@ onMessage("anki:syncKnown", async () => {
 
 // ── anki:addNote ──────────────────────────────────────────────────────────
 
-const MIGAKU_MODEL_NAME = "Migaku Memory";
-const MIGAKU_IMPORT_MODEL_NAME = "Migaku Memory Import";
 const styledMigakuModels = new Set<string>();
-const PRODUCTION_FIELD = "Production";
 const COMPREHENSION_PRESET_NAME = "SubJap Compréhension";
 const PRODUCTION_PRESET_NAME = "SubJap Production";
 
@@ -1583,41 +1580,17 @@ async function isAnkiReviewing(): Promise<boolean> {
   }
 }
 
-/** Generate the production cards requested from Anki, directly as new cards. */
-async function createRequestedProductionCards(): Promise<void> {
-  const noteIds = await ankiInvoke<number[]>("findNotes", {
-    query: `tag:${ANKI_PRODUCTION_REQUEST_TAG}`,
-  });
-  if (noteIds.length === 0) return;
-  const notes = await ankiInvoke<AnkiNoteInfo[]>("notesInfo", { notes: noteIds });
-  const toActivate = notes.filter(
-    (note) => PRODUCTION_FIELD in note.fields && !note.fields[PRODUCTION_FIELD]?.value.trim(),
-  );
-  if (toActivate.length > 0) {
-    // Filling the field generates the card; the next pass moves it into the Production deck.
-    await ankiInvoke("multi", {
-      actions: toActivate.map((note) => ({
-        action: "updateNoteFields",
-        version: 6,
-        params: { note: { id: note.noteId, fields: { [PRODUCTION_FIELD]: "active" } } },
-      })),
-    });
-  }
-  await ankiInvoke("removeTags", { notes: noteIds, tags: ANKI_PRODUCTION_REQUEST_TAG });
-}
-
 /**
  * Create requested production cards and file them in the Production deck.
  * Skipped while Anki shows a card, retried by the hourly alarm.
  */
 async function maintainProductionCards(): Promise<void> {
   if (await isAnkiReviewing()) return;
-  await createRequestedProductionCards();
-  await settleProductionCards();
+  await processProductionRequests(ankiInvoke, settleProductionCards);
 }
 
 /** Move production cards into their deck and release those still waiting under the former two-day delay. */
-async function settleProductionCards(): Promise<void> {
+async function settleProductionCards(): Promise<Set<number>> {
   const infos = await findProductionCardInfos();
   const wrongDeck = infos
     .filter((info) => info.deckName !== ANKI_PRODUCTION_DECK)
@@ -1643,6 +1616,7 @@ async function settleProductionCards(): Promise<void> {
       })),
     });
   }
+  return new Set(infos.map((info) => info.note));
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
