@@ -9,16 +9,16 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
-- Sur AnkiMobile, ajoute le drapeau bleu à une carte de compréhension pour demander sa carte de production orale après synchronisation.
+- Sur AnkiMobile, « Marqueur 4 » (bleu) permet de demander une carte de production orale que SubJap crée sur PC après synchronisation.
 
 ### Corrections
 
-- Sur AnkiMobile, touche ▶ pour rejouer l’audio ou la traduction floutée pour la lire sans noter la carte.
+- Sur AnkiMobile, un appui sur ▶ ou sur la traduction floutée ne valide plus la carte.
 - Sur les petits écrans, l’indication de production ne coupe plus le mot japonais.
 
 ### Refonte
 
-- Les raccourcis Q, Z et W restent actifs au clavier sans afficher les lettres sur les versos Anki.
+- Les lettres Q, Z et W disparaissent du verso des cartes Anki. Les raccourcis clavier restent actifs.
 
 ## 2026-12-22
 
