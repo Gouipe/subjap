@@ -85,10 +85,8 @@ Les personnalisations des modèles gérés, notamment HyperTTS, sont conservées
 
 ## Recto de production
 
-Le recto contient :
-
-1. la consigne **Retrouve le mot japonais et prononce-le à voix haute** ;
-2. les définitions du mot, affichées directement.
+Le recto présente uniquement les définitions centrées, sans consigne. Si le
+champ est vide, « Définition manquante » signale la note à compléter.
 
 La phrase d’exemple n’apparaît pas au recto. Il ne contient ni traduction de
 phrase, ni image, ni audio, ni champ Mot ou Lecture. Le contenu du champ

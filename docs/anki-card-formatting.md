@@ -69,7 +69,7 @@ Le recto de compréhension reste volontairement simple :
 3. `AudioMot`, si elle existe.
 
 Son verso conserve le bouton d’activation de la production. Le recto de
-production affiche la consigne de rappel oral et directement `Définitions`,
+production affiche directement `Définitions` sans consigne,
 sans `Phrase` ni `Traduction`. Son activation ne requiert aucune cible dans la
 phrase. Son verso affiche la
 phrase complète et reprend exactement la présentation du verso de compréhension,
@@ -98,7 +98,10 @@ du mot, une fois les scripts de la carte exécutés. La grille de la fiche
 l’affiche en haut à droite, sur la ligne du mot, plutôt que sur une ligne à part
 sous les définitions. Le bouton y est secondaire ; son explication reste dans
 l’infobulle et pour les lecteurs d’écran. Jusqu’à 520 px de largeur, le bloc
-passe sous la lecture pour laisser toute la ligne au mot japonais.
+passe sous la lecture pour laisser toute la ligne au mot japonais sur ordinateur.
+Sur AnkiMobile, le statut se place à droite du mot et passe à la ligne si nécessaire.
+« ⚐ Marqueur 4 → Oral » et « ✓ Carte orale créée » sont gris. Seul « ◷ Oral demandé »
+est bleu. Le verso de production ne porte aucun de ces états.
 
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé
 reçoit cette structure ; ce qui l’entoure (balises HyperTTS, scripts) est

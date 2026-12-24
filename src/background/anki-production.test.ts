@@ -30,8 +30,9 @@ it.each(["iPhone", "Desktop"])("prépare la relecture de phrase sur %s", (userAg
 });
 
 it.each([
-  ["iphone", "", "ajoute le drapeau bleu", false],
-  ["ipad", "flag4", "Production orale demandée", false],
+  ["iphone", "", "⚐ Marqueur 4 → Oral", false],
+  ["ipad", "flag4", "◷ Oral demandé", false],
+  ["win", "flag4", "Production orale demandée", false],
   ["win", "flag2", "", true],
 ])("affiche la bonne action sur %s avec le drapeau %s", (platform, flag, label, button) => {
   const script = MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT.match(/<script>([\s\S]*?)<\/script>/)![1]!;
@@ -45,6 +46,28 @@ it.each([
   if (button) expect(block.replaceChildren).not.toHaveBeenCalled();
   else expect(block.replaceChildren).toHaveBeenCalledWith(expect.objectContaining({ textContent: expect.stringContaining(label) }));
   expect(control.addEventListener).toHaveBeenCalledTimes(button ? 1 : 0);
+});
+
+it("affiche la carte orale créée dans la fiche du mot sur iPhone", () => {
+  const script = MIGAKU_AUDIO_CONTROLS_FRAGMENT.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
+  const status = { textContent: "Production orale activée" };
+  const activation = { querySelector: (selector: string) => selector === ".oral-created" ? status : null };
+  const sheet = { contains: () => false, appendChild: vi.fn() };
+  const elements: Record<string, unknown> = {
+    ".back-card": { closest: () => null, classList: { add: vi.fn() } },
+    ".production-activation": activation,
+    ".back-layout .word-sheet": sheet,
+  };
+  const document = {
+    querySelector: (selector: string) => elements[selector] ?? null,
+    querySelectorAll: () => [],
+    addEventListener: vi.fn(),
+  };
+  new Function("document", "navigator", "window", "setTimeout", script)(
+    document, { userAgent: "iPhone" }, {}, (run: () => void) => run(),
+  );
+  expect(sheet.appendChild).toHaveBeenCalledWith(activation);
+  expect(status.textContent).toBe("✓ Carte orale créée");
 });
 
 it("regroupe les demandes mobile et ordinateur et conserve les demandes sans sœur", async () => {

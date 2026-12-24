@@ -1172,7 +1172,10 @@ function migrateManagedTemplateStructure(
       .replace(/<script id="subjap-target-recognition">[\s\S]*?<\/script>\s*/gu, "")
       .replace(/  const target = document\.querySelector\("\.back-sentence \.target"\);\s*if \(!target\) \{[\s\S]*?\n  \}\s*/u, "")
       .replace(/\{\{#Phrase\}\}<div class="production-sentence">\{\{Phrase\}\}<\/div>\{\{\/Phrase\}\}/gu, "")
-      .replace("Prononce le mot manquant à voix haute", "Retrouve le mot japonais et prononce-le à voix haute");
+      .replace(
+        /<div class="production-prompt">\s*(?:Prononce le mot manquant à voix haute|Retrouve le mot japonais et prononce-le à voix haute)\s*<\/div>/gu,
+        "{{^Définitions}}Définition manquante{{/Définitions}}",
+      );
   }
 
   const ensureReviewShortcuts = (template: string): string =>

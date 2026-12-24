@@ -5,6 +5,13 @@ une catégorie est une nouveauté. Une ligne par changement, écrite pour la
 personne qui utilise l'extension. Ne pas reformuler une ligne déjà publiée :
 elle serait annoncée à nouveau.
 
+## 2026-12-24
+
+### Refonte
+
+- Sur AnkiMobile, la fiche du mot affiche un statut compact pour la production orale. Seules les demandes en attente sont en bleu.
+- Le recto des cartes de production affiche uniquement les définitions sur ordinateur et sur iPhone.
+
 ## 2026-12-23
 
 ### Fonctionnalités

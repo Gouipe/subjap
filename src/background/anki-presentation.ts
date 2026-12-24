@@ -552,17 +552,11 @@ ruby rt {
   text-align: center;
 }
 
-.production-prompt {
-  color: var(--accent-strong);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
 .production-definitions {
   color: var(--text);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 22px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .translation-reveal > summary:focus-visible,
@@ -1274,6 +1268,87 @@ ruby rt {
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* Use the word's natural width. A long word gets the whole row before the status. */
+.back-layout.ios-review {
+  gap: 12px;
+}
+
+.ios-review .word-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 10px;
+  padding: 16px 18px;
+}
+
+.ios-review .back-word {
+  max-width: 100%;
+  font-size: 40px;
+  overflow-wrap: anywhere;
+}
+
+.ios-review .back-word ruby {
+  max-width: 100%;
+}
+
+.ios-review .back-word rt {
+  font-size: 17px;
+}
+
+.ios-review .word-sheet .production-activation {
+  order: 1;
+  margin: 0 0 0 auto;
+  text-align: right;
+}
+
+.ios-review .production-activation-status {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ios-review .oral-pending {
+  color: #84caff;
+}
+
+.ios-review .word-sheet .definitions,
+.ios-review .word-explanation {
+  order: 2;
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.ios-review .word-sheet .definitions {
+  margin-top: 10px;
+  padding-top: 10px;
+  line-height: 1.4;
+}
+
+.ios-review .back-image img {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.ios-review .back-sentence {
+  padding: 12px 14px 0;
+  font-size: 26px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.ios-review .back-notes {
+  padding: 12px 14px;
+}
+
+.ios-review .kanji-tile {
+  padding: 8px 10px;
+}
 `;
 
 const isAnkiMobile = `(element) => element.closest(".iphone, .ipad") ||
@@ -1299,21 +1374,22 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
   const block = button.closest(".production-activation");
   const tags = block && block.querySelector(".production-activation-tags");
 
-  const showStatus = (message) => {
+  const isMobile = ${isAnkiMobile};
+  const mobile = isMobile(button);
+  const showStatus = (message, pending = false) => {
     const done = document.createElement("div");
-    done.className = "production-activation-status";
+    done.className = "production-activation-status" + (pending ? " oral-pending" : "");
     done.textContent = message;
     block.replaceChildren(done);
   };
 
   if ("{{CardFlag}}" === "flag${ANKI_PRODUCTION_BLUE_FLAG}" ||
       (tags && tags.textContent.trim().split(" ").includes("${ANKI_PRODUCTION_REQUEST_TAG}"))) {
-    showStatus("Production orale demandée");
+    showStatus(mobile ? "◷ Oral demandé" : "Production orale demandée", true);
     return;
   }
-  const isMobile = ${isAnkiMobile};
-  if (isMobile(button)) {
-    showStatus("Pour activer la production orale, ajoute le drapeau bleu.");
+  if (mobile) {
+    showStatus("⚐ Marqueur 4 → Oral");
     return;
   }
 
@@ -1360,7 +1436,7 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
 {{/Production}}
 {{#Production}}
 <div class="production-activation">
-  <div class="production-activation-status">Production orale activée</div>
+  <div class="production-activation-status oral-created">Production orale activée</div>
 </div>
 {{/Production}}
 `;
@@ -1407,6 +1483,9 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
 <script id="subjap-anki-audio-controls">
 (() => {
   const isMobile = ${isAnkiMobile};
+  const back = document.querySelector(".back-card");
+  const mobileReview = back && isMobile(back);
+  if (mobileReview) back.classList.add("ios-review");
   const replaySelector = "a.replay-button, button.replay-button, img.replay-button, .audio-mobile .audio a, .audio-mobile .audio button";
   const audioShortcuts = [
     { selector: ".audio-word", key: "Z", label: "Rejouer le mot" },
@@ -1744,7 +1823,11 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
   setTimeout(() => {
     const activation = document.querySelector(".production-activation");
     const sheet = document.querySelector(".back-layout .word-sheet");
-    if (activation && sheet && !sheet.contains(activation)) sheet.appendChild(activation);
+    if (activation && sheet && !sheet.contains(activation)) {
+      const created = activation.querySelector(".oral-created");
+      if (mobileReview && created) created.textContent = "✓ Carte orale créée";
+      sheet.appendChild(activation);
+    }
   }, 0);
 
   // Anki reuses the document between cards: replace, rather than accumulate, listeners.
@@ -1931,7 +2014,7 @@ ${MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT}
 export const MIGAKU_PRODUCTION_FRONT_TEMPLATE = `
 {{#Production}}
 <div class="production-card production-front" ${MIGAKU_TEMPLATE_MARKER}>
-  <div class="production-prompt">Retrouve le mot japonais et prononce-le à voix haute</div>
+  {{^Définitions}}Définition manquante{{/Définitions}}
   {{#Définitions}}<div class="production-definitions">{{Définitions}}</div>{{/Définitions}}
 </div>
 {{/Production}}
