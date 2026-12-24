@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Fonctionnalités
 
+- Sous Linux, SubJap s’installe en une commande et se met à jour en un clic depuis l’extension.
 - Sur iPhone, le bouton « Marqueur 4 » permet de demander une carte de production orale. SubJap la crée automatiquement sur PC après synchronisation.
 - Les Notes IA distinguent désormais les homophones familiers.
 - Le seuil du pointillé Anki peut désormais s’adapter au nombre de rencontres en immersion.

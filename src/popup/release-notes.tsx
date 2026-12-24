@@ -155,12 +155,23 @@ export function ReleaseNotes(): JSX.Element | null {
   );
 }
 
-function ManualUpdate(): JSX.Element {
+function ManualUpdate(): JSX.Element | null {
+  const [os, setOs] = useState<chrome.runtime.PlatformOs>();
+  useEffect(() => {
+    void chrome.runtime.getPlatformInfo().then((info) => setOs(info.os));
+  }, []);
+  if (!os) return null;
+  const extensions = navigator.userAgent.includes("Edg/") ? "edge://extensions" : "chrome://extensions";
+  const command = os === "linux" ? "bash scripts/update.sh" : "git pull --ff-only && npm ci && npm run build";
   return (
     <p style={styles.footerNote}>
-      Pour l’installer à la main, double-cliquez sur{" "}
-      <code style={styles.code}>mettre-a-jour.cmd</code> dans le dossier de SubJap, puis
-      rechargez l’extension depuis <code style={styles.code}>chrome://extensions</code>.
+      Dans le dossier de SubJap,{" "}
+      {os === "win" ? (
+        <>double-cliquez sur <code style={styles.code}>mettre-a-jour.cmd</code>,</>
+      ) : (
+        <>lancez <code style={styles.code}>{command}</code> dans un terminal,</>
+      )}{" "}
+      puis rechargez l’extension depuis <code style={styles.code}>{extensions}</code>.
     </p>
   );
 }

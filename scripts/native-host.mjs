@@ -1,7 +1,7 @@
 // Native messaging host « com.subjap.updater », launched by Chrome or Edge
-// through the launcher written by register-native-host.ps1. It answers
+// through the platform's registered launcher. It answers
 // { type: "ping" } with { type: "pong" }, and { type: "update" } by running
-// scripts/update.ps1, relaying its progress markers:
+// scripts/update.mjs, relaying its progress markers:
 //   ::subjap-step <pull|deps|build>  ->  { type: "step", step }
 //   ::subjap-error <message>         ->  { type: "error", message }
 //   exit code 0                      ->  { type: "done" }
@@ -26,8 +26,8 @@ function runUpdate() {
   running = true;
   let errorMessage = "";
   const child = spawn(
-    "powershell.exe",
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(repo, "scripts", "update.ps1")],
+    process.execPath,
+    [path.join(repo, "scripts", "update.mjs")],
     { cwd: repo, env: { ...process.env, SUBJAP_PROGRESS: "1" }, windowsHide: true },
   );
   createInterface({ input: child.stdout }).on("line", (line) => {

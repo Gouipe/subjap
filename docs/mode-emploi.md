@@ -477,10 +477,11 @@ disponible** ; le bandeau se déplie pour lister les nouveautés. Cliquer sur
 **Mettre à jour** : la popup affiche l’étape en cours, peut être fermée, et
 SubJap se recharge tout seul à la fin. Recharger ensuite les onglets vidéo déjà
 ouverts. À l’ouverture suivante, la popup présente les **Nouveautés de cette
-version** jusqu’au clic sur **OK**. Sans le bouton (installation depuis un zip,
-ou programme de mise à jour pas encore enregistré), double-cliquer sur
-`mettre-a-jour.cmd` dans le dossier de SubJap, puis cliquer sur **Recharger**
-dans `chrome://extensions`.
+version** jusqu’au clic sur **OK**. Sans le bouton, dans le dépôt Git de
+SubJap, double-cliquer sur `mettre-a-jour.cmd` sous Windows ou lancer
+`bash scripts/update.sh` sous Linux, puis cliquer sur **Recharger** dans
+`chrome://extensions`. Pour une ancienne installation Linux, suivre d’abord
+la [procédure d’installation](../README.md#installation-en-une-ligne-linux).
 
 ## Piloter les couleurs depuis Anki
 

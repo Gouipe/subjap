@@ -782,14 +782,19 @@ l’encart « Nouveautés », affiché jusqu’au clic sur OK ; le premier lance
 enregistre le journal sans rien afficher.
 
 Le bouton « Mettre à jour » passe par le native messaging host
-`com.subjap.updater` : `scripts/register-native-host.ps1` écrit, dans
+`com.subjap.updater`. Sous Windows, `scripts/register-native-host.ps1` écrit dans
 `%LOCALAPPDATA%\SubJap\native-host`, un lanceur qui fixe le `PATH` de Node et
 Git et son manifeste limité à l’identifiant de SubJap, puis le déclare dans le
-registre utilisateur de Chrome et d’Edge. Le service worker
+registre utilisateur de Chrome et d’Edge. Sous Linux, `scripts/register-native-host.mjs`
+place le lanceur dans `$XDG_DATA_HOME/subjap/native-host` et le manifeste dans
+le dossier `NativeMessagingHosts` de Chrome, Chromium et Edge sous
+`$XDG_CONFIG_HOME` (par défaut `~/.local/share` et `~/.config` respectivement).
+Le service worker
 ([`src/background/self-update.ts`](../src/background/self-update.ts)) tient le
 port, ce qui le garde actif même popup fermée. L’hôte
 ([`scripts/native-host.mjs`](../scripts/native-host.mjs)) exécute
-`scripts/update.ps1` et relaie ses étapes (`::subjap-step`) et son erreur
+`scripts/update.mjs` qui choisit `update.ps1` ou `update.sh` selon le système.
+L’hôte relaie ses étapes (`::subjap-step`) et son erreur
 (`::subjap-error`). L’état est écrit dans `subjap_update_state` ; à la réussite,
 le service worker l’efface puis appelle `chrome.runtime.reload()`. Un état « en
 cours » trouvé par un nouveau service worker devient une erreur d’interruption.

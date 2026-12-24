@@ -26,6 +26,32 @@ la même ligne sur un PC déjà équipé met SubJap à jour.
 Il reste à configurer Anki (voir plus bas). Les sections suivantes décrivent
 l’installation manuelle.
 
+### Installation en une ligne (Linux)
+
+Depuis un terminal avec Bash et curl, sous le compte qui utilise le navigateur,
+sans lancer le script avec sudo :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Gouipe/subjap/master/scripts/install.sh | bash
+```
+
+Le script propose d’installer les outils manquants avec apt, dnf ou pacman.
+Seule cette étape demande confirmation et utilise sudo. Si le gestionnaire
+n’est pas pris en charge ou si sa version de Node.js est trop ancienne,
+installer Git, Node.js LTS (18 minimum) et npm, puis relancer la commande.
+
+Saisir l’adresse du Worker IA ou appuyer sur Entrée pour continuer sans IA.
+Le script compile SubJap dans `~/SubJap`, enregistre le programme de mise à
+jour et ouvre le dossier `dist` si possible. Dans `chrome://extensions` ou
+`edge://extensions`, activer le **Mode développeur**, puis **Charger l’extension
+non empaquetée** et sélectionner `~/SubJap/dist`. Configurer ensuite Anki.
+
+**Installation Linux existante** — relancer cette même commande une fois
+pour activer le bouton de mise à jour. Elle conserve le fichier `.env.local`.
+Pour un clone Git situé ailleurs, définir d’abord
+`export SUBJAP_DIR="/chemin/vers/SubJap"`. Si le dossier est déjà chargé,
+cliquer sur **Recharger** dans la page des extensions, sans supprimer SubJap.
+
 ### Prérequis
 
 - Chrome ou Edge sur ordinateur ;
@@ -105,16 +131,17 @@ journal public `CHANGELOG.md` sur GitHub pour signaler les mises à jour.
 
 ## Mettre à jour
 
-Pour récupérer la dernière version et la compiler en une fois, double-cliquer
-sur `mettre-a-jour.cmd` à la racine du dépôt, ou lancer `npm.cmd run update`.
-Le script fait un `git pull`, réinstalle les dépendances si elles ont changé,
-compile, puis liste les nouveautés et les étapes de rechargement. Il s’arrête
-sans rien écraser si des fichiers ont été modifiés localement, et signale
-quand l’IA n’est pas configurée (pas de `.env.local`).
+Depuis la racine du dépôt, lancer `npm run update` sous Linux ou
+`npm.cmd run update` sous Windows (ou double-cliquer sur `mettre-a-jour.cmd`).
+Le script récupère la version distante par avance rapide, installe les
+dépendances si nécessaire et compile. Après une mise à jour manuelle,
+recharger l’extension et les onglets vidéo.
 
 La popup signale d’elle-même qu’une mise à jour est disponible, avec la liste
 des nouveautés. Son bouton **Mettre à jour** lance ce même script, puis
 recharge l’extension ; les nouveautés s’affichent une fois après la mise à
 jour. Le bouton passe par un petit programme local (native messaging)
-enregistré pour Chrome et Edge par `scripts/register-native-host.ps1`, que
-l’installation et chaque mise à jour par le script relancent.
+enregistré à l’installation et à chaque mise à jour pour Chrome et Edge,
+ainsi que Chromium sous Linux. Si le navigateur est isolé (Snap ou Flatpak)
+ou géré par une entreprise, le bouton peut être indisponible. Dans ce cas,
+utiliser la commande manuelle si elle est autorisée.

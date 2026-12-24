@@ -2,8 +2,8 @@
 // SubJap — Update from the popup through the local updater
 // ---------------------------------------------------------------------------
 //
-// The native messaging host (registered by scripts/register-native-host.ps1)
-// runs scripts/update.ps1: git pull, dependencies when they changed, build.
+// The native messaging host runs scripts/update.mjs on Windows and Linux:
+// git pull, dependencies when they changed, build.
 // The service worker owns the port, which keeps it alive for the whole run
 // even when the popup closes, then reloads the extension from the new dist/.
 
