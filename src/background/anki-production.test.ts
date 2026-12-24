@@ -66,7 +66,8 @@ it.each([
 });
 
 it.each([
-  ["iphone", "", "Carte orale\n⚐ Marqueur 4", false],
+  ["iphone", "", "Carte orale\n⚐ Non créée", false],
+  ["ipad", "", "⚐ Marqueur 4 → Oral", false],
   ["iphone", "flag4", "Carte orale\n◷ En attente", false],
   ["ipad", "flag4", "◷ Oral demandé", false],
   ["win", "flag4", "Production orale demandée", false],

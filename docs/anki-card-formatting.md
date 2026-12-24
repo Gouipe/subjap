@@ -101,7 +101,7 @@ l’infobulle et pour les lecteurs d’écran. Jusqu’à 520 px de largeur, le 
 passe sous la lecture pour laisser toute la ligne au mot japonais sur ordinateur.
 Sur AnkiMobile, le statut se place à droite du mot et passe à la ligne si nécessaire.
 Sur iPhone, la lecture suit le mot sur la même ligne si la largeur le permet.
-Sous « Carte orale », le statut indique « ⚐ Marqueur 4 », « ◷ En attente »
+Sous « Carte orale », le statut indique « ⚐ Non créée », « ◷ En attente »
 ou « ✓ Créée ». Seule l’attente est bleue. Le verso de production ne porte aucun de ces états.
 
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé

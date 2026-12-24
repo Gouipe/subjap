@@ -1603,7 +1603,7 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
     return;
   }
   if (mobile) {
-    showStatus(phone ? "Carte orale\\n⚐ Marqueur 4" : "⚐ Marqueur 4 → Oral");
+    showStatus(phone ? "Carte orale\\n⚐ Non créée" : "⚐ Marqueur 4 → Oral");
     return;
   }
 
