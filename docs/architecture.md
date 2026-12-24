@@ -400,6 +400,12 @@ Les événements sont délégués depuis le document :
 - clic : popover épinglée jusqu’à `Escape` ou clic extérieur ;
 - popover : définition, bascule connu/inconnu et accès au mining.
 
+La popover associe la forme de dictionnaire et sa lecture en hiragana à un
+niveau indicatif OpenJLPT. Sans correspondance unique, elle affiche « JLPT — ».
+La table locale est régénérée par `node scripts/update-jlpt.mjs` (sources et
+licence dans `public/JLPT.txt`). Elle n’intervient ni dans le choix de lecture
+ni dans les décisions de vocabulaire.
+
 La navigation `Q` / `S` / `D` utilise la même chronologie que l’affichage,
 sans refaire de correspondance par proximité temporelle. `S` reprend le segment
 affiché ; lorsque plusieurs segments se chevauchent, le dernier commencé sert

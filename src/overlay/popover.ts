@@ -15,6 +15,7 @@ import { toHiragana } from "@/core/kana";
 import { AI_CONFIGURED } from "@/core/ai-settings";
 import type { ReadingChoice } from "@/dictionary/token-lookup";
 import { dictionaryReadingForToken } from "@/dictionary/match";
+import { jlptLevel } from "@/dictionary/jlpt";
 import { forgetVideoSurface, mountVideoSurface } from "./mount";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -215,7 +216,11 @@ export class WordPopover {
     el.innerHTML = `
       <div class="subjap-popover__header">
         <div class="subjap-popover__headline"><span class="subjap-popover__surface"></span><button type="button" class="subjap-popover__reading" disabled></button></div>
-        <div class="subjap-popover__meta"><span class="subjap-popover__pos"></span><span class="subjap-popover__rank"></span></div>
+        <div class="subjap-popover__meta">
+          <span class="subjap-popover__pos"></span>
+          <span class="subjap-popover__jlpt"></span>
+          <span class="subjap-popover__rank"></span>
+        </div>
         <div class="subjap-popover__mined"></div>
         <div class="subjap-popover__grammar"></div>
       </div>
@@ -430,8 +435,11 @@ export class WordPopover {
         color: #b2b6bf;
         margin-top: 4px;
       }
-      .subjap-popover__meta:has(.subjap-popover__pos:empty):has(.subjap-popover__rank:empty) {
+      .subjap-popover__meta > :empty {
         display: none;
+      }
+      .subjap-popover__jlpt {
+        white-space: nowrap;
       }
       .subjap-popover__pos {
         font-weight: 600;
@@ -635,6 +643,13 @@ export class WordPopover {
     const posEl = this.el.querySelector(".subjap-popover__pos")!;
     const posLabels = token.partOfSpeech.map((p) => POS_LABELS[p] ?? p).filter(Boolean);
     posEl.textContent = posLabels.length > 0 ? posLabels.join(" · ") : "";
+
+    const level = jlptLevel(dictionaryForm, reading);
+    const jlpt = this.el.querySelector<HTMLElement>(".subjap-popover__jlpt")!;
+    jlpt.textContent = `JLPT ${level ?? "—"}`;
+    jlpt.title = level
+      ? "Niveau indicatif selon OpenJLPT, de N5 (débutant) à N1 (avancé)."
+      : "Aucun niveau fiable pour cette graphie et cette lecture dans OpenJLPT.";
 
     const grammarEl = this.el.querySelector(".subjap-popover__grammar")!;
     const annotations = (token.grammar ?? [])

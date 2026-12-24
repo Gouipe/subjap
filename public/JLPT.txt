@@ -1,0 +1,10 @@
+Niveaux indicatifs de vocabulaire JLPT
+
+SubJap extrait les graphies, lectures et niveaux d’OpenJLPT, normalise les
+lectures en hiragana et écarte les niveaux contradictoires. Ces données
+dérivées sont distribuées sous licence CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+OpenJLPT et ses contributeurs utilisent les listes JLPT de Jonathan Waller,
+JMdict et KANJIDIC2 (EDRDG) et Tatoeba.
+https://github.com/evanclan/OpenJLPT/blob/0d1d3410bec90bd4098a7c72de820543cb4f707c/NOTICE.md
