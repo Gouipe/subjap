@@ -9,10 +9,11 @@ elle serait annoncée à nouveau.
 
 ### Refonte
 
-- Sur AnkiMobile, un appui sur la phrase japonaise rejoue son audio. Un petit haut-parleur indique quand la lecture est disponible.
-- Sur iPhone, le verso regroupe le mot, la scène et les notes en trois blocs. Les kanji et leurs exemples sont alignés sans cadres individuels.
-- Sur iPhone, le drapeau bleu signale une demande en attente et « ✓ Oral » indique que la carte orale existe.
-- Les cartes de production se distinguent par un fond violet discret sur les deux faces. Le recto affiche uniquement les définitions.
+- Pour appliquer les nouveaux modèles après mise à jour, Anki ouvert sur PC → Options de SubJap → Configurer les decks Anki → synchronisation du PC puis de l’iPhone.
+- Sur PC et iPhone, les cartes de production orale sont violettes sur les deux faces, avec les définitions seules au recto. La compréhension reste gris graphite.
+- Sur iPhone, le drapeau bleu signale une demande en attente. « ✓ Oral » sur la carte de compréhension indique que la carte orale existe déjà.
+- Sur AnkiMobile, un appui sur la phrase japonaise rejoue l’audio et un appui sur la traduction floutée la révèle sur place.
+- Sur iPhone, le verso sépare le mot, la scène et les notes en trois blocs. Les exemples s’alignent sous chaque kanji.
 
 ## 2026-12-23
 
