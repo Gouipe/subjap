@@ -1342,6 +1342,62 @@ ruby rt {
   text-wrap: balance;
 }
 
+/* Stretch Anki's own replay target over the sentence, including the speaker.
+   The icon stays out of the text flow, even after a long final word. */
+.ios-review .sentence-replay {
+  position: relative;
+  padding: 12px 30px 6px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.ios-review .sentence-replay .audio-control.audio-inline {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
+  touch-action: manipulation;
+}
+
+.ios-review .sentence-replay .audio,
+.card .ios-review .sentence-replay .audio-mobile .audio :is(a, button, img.replay-button) {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  opacity: 0;
+}
+
+.ios-review .sentence-speaker {
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 6px);
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.ios-review .sentence-replay :is(:active, .is-pressed) .sentence-speaker {
+  color: var(--accent-strong);
+}
+
+.ios-review .translation-veil {
+  display: grid;
+  align-items: center;
+  min-height: 48px;
+  box-sizing: border-box;
+  margin-top: 0;
+  padding: 8px 16px;
+  touch-action: manipulation;
+}
+
 .ios-review .back-notes {
   padding: 12px 14px;
 }
@@ -1542,6 +1598,19 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     const host = document.querySelector(hostSelector);
     if (!control || !host || host.contains(control)) return;
     control.classList.add("audio-inline");
+    if (mobileReview && control.matches(".audio-phrase")) {
+      const replay = control.querySelector(replaySelector);
+      if (replay) {
+        host.classList.add("sentence-replay");
+        replay.classList.add("tappable");
+        replay.setAttribute("aria-label", "Rejouer la phrase");
+        control.removeAttribute("role");
+        control.removeAttribute("tabindex");
+        control.insertAdjacentHTML("beforeend",
+          '<svg class="sentence-speaker" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>');
+      }
+    }
     host.appendChild(control);
   });
   document.querySelectorAll(".back-card .back-audio-row").forEach((row) => {

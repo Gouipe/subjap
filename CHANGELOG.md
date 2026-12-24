@@ -9,6 +9,7 @@ elle serait annoncée à nouveau.
 
 ### Refonte
 
+- Sur AnkiMobile, un appui sur la phrase japonaise rejoue son audio. Un petit haut-parleur indique quand la lecture est disponible.
 - Sur AnkiMobile, la fiche du mot affiche un statut compact pour la production orale. Seules les demandes en attente sont en bleu.
 - Le recto des cartes de production affiche uniquement les définitions sur ordinateur et sur iPhone.
 

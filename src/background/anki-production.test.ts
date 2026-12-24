@@ -2,25 +2,45 @@ import { expect, it, vi } from "vitest";
 import { processProductionRequests } from "./anki-production";
 import { MIGAKU_AUDIO_CONTROLS_FRAGMENT, MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT } from "./anki-presentation";
 
-it.each(["iPhone", "Desktop"])("prépare la relecture de phrase sur %s", (userAgent) => {
+it.each([
+  ["iPhone", true, true],
+  ["iPhone", false, false],
+  ["Desktop", true, false],
+])("prépare la relecture de phrase sur %s (lecture native disponible : %s)", (userAgent, available, tactile) => {
   const script = MIGAKU_AUDIO_CONTROLS_FRAGMENT.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
   const audio = { classList: { add: vi.fn() } };
+  const replay = { classList: { add: vi.fn() }, setAttribute: vi.fn() };
+  const sentence = { contains: () => false, appendChild: vi.fn(), classList: { add: vi.fn() } };
   const control = {
     closest: () => null,
     matches: (selector: string) => selector === ".audio-phrase",
-    querySelector: (selector: string) => selector === ".audio" ? audio : null,
+    querySelector: (selector: string) => selector === ".audio" ? audio : available ? replay : null,
     classList: { add: vi.fn() },
     setAttribute: vi.fn(),
-    appendChild: vi.fn(),
+    removeAttribute: vi.fn(),
+    insertAdjacentHTML: vi.fn(),
+  };
+  const elements: Record<string, unknown> = {
+    ".back-card": { closest: () => null, classList: { add: vi.fn() } },
+    ".back-card .back-sentence": sentence,
+    ".back-card .audio-control.audio-phrase": control,
   };
   const document = {
     querySelectorAll: (selector: string) => selector === ".audio-control" ? [control] : [],
-    querySelector: () => null,
+    querySelector: (selector: string) => elements[selector] ?? null,
     createElement: () => ({ setAttribute: vi.fn() }),
     addEventListener: vi.fn(),
   };
   new Function("document", "navigator", "window", "setTimeout", script)(document, { userAgent }, {}, vi.fn());
-  expect(control.appendChild).not.toHaveBeenCalled();
+  expect(sentence.appendChild).toHaveBeenCalledWith(control);
+  if (tactile) {
+    expect(sentence.classList.add).toHaveBeenCalledWith("sentence-replay");
+    expect(replay.classList.add).toHaveBeenCalledWith("tappable");
+    expect(control.insertAdjacentHTML).toHaveBeenCalledWith("beforeend", expect.stringContaining("sentence-speaker"));
+  } else {
+    expect(sentence.classList.add).not.toHaveBeenCalled();
+    expect(control.insertAdjacentHTML).not.toHaveBeenCalled();
+  }
   expect(control.setAttribute).toHaveBeenCalledWith("aria-keyshortcuts", "Q");
   expect(control.setAttribute).toHaveBeenCalledWith("title", "Rejouer la phrase");
   if (userAgent === "iPhone") {

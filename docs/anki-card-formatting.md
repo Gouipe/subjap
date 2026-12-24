@@ -141,7 +141,10 @@ principale d'Anki les intercepte.
 Les raccourcis restent disponibles au clavier et déclarés via `aria-keyshortcuts`
 sans afficher de lettres sur la carte.
 
-Sur AnkiMobile, le lien natif occupe la zone tactile. La classe AnkiMobile `tappable`
+Sur AnkiMobile, le lien natif de relecture de la phrase couvre tout le texte
+japonais. Un petit haut-parleur à droite le signale sans modifier les retours
+à la ligne. Le bouton du mot reste distinct. La traduction floutée se révèle
+sur place, avec une hauteur tactile minimale de 48 px. La classe AnkiMobile `tappable`
 réserve les appuis sur les commandes audio et sur la traduction à la carte
 pour éviter une notation involontaire.
 
