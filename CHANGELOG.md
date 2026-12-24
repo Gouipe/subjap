@@ -7,44 +7,21 @@ elle serait annoncée à nouveau.
 
 ## 2026-12-24
 
-### Refonte
-
-- Pour appliquer les nouveaux modèles après mise à jour, Anki ouvert sur PC → Options de SubJap → Configurer les decks Anki → synchronisation du PC puis de l’iPhone.
-- Sur PC et iPhone, les cartes de production orale sont violettes sur les deux faces, avec les définitions seules au recto. La compréhension reste gris graphite.
-- Sur iPhone, le drapeau bleu signale une demande en attente. « ✓ Oral » sur la carte de compréhension indique que la carte orale existe déjà.
-- Sur AnkiMobile, un appui sur la phrase japonaise rejoue l’audio et un appui sur la traduction floutée la révèle sur place.
-- Sur iPhone, le verso sépare le mot, la scène et les notes en trois blocs. Les exemples s’alignent sous chaque kanji.
-
-## 2026-12-23
-
 ### Fonctionnalités
 
-- Sur AnkiMobile, « Marqueur 4 » (bleu) permet de demander une carte de production orale que SubJap crée sur PC après synchronisation.
-
-### Corrections
-
-- Sur AnkiMobile, un appui sur ▶ ou sur la traduction floutée ne valide plus la carte.
-- Sur les petits écrans, l’indication de production ne coupe plus le mot japonais.
+- Sur iPhone, le bouton « Marqueur 4 » permet de demander une carte de production orale. SubJap la crée automatiquement sur PC après synchronisation.
+- Les Notes IA distinguent désormais les homophones familiers.
+- Le seuil du pointillé Anki peut désormais s’adapter au nombre de rencontres en immersion.
 
 ### Refonte
 
-- Les lettres Q, Z et W disparaissent du verso des cartes Anki. Les raccourcis clavier restent actifs.
+- Les cartes de production orale se distinguent par un fond violet. Les cartes de compréhension restent gris graphite.
+- Sur iPhone, les versos sont plus lisibles. Un appui sur la phrase rejoue l’audio et un appui sur la traduction la révèle.
+- La reconnaissance des mots connus ou ignorés et le classement des fréquences ont été améliorés.
 
-## 2026-12-22
+### Mise à jour nécessaire
 
-### Fonctionnalités
-
-- Le seuil du pointillé Anki peut être fixe (60 jours par défaut) ou varier selon les rencontres en immersion.
-- Les Notes IA distinguent jusqu’à deux homophones familiers.
-
-### Refonte
-
-- « Connu » et « Ignoré » s’appliquent à la lecture choisie sans modifier les autres.
-- Le classement Anime regroupe les variantes et favorise les mots présents dans plusieurs séries.
-
-### Corrections
-
-- Les sous-titres et le tri retrouvent davantage de mots connus ou ignorés entre kana et kanji.
+- Avec Anki ouvert sur PC, Options de SubJap → Configurer les decks Anki → synchronisation du PC puis de l’iPhone.
 
 ## 2026-12-20
 
