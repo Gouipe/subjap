@@ -57,6 +57,7 @@ import {
   ANKI_COMPREHENSION_DECK,
   ANKI_PRODUCTION_DECK,
   ANKI_VOCABULARY_PARENT_DECK,
+  markProductionBack,
   MIGAKU_BACK_BODY,
   MIGAKU_BACK_TEMPLATE,
   MIGAKU_COMPREHENSION_TEMPLATE_NAME,
@@ -1376,7 +1377,7 @@ async function updateMigakuModelPresentation(modelName: string): Promise<void> {
   const nextProduction = production
     ? {
         Front: migrateManagedTemplatePart(production.Front, MIGAKU_PRODUCTION_FRONT_TEMPLATE),
-        Back: migrateManagedTemplatePart(production.Back, MIGAKU_PRODUCTION_BACK_TEMPLATE),
+        Back: markProductionBack(migrateManagedTemplatePart(production.Back, MIGAKU_PRODUCTION_BACK_TEMPLATE)),
       }
     : undefined;
 

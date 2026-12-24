@@ -94,7 +94,8 @@ Définitions est conservé tel quel, y compris le japonais qu’il peut contenir
 
 ## Verso de production
 
-Le verso reprend exactement la présentation de la carte de compréhension, sans
+Le verso reprend la structure de la carte de compréhension sur le même fond
+violet discret que le recto de production, sans
 son bloc d’activation de la production : mot, phrase complète, boutons audio,
 traduction repliée, définitions, image et notes disponibles. Il n’affiche aucune
 consigne ni règle de notation.

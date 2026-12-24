@@ -1,6 +1,28 @@
 import { expect, it, vi } from "vitest";
 import { processProductionRequests } from "./anki-production";
-import { MIGAKU_AUDIO_CONTROLS_FRAGMENT, MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT } from "./anki-presentation";
+import {
+  markProductionBack,
+  MIGAKU_AUDIO_CONTROLS_FRAGMENT,
+  MIGAKU_BACK_TEMPLATE,
+  MIGAKU_FRONT_TEMPLATE,
+  MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT,
+  MIGAKU_PRODUCTION_BACK_TEMPLATE,
+  MIGAKU_PRODUCTION_FRONT_TEMPLATE,
+} from "./anki-presentation";
+
+it("réserve les surfaces violettes aux deux faces de production d’une même note", () => {
+  expect(MIGAKU_PRODUCTION_FRONT_TEMPLATE).toContain('class="production-card production-front"');
+  expect(MIGAKU_PRODUCTION_BACK_TEMPLATE).toContain('class="card-shell back-card back-layout production-back"');
+  expect(MIGAKU_FRONT_TEMPLATE).not.toContain("production-front");
+  expect(MIGAKU_BACK_TEMPLATE).not.toContain("production-back");
+});
+
+it("met à jour le verso existant une seule fois sans perdre les personnalisations", () => {
+  const before = '<div class="card-shell back-card back-layout perso">{{Mot}}</div>{{tts ja_JP:Mot}}';
+  const after = markProductionBack(before);
+  expect(after).toBe(before.replace("perso", "perso production-back"));
+  expect(markProductionBack(after)).toBe(after);
+});
 
 it.each([
   ["iPhone", true, true],

@@ -105,6 +105,12 @@ Seule une carte orale déjà créée ajoute la mention grise « ✓ Oral » à d
 de la définition ou à la ligne si nécessaire. Le drapeau bleu natif signale
 une demande faite sur iPhone. Le verso de production reste sans mention.
 
+Le recto de production et les panneaux du mot, de la scène et des notes au
+verso utilisent le même violet discret (`#211c2e`). La classe `production-back`
+identifie le verso de production. Le champ `Production` appartient à la note
+commune aux deux exercices et ne détermine pas la couleur du verso.
+La compréhension reste graphite même après création de la carte sœur.
+
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé
 reçoit cette structure ; ce qui l’entoure (balises HyperTTS, scripts) est
 conservé. Un corps personnalisé de l’intérieur garde l’ancienne présentation en

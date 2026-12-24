@@ -1562,6 +1562,15 @@ ruby rt {
   margin: 3px 0 0 42px;
   font-size: 14px;
 }
+
+/* The exercise determines the panel color, independently of the shared note. */
+.production-front,
+.production-back .word-sheet,
+.production-back .definition-panel,
+.production-back .scene-column,
+.production-back .back-notes {
+  background-color: #211c2e;
+}
 `;
 
 const isIPhone = `(element) => element.closest(".iphone") || /iPhone|iPod/.test(navigator.userAgent)`;
@@ -2262,4 +2271,15 @@ export const MIGAKU_PRODUCTION_FRONT_TEMPLATE = `
 {{/Production}}
 `;
 
-export const MIGAKU_PRODUCTION_BACK_TEMPLATE = MIGAKU_SHARED_BACK_TEMPLATE;
+/** Mark only the production side, preserving custom classes and surrounding TTS. */
+export function markProductionBack(template: string): string {
+  return template.replace(
+    /(<div\b[^>]*?\sclass=["'])((?:[^"']*\s)?back-card(?:\s[^"']*)?)(["'])/u,
+    (original, start: string, classes: string, end: string) =>
+      classes.split(/\s+/u).includes("production-back")
+        ? original
+        : `${start}${classes} production-back${end}`,
+  );
+}
+
+export const MIGAKU_PRODUCTION_BACK_TEMPLATE = markProductionBack(MIGAKU_SHARED_BACK_TEMPLATE);
