@@ -66,22 +66,23 @@ it.each([
 });
 
 it.each([
-  ["iphone", "", "Carte orale\n⚐ Non créée", false],
+  ["iphone", "", "", false],
   ["ipad", "", "⚐ Marqueur 4 → Oral", false],
-  ["iphone", "flag4", "Carte orale\n◷ En attente", false],
+  ["iphone", "flag4", "", false],
   ["ipad", "flag4", "◷ Oral demandé", false],
   ["win", "flag4", "Production orale demandée", false],
   ["win", "flag2", "", true],
 ])("affiche la bonne action sur %s avec le drapeau %s", (platform, flag, label, button) => {
   const script = MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT.match(/<script>([\s\S]*?)<\/script>/)![1]!;
-  const block = { querySelector: () => null, replaceChildren: vi.fn() };
+  const block = { querySelector: () => null, replaceChildren: vi.fn(), remove: vi.fn() };
   const control = {
     closest: (selector: string) => selector === ".production-activation" || selector.includes("." + platform) ? block : null,
     addEventListener: vi.fn(),
   };
   const document = { getElementById: () => control, createElement: () => ({}) };
   new Function("document", "navigator", script.replace("{{CardFlag}}", flag))(document, { userAgent: "" });
-  if (button) expect(block.replaceChildren).not.toHaveBeenCalled();
+  expect(block.remove).toHaveBeenCalledTimes(platform === "iphone" ? 1 : 0);
+  if (!label) expect(block.replaceChildren).not.toHaveBeenCalled();
   else expect(block.replaceChildren).toHaveBeenCalledWith(expect.objectContaining({ textContent: expect.stringContaining(label) }));
   expect(control.addEventListener).toHaveBeenCalledTimes(button ? 1 : 0);
 });
@@ -105,7 +106,7 @@ it("affiche la carte orale créée dans la fiche du mot sur iPhone", () => {
     document, { userAgent: "iPhone" }, {}, (run: () => void) => run(),
   );
   expect(sheet.appendChild).toHaveBeenCalledWith(activation);
-  expect(status.textContent).toBe("Carte orale\n✓ Créée");
+  expect(status.textContent).toBe("✓ Oral");
 });
 
 it("regroupe les demandes mobile et ordinateur et conserve les demandes sans sœur", async () => {

@@ -1429,6 +1429,7 @@ ruby rt {
 }
 
 .iphone-review .back-word {
+  flex-basis: 100%;
   font-size: clamp(34px, 10.6vw, 40px);
   line-height: 1.18;
 }
@@ -1446,19 +1447,21 @@ ruby rt {
   letter-spacing: 0.045em;
 }
 
-.iphone-review .word-sheet .production-activation-status {
-  margin: 0;
-  white-space: pre-line;
-  font-size: 13px;
-  line-height: 1.35;
+.iphone-review .word-sheet .production-activation {
+  order: 3;
+  white-space: nowrap;
 }
 
-.iphone-review .word-sheet .production-activation-status::first-line {
-  color: var(--muted);
-  font-weight: 500;
+.iphone-review .oral-created {
+  margin: 0;
+}
+
+.iphone-review .word-explanation {
+  order: 4;
 }
 
 .iphone-review .word-sheet .definitions {
+  flex: 1 1 auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1588,8 +1591,12 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
 
   const isMobile = ${isAnkiMobile};
   const isPhone = ${isIPhone};
+  // AnkiMobile already displays the blue flag while the request is pending.
+  if (isPhone(button)) {
+    block.remove();
+    return;
+  }
   const mobile = isMobile(button);
-  const phone = isPhone(button);
   const showStatus = (message, pending = false) => {
     const done = document.createElement("div");
     done.className = "production-activation-status" + (pending ? " oral-pending" : "");
@@ -1599,11 +1606,11 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
 
   if ("{{CardFlag}}" === "flag${ANKI_PRODUCTION_BLUE_FLAG}" ||
       (tags && tags.textContent.trim().split(" ").includes("${ANKI_PRODUCTION_REQUEST_TAG}"))) {
-    showStatus(phone ? "Carte orale\\n◷ En attente" : mobile ? "◷ Oral demandé" : "Production orale demandée", true);
+    showStatus(mobile ? "◷ Oral demandé" : "Production orale demandée", true);
     return;
   }
   if (mobile) {
-    showStatus(phone ? "Carte orale\\n⚐ Non créée" : "⚐ Marqueur 4 → Oral");
+    showStatus("⚐ Marqueur 4 → Oral");
     return;
   }
 
@@ -2052,8 +2059,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     notes.appendChild(text);
   });
 
-  // The production block follows the card in the template: move it into the word sheet,
-  // whose grid shows it beside the word.
+  // The production block follows the card in the template: move it into the word sheet.
   // Deferred because Anki runs the card's scripts in document order while this one executes;
   // moving the block (and its script) earlier now would make Anki skip that script.
   setTimeout(() => {
@@ -2061,7 +2067,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     const sheet = document.querySelector(".back-layout .word-sheet");
     if (activation && sheet && !sheet.contains(activation)) {
       const created = activation.querySelector(".oral-created");
-      if (mobileReview && created) created.textContent = phoneReview ? "Carte orale\\n✓ Créée" : "✓ Carte orale créée";
+      if (mobileReview && created) created.textContent = phoneReview ? "✓ Oral" : "✓ Carte orale créée";
       sheet.appendChild(activation);
     }
   }, 0);

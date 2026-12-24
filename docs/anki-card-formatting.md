@@ -99,10 +99,11 @@ l’affiche en haut à droite, sur la ligne du mot, plutôt que sur une ligne à
 sous les définitions. Le bouton y est secondaire ; son explication reste dans
 l’infobulle et pour les lecteurs d’écran. Jusqu’à 520 px de largeur, le bloc
 passe sous la lecture pour laisser toute la ligne au mot japonais sur ordinateur.
-Sur AnkiMobile, le statut se place à droite du mot et passe à la ligne si nécessaire.
+Sur iPad, le statut se place à droite du mot et passe à la ligne si nécessaire.
 Sur iPhone, la lecture suit le mot sur la même ligne si la largeur le permet.
-Sous « Carte orale », le statut indique « ⚐ Non créée », « ◷ En attente »
-ou « ✓ Créée ». Seule l’attente est bleue. Le verso de production ne porte aucun de ces états.
+Seule une carte orale déjà créée ajoute la mention grise « ✓ Oral » à droite
+de la définition ou à la ligne si nécessaire. Le drapeau bleu natif signale
+une demande faite sur iPhone. Le verso de production reste sans mention.
 
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé
 reçoit cette structure ; ce qui l’entoure (balises HyperTTS, scripts) est

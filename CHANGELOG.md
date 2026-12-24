@@ -11,7 +11,7 @@ elle serait annoncée à nouveau.
 
 - Sur AnkiMobile, un appui sur la phrase japonaise rejoue son audio. Un petit haut-parleur indique quand la lecture est disponible.
 - Sur iPhone, le verso regroupe le mot, la scène et les notes en trois blocs. Les kanji et leurs exemples sont alignés sans cadres individuels.
-- Sur AnkiMobile, la fiche du mot affiche le statut de la carte orale. Seules les demandes en attente sont en bleu.
+- Sur iPhone, le drapeau bleu signale une demande en attente et « ✓ Oral » indique que la carte orale existe.
 - Le recto des cartes de production affiche uniquement les définitions sur ordinateur et sur iPhone.
 
 ## 2026-12-23
