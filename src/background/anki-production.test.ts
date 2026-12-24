@@ -5,12 +5,18 @@ import { MIGAKU_AUDIO_CONTROLS_FRAGMENT, MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT }
 it.each([
   ["iPhone", true, true],
   ["iPhone", false, false],
+  ["iPad", true, true],
   ["Desktop", true, false],
 ])("prépare la relecture de phrase sur %s (lecture native disponible : %s)", (userAgent, available, tactile) => {
   const script = MIGAKU_AUDIO_CONTROLS_FRAGMENT.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1]!;
   const audio = { classList: { add: vi.fn() } };
   const replay = { classList: { add: vi.fn() }, setAttribute: vi.fn() };
-  const sentence = { contains: () => false, appendChild: vi.fn(), classList: { add: vi.fn() } };
+  const sentence = {
+    contains: () => false, appendChild: vi.fn(), classList: { add: vi.fn() },
+    childNodes: ["妥協", "しましょう！"], insertAdjacentHTML: vi.fn(),
+  };
+  const copy = { append: vi.fn() };
+  const back = { closest: () => null, classList: { add: vi.fn() } };
   const control = {
     closest: () => null,
     matches: (selector: string) => selector === ".audio-phrase",
@@ -21,14 +27,14 @@ it.each([
     insertAdjacentHTML: vi.fn(),
   };
   const elements: Record<string, unknown> = {
-    ".back-card": { closest: () => null, classList: { add: vi.fn() } },
+    ".back-card": back,
     ".back-card .back-sentence": sentence,
     ".back-card .audio-control.audio-phrase": control,
   };
   const document = {
     querySelectorAll: (selector: string) => selector === ".audio-control" ? [control] : [],
     querySelector: (selector: string) => elements[selector] ?? null,
-    createElement: () => ({ setAttribute: vi.fn() }),
+    createElement: () => copy,
     addEventListener: vi.fn(),
   };
   new Function("document", "navigator", "window", "setTimeout", script)(document, { userAgent }, {}, vi.fn());
@@ -36,21 +42,32 @@ it.each([
   if (tactile) {
     expect(sentence.classList.add).toHaveBeenCalledWith("sentence-replay");
     expect(replay.classList.add).toHaveBeenCalledWith("tappable");
-    expect(control.insertAdjacentHTML).toHaveBeenCalledWith("beforeend", expect.stringContaining("sentence-speaker"));
+    const speakerHost = userAgent === "iPhone" ? sentence : control;
+    expect(speakerHost.insertAdjacentHTML).toHaveBeenCalledWith("beforeend", expect.stringContaining("sentence-speaker"));
   } else {
     expect(sentence.classList.add).not.toHaveBeenCalled();
     expect(control.insertAdjacentHTML).not.toHaveBeenCalled();
   }
+  if (userAgent === "iPhone" && tactile) {
+    expect(copy.append).toHaveBeenCalledWith(...sentence.childNodes);
+    expect(sentence.appendChild).toHaveBeenNthCalledWith(1, copy);
+  } else {
+    expect(copy.append).not.toHaveBeenCalled();
+  }
   expect(control.setAttribute).toHaveBeenCalledWith("aria-keyshortcuts", "Q");
   expect(control.setAttribute).toHaveBeenCalledWith("title", "Rejouer la phrase");
   if (userAgent === "iPhone") {
+    expect(back.classList.add).toHaveBeenCalledWith("iphone-review");
     expect(control.classList.add).toHaveBeenCalledWith("audio-mobile", "tappable");
     expect(audio.classList.add).toHaveBeenCalledWith("tappable");
+  } else {
+    expect(back.classList.add).not.toHaveBeenCalledWith("iphone-review");
   }
 });
 
 it.each([
-  ["iphone", "", "⚐ Marqueur 4 → Oral", false],
+  ["iphone", "", "Carte orale\n⚐ Marqueur 4", false],
+  ["iphone", "flag4", "Carte orale\n◷ En attente", false],
   ["ipad", "flag4", "◷ Oral demandé", false],
   ["win", "flag4", "Production orale demandée", false],
   ["win", "flag2", "", true],
@@ -87,7 +104,7 @@ it("affiche la carte orale créée dans la fiche du mot sur iPhone", () => {
     document, { userAgent: "iPhone" }, {}, (run: () => void) => run(),
   );
   expect(sheet.appendChild).toHaveBeenCalledWith(activation);
-  expect(status.textContent).toBe("✓ Carte orale créée");
+  expect(status.textContent).toBe("Carte orale\n✓ Créée");
 });
 
 it("regroupe les demandes mobile et ordinateur et conserve les demandes sans sœur", async () => {

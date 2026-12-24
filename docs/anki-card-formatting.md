@@ -100,8 +100,9 @@ sous les définitions. Le bouton y est secondaire ; son explication reste dans
 l’infobulle et pour les lecteurs d’écran. Jusqu’à 520 px de largeur, le bloc
 passe sous la lecture pour laisser toute la ligne au mot japonais sur ordinateur.
 Sur AnkiMobile, le statut se place à droite du mot et passe à la ligne si nécessaire.
-« ⚐ Marqueur 4 → Oral » et « ✓ Carte orale créée » sont gris. Seul « ◷ Oral demandé »
-est bleu. Le verso de production ne porte aucun de ces états.
+Sur iPhone, la lecture suit le mot sur la même ligne si la largeur le permet.
+Sous « Carte orale », le statut indique « ⚐ Marqueur 4 », « ◷ En attente »
+ou « ✓ Créée ». Seule l’attente est bleue. Le verso de production ne porte aucun de ces états.
 
 Lors de la synchronisation, un verso v13 ou antérieur dont le corps est inchangé
 reçoit cette structure ; ce qui l’entoure (balises HyperTTS, scripts) est
@@ -142,8 +143,8 @@ Les raccourcis restent disponibles au clavier et déclarés via `aria-keyshortcu
 sans afficher de lettres sur la carte.
 
 Sur AnkiMobile, le lien natif de relecture de la phrase couvre tout le texte
-japonais. Un petit haut-parleur à droite le signale sans modifier les retours
-à la ligne. Le bouton du mot reste distinct. La traduction floutée se révèle
+japonais. Sur iPhone, le texte et le petit haut-parleur sont centrés ensemble.
+Le bouton du mot reste distinct. La traduction floutée se révèle
 sur place, avec une hauteur tactile minimale de 48 px. La classe AnkiMobile `tappable`
 réserve les appuis sur les commandes audio et sur la traduction à la carte
 pour éviter une notation involontaire.
@@ -191,7 +192,9 @@ Règles du verso :
 - image limitée à `min(460px, 60vh)` en hauteur, ce qui laisse une image 16:9
   remplir la largeur de la colonne dans les fenêtres de révision habituelles ;
 - Notes : le script géré transforme chaque ligne de kanji (`方 — Direction`) et
-  ses exemples `・…` en tuiles côte à côte, puis affiche le reste en texte, avec
+  ses exemples `・…` en tuiles côte à côte sur ordinateur. Sur iPhone, les kanji
+  se suivent sans cadres individuels dans le bloc Notes, avec les exemples
+  alignés sous chaque sens. Le script affiche ensuite le reste en texte, avec
   les libellés `Synonyme :`, `Nuance :` et `Association :` mis en valeur. Il
   s’applique aussi aux notes existantes ; une ligne qui ne suit pas ce format
   reste affichée telle quelle, et une note sans ligne reconnue n’est pas

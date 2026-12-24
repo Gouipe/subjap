@@ -1405,7 +1405,163 @@ ruby rt {
 .ios-review .kanji-tile {
   padding: 8px 10px;
 }
+
+/* iPhone: word, scene and notes share a single level of panels. */
+.card:has(.iphone-review) {
+  padding: 12px;
+}
+
+.iphone-review {
+  font-family: -apple-system, "Hiragino Sans", sans-serif;
+}
+
+.iphone-review .word-sheet,
+.iphone-review .scene-column,
+.iphone-review .back-notes {
+  border-color: #30333b;
+  border-radius: 12px;
+  background: #15171c;
+}
+
+.iphone-review .word-sheet {
+  padding: 12px 16px;
+  row-gap: 5px;
+}
+
+.iphone-review .back-word {
+  font-size: clamp(34px, 10.6vw, 40px);
+  line-height: 1.18;
+}
+
+.iphone-review .back-word ruby {
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  text-align: left;
+}
+
+.iphone-review .back-word rt {
+  margin: 0;
+  font-size: clamp(15px, 4.4vw, 17px);
+  letter-spacing: 0.045em;
+}
+
+.iphone-review .word-sheet .production-activation-status {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.iphone-review .word-sheet .production-activation-status::first-line {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.iphone-review .word-sheet .definitions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+}
+
+.iphone-review .scene-column {
+  padding-bottom: 4px;
+}
+
+.iphone-review .back-sentence {
+  padding: 10px 12px 0;
+  font-size: clamp(21px, 6.15vw, 24px);
+  line-height: 1.5;
+}
+
+.iphone-review .back-sentence .target {
+  font-family: inherit;
+  font-size: inherit !important;
+  line-height: inherit;
+  font-weight: inherit;
+}
+
+/* Group the speaker with the text while the native replay covers the full row. */
+.iphone-review .sentence-replay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+}
+
+.iphone-review .sentence-copy {
+  min-width: 0;
+  pointer-events: none;
+  text-wrap: balance;
+}
+
+.iphone-review .sentence-speaker {
+  position: static;
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.iphone-review .sentence-replay:active .sentence-speaker {
+  color: var(--accent-strong);
+}
+
+.iphone-review .translation-veil {
+  font-size: 17px;
+}
+
+.iphone-review .back-notes {
+  padding: 12px 16px 14px;
+}
+
+.iphone-review .back-notes .section-label {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+
+.iphone-review .notes {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.iphone-review .kanji-tiles {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.iphone-review .kanji-tile {
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.iphone-review .kanji-tile-head {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 0;
+  align-items: center;
+}
+
+.iphone-review .kanji-tile-char {
+  font-size: 25px;
+  line-height: 1.28;
+}
+
+.iphone-review .kanji-tile-meaning {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.iphone-review .kanji-tile-examples {
+  margin: 3px 0 0 42px;
+  font-size: 14px;
+}
 `;
+
+const isIPhone = `(element) => element.closest(".iphone") || /iPhone|iPod/.test(navigator.userAgent)`;
 
 const isAnkiMobile = `(element) => element.closest(".iphone, .ipad") ||
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -1431,7 +1587,9 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
   const tags = block && block.querySelector(".production-activation-tags");
 
   const isMobile = ${isAnkiMobile};
+  const isPhone = ${isIPhone};
   const mobile = isMobile(button);
+  const phone = isPhone(button);
   const showStatus = (message, pending = false) => {
     const done = document.createElement("div");
     done.className = "production-activation-status" + (pending ? " oral-pending" : "");
@@ -1441,11 +1599,11 @@ export const MIGAKU_PRODUCTION_ACTIVATION_FRAGMENT = `
 
   if ("{{CardFlag}}" === "flag${ANKI_PRODUCTION_BLUE_FLAG}" ||
       (tags && tags.textContent.trim().split(" ").includes("${ANKI_PRODUCTION_REQUEST_TAG}"))) {
-    showStatus(mobile ? "◷ Oral demandé" : "Production orale demandée", true);
+    showStatus(phone ? "Carte orale\\n◷ En attente" : mobile ? "◷ Oral demandé" : "Production orale demandée", true);
     return;
   }
   if (mobile) {
-    showStatus("⚐ Marqueur 4 → Oral");
+    showStatus(phone ? "Carte orale\\n⚐ Marqueur 4" : "⚐ Marqueur 4 → Oral");
     return;
   }
 
@@ -1541,7 +1699,10 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
   const isMobile = ${isAnkiMobile};
   const back = document.querySelector(".back-card");
   const mobileReview = back && isMobile(back);
+  const isPhone = ${isIPhone};
+  const phoneReview = back && isPhone(back);
   if (mobileReview) back.classList.add("ios-review");
+  if (phoneReview) back.classList.add("iphone-review");
   const replaySelector = "a.replay-button, button.replay-button, img.replay-button, .audio-mobile .audio a, .audio-mobile .audio button";
   const audioShortcuts = [
     { selector: ".audio-word", key: "Z", label: "Rejouer le mot" },
@@ -1606,7 +1767,13 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
         replay.setAttribute("aria-label", "Rejouer la phrase");
         control.removeAttribute("role");
         control.removeAttribute("tabindex");
-        control.insertAdjacentHTML("beforeend",
+        if (phoneReview) {
+          const copy = document.createElement("span");
+          copy.className = "sentence-copy";
+          copy.append(...host.childNodes);
+          host.appendChild(copy);
+        }
+        (phoneReview ? host : control).insertAdjacentHTML("beforeend",
           '<svg class="sentence-speaker" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>');
       }
@@ -1894,7 +2061,7 @@ export const MIGAKU_AUDIO_CONTROLS_FRAGMENT = `
     const sheet = document.querySelector(".back-layout .word-sheet");
     if (activation && sheet && !sheet.contains(activation)) {
       const created = activation.querySelector(".oral-created");
-      if (mobileReview && created) created.textContent = "✓ Carte orale créée";
+      if (mobileReview && created) created.textContent = phoneReview ? "Carte orale\\n✓ Créée" : "✓ Carte orale créée";
       sheet.appendChild(activation);
     }
   }, 0);
